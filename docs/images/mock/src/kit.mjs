@@ -41,6 +41,28 @@ export const art = (name, size = 52, extra = '') =>
   `<span class="thumb" style="width:${size}px;height:${size}px;${extra}"><svg viewBox="0 0 120 120" width="76%" height="76%">${ART[name]}</svg></span>`;
 export const drawing = (name, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${ART[name]}</g>`;
 
+// A stand-in for a real photo of any shape: [width, height, backdrop, drawing, x, y, scale].
+const SHOTS = {
+  drill: [400, 300, 'bench', 'drill', 95, 42, 1.85], finder: [300, 420, 'wall', 'finder', 70, 150, 1.35], bulb: [480, 270, 'shelf', 'bulb', 250, 96, 1.05],
+  hammer: [420, 300, 'dark', 'hammer', 110, 50, 1.7], bits: [360, 360, 'white', 'bits', 48, 48, 2.2], gloves: [300, 400, 'bench', 'gloves', 45, 90, 1.75],
+  label: [420, 260, 'label'], receipt: [300, 560, 'receipt'],
+};
+const BACK = {
+  bench: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#5a5954"/><path d="M0 0h${w}L0 ${h * 0.5}z" fill="#6a6962"/><path d="M0 ${h * 0.78}h${w}v${h}H0z" fill="#c89a63"/><path d="M0 ${h * 0.93}h${w}v${h}H0z" fill="#9a7444"/>`,
+  wall: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#8d9a94"/><path d="M0 0h${w * 0.5}v${h}H0z" fill="#9aa7a1"/><path d="M20 20h90v70H20z" fill="#dcc79f"/>`,
+  shelf: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#4f5b5d"/><path d="M0 ${h * 0.84}h${w}v${h}H0z" fill="#c89a63"/><path d="M26 120h80v107H26z" fill="#c8553d"/><path d="M120 150h70v77h-70z" fill="#dcc79f"/><path d="M400 90h60v137h-60z" fill="#a9b7b5"/>`,
+  dark: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#232321"/><path d="M0 ${h * 0.8}h${w}v${h}H0z" fill="#332a1f"/>`,
+  white: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#fafaf8"/>`,
+  label: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#3d5054"/><rect x="30" y="34" width="360" height="192" rx="12" fill="#f2e7cf"/><text x="54" y="86" font-size="34" font-weight="800" fill="#26241f">HALDEN</text><text x="54" y="126" font-size="24" fill="#26241f">HD-18  18 V</text><text x="54" y="160" font-size="18" fill="#5f5b51">SN HX-0000-EXAMPLE</text><path d="M54 178h6v32h-6zM66 178h12v32H66zM84 178h4v32h-4zM96 178h14v32H96zM118 178h6v32h-6zM132 178h12v32h-12zM152 178h5v32h-5zM166 178h14v32h-14z" fill="#26241f"/>`,
+  receipt: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#f6f3ea"/><text x="30" y="60" font-size="26" font-weight="800" fill="#26241f">Northgate</text><text x="30" y="90" font-size="18" fill="#5f5b51">Order NG-20418</text>${[130, 165, 200, 235, 300, 335, 370, 435, 470].map((y, i) => `<path d="M30 ${y}h${120 + (i % 3) * 24}M220 ${y}h50" stroke="#8a8576" stroke-width="7"/>`).join('')}<path d="M30 268h240M30 402h240" stroke="#cfc9b8" stroke-width="2"/>`,
+};
+// fit: 'cover' fills the frame, keeping \`at\` (the thing) in view; 'contain' shows all of it.
+export const shot = (name, { fit = 'cover', at = 'xMidYMid', style = '' } = {}) => {
+  const [w, h, back, item, x, y, k] = SHOTS[name];
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" style="display:block;${style}" preserveAspectRatio="${at} ${fit === 'cover' ? 'slice' : 'meet'}">${BACK[back](w, h)}${item ? drawing(item, x, y, k) : ''}</svg>`;
+};
+export const frame = (inner, w, h, { r = 14, bg = '#292929', extra = '' } = {}) => `<div style="position:relative;width:${w};height:${h};border-radius:${r}px;overflow:hidden;background:${bg};flex:none;${extra}">${inner}<div style="position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)"></div></div>`;
+
 const box = (n, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="none" stroke="#ffd02e" stroke-width="3"/><circle cx="${x + 2}" cy="${y + 2}" r="13" fill="#ffd02e"/><text x="${x + 2}" y="${y + 7}" text-anchor="middle" font-size="14" font-weight="700" fill="#211a00">${n}</text>`;
 export const garage = (boxes) => `<svg viewBox="0 0 716 430" width="100%" style="display:block" preserveAspectRatio="xMidYMid slice">
 <path d="M0 0h716v330H0z" fill="#4a4a48"/><path d="M0 0h716L0 90z" fill="#565651"/><path d="M0 330h716v100H0z" fill="#333"/>

@@ -30,7 +30,8 @@ It needs Playwright with Chromium on the machine. Names that start with `phone-`
 | `phone-agent`, `agent` | Say it, or drop a photo or document | Approved Jan 1, 2027 |
 | `phone-update-add`, `phone-update-review`, `phone-update-agent` | Add a photo or document to an item, and take over what it says | Approved Jan 1, 2027 |
 | `phone-find` | Find by describing it, or by picture | Approved Jan 1, 2027 |
-| `phone-find-photo`, `find` | Find by picture, and by a full sentence | Waiting for approval |
+| `phone-find-photo`, `find` | Find by picture, and by a full sentence | Approved Jan 1, 2027 |
+| `inventory-pictures`, `picture-rules`, `phone-picture-view` | How photos of any shape are shown: browsing, the rules, the viewer | Waiting for approval |
 | `invoice-review` | Things and purchase from an invoice | Approved Jan 1, 2027 |
 | `item-story` | One thing: where it is, where it came from, details found | Approved Jan 1, 2027 |
 | `item-count` | Things you count: how many and where | Approved Jan 1, 2027 |

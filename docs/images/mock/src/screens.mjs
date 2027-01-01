@@ -1,5 +1,5 @@
 // One entry per mock: the file name without .png. All data is invented.
-import { art, bench, button as b, card, chip, composer, desktop, drawing, field, garage, icon, invoice, me, phone, row, tile } from './kit.mjs';
+import { art, bench, button as b, card, chip, composer, desktop, field, frame, garage, icon, invoice, me, phone, row, shot, tile } from './kit.mjs';
 
 const gap = (h) => `<div style="height:${h}px"></div>`;
 const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
@@ -63,6 +63,32 @@ export const SCREENS = {
     <div class="cols" style="grid-template-columns:1fr 340px"><div class="stack">${card('Best matches', `${row(art('drill', 60), 'Halden HD-18 cordless drill', `Attic, Hillside house<br>${chip('Makes holes, drives screws', 'y')} ${chip('Bought Dec 12', 'y')}`, '<b style="font-size:22px">1</b>')}${row(art('bits', 60), 'Drill bit set, 21 pieces', `Attic, Hillside house<br>${chip('For wood, metal and walls', 'y')} ${chip('Bought Dec 12', 'y')}`, '<b style="font-size:22px">1</b>')}`, chip('2', 'y'))}
     ${card('Also related', `<div class="dim" style="margin-bottom:10px">These fit your words, but were not bought in December.</div>${row(art('finder', 60), 'Stud finder', `Garage, Workbench<br>${chip('Finds studs behind a wall')}`, '<b style="font-size:22px">1</b>')}${row(art('hammer', 60), 'Claw hammer', `Garage, Left shelf<br>${chip('Drives nails')}`, '<b style="font-size:22px">1</b>')}`, chip('2'))}</div>
     <div class="stack">${card('Find by picture', `<div style="border:1px dashed #6b6b67;border-radius:16px;padding:26px 16px;text-align:center"><span class="tile y">${icon('camera')}</span><div style="margin-top:10px"><b>Drop or paste a picture</b></div><div class="dim">A photo, or an image from a web page</div></div>`)}${card('Narrow it down', `<div class="fields">${field('Category', 'Any')}${field('Property', 'Any')}</div>`)}${card('Not here?', `<div class="btns" style="margin-top:0">${b('Add it', { ic: 'plus' })}${b('Ask about it', { ic: 'ask' })}</div>`)}</div></div>`),
+
+  'inventory-pictures': desktop('Inventory', `<div class="head"><div><h1>Inventory</h1><div class="dim">Hillside house and Lake cabin. Tools and lighting, 6 kinds of things.</div></div><div style="display:flex;gap:10px">${b('List')}${b('Pictures', { ic: 'check' })}${b('Capture', { main: true, ic: 'camera' })}</div></div>
+    <div class="cols" style="grid-template-columns:repeat(3,1fr)">${[
+      ['drill', 'Halden HD-18 cordless drill', 'Attic', 1, {}], ['finder', 'Stud finder', 'Garage, Workbench', 1, {}], ['bulb', 'LED bulb, E26, warm white', '3 places', 10, { at: 'xMaxYMid' }],
+      ['hammer', 'Claw hammer', 'Garage, Left shelf', 1, {}], ['bits', 'Drill bit set, 21 pieces', 'Attic', 1, { fit: 'contain' }], ['gloves', 'Work gloves, large', 'Garage', 2, { at: 'xMidYMid' }],
+    ].map(([n, t, w, q, o]) => `<section class="card" style="padding:0;overflow:hidden">${frame(shot(n, o), '100%', '236px', { r: 0, bg: n === 'bits' ? '#fafaf8' : '#292929' })}<div style="display:flex;gap:12px;align-items:center;padding:14px 18px 16px"><div class="grow"><b>${t}</b><div class="dim">${w}</div></div><b style="font-size:22px">${q}</b></div></section>`).join('')}</div>`),
+
+  'picture-rules': desktop('', `<div class="head"><div><h1>How one picture is shown</h1><div class="dim">A reference for building, not a screen in the app. Any photo on the left becomes the same calm frames on the right.</div></div></div>
+    ${card('', `<div style="display:grid;grid-template-columns:240px 70px 200px 300px 1fr;gap:22px;align-items:center"><b class="dim">As taken</b><b class="dim">List, 1:1</b><b class="dim">Card, 4:3</b><b class="dim">Item page, whole picture</b><b class="dim">Rule</b>
+    ${[
+      ['finder', 97, 136, 'Tall photo', 'Cropped around the thing, not the middle of the photo. The whole photo is one tap away.', {}, {}],
+      ['bulb', 240, 135, 'Wide photo, thing at the side', 'Same rule: the thing stays in the frame.', { at: 'xMaxYMid' }, {}],
+      ['bits', 136, 136, 'Shop image on white', 'Shown whole on its own white, inside rounded corners, so it does not glare or look cut out.', { fit: 'contain' }, { bg: '#fafaf8' }],
+      ['receipt', 73, 136, 'Receipt or document', 'Small: the top of page 1, where the shop name is. Large: the whole page on dark.', { at: 'xMidYMin' }, {}],
+    ].map(([n, w, h, t, rule, o, f]) => `<div style="height:150px;display:flex;align-items:center">${frame(shot(n), w + 'px', h + 'px', { r: 4 })}</div>${frame(shot(n, o), '64px', '64px', { r: 12, ...f })}${frame(shot(n, o), '200px', '150px', f)}${frame(shot(n, { fit: 'contain' }), '300px', '170px', f)}<div><b>${t}</b><div class="dim">${rule}</div></div>`).join('')}</div>`)}
+    ${gap(20)}<div class="cols" style="grid-template-columns:repeat(4,1fr)">${[
+      [`<div style="position:absolute;inset:0;background:#6a6962"></div>`, 'Loading', 'The photo’s own color holds the space, so nothing jumps.'],
+      [`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b3b3af">${icon('box', 44)}</div>`, 'No picture yet', 'The category’s icon. Never a stock photo.'],
+      [`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff9466">${icon('camera', 40)}</div>`, 'Could not load', 'Says so, with Try again. The item stays usable.'],
+      [`${shot('hammer')}`, 'Dark photo', 'A thin edge separates it from the dark page. Colors are not changed.'],
+    ].map(([i, t, d]) => card('', `${frame(i, '100%', '120px')}<div style="margin-top:12px"><b>${t}</b><div class="dim">${d}</div></div>`)).join('')}</div>`),
+
+  'phone-picture-view': phone('Cordless drill',
+    `<div style="margin:0 -16px;height:440px;background:#0b0b0b;display:flex;align-items:center;position:relative"><div style="width:390px;height:293px">${shot('drill')}</div><span class="chip" style="position:absolute;right:14px;bottom:14px">1 of 4</span><span class="chip y" style="position:absolute;left:14px;bottom:14px">Main picture</span></div>${gap(14)}
+    <div style="display:flex;gap:10px">${frame(shot('drill'), '74px', '74px', { extra: 'outline:2px solid #ffd02e;' })}${frame(shot('label'), '74px', '74px')}${frame(shot('bits', { fit: 'contain' }), '74px', '74px', { bg: '#fafaf8' })}${frame(shot('receipt', { at: 'xMidYMin' }), '74px', '74px')}</div>${gap(16)}
+    <b>Photo of the drill on the bench</b><div class="dim">Added Dec 14. Pinch or double tap to zoom, swipe for the next.</div><div class="btns">${b('Adjust frame', { ic: 'pencil', small: true })}${b('Add', { ic: 'plus', small: true })}${b('More', { ic: 'more', small: true })}</div>`, '', { bar: 'Inventory' }),
 
   'agent': desktop('Ask', `<div class="head"><div><h1>Good evening</h1><div class="dim">Hillside house and Lake cabin. 412 things.</div></div>${b('Capture', { main: true, ic: 'camera' })}</div>
     <div class="cols" style="grid-template-columns:1fr 340px"><div class="stack">${card('', `<div class="talk">
