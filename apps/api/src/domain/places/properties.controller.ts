@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
+import { PictureRegistry } from '../picture-source';
 import { CreatePropertyDto, ListPlacesQueryDto, ListPropertiesQueryDto, UpdatePropertyDto } from './places.schemas';
 import { PlacesService } from './places.service';
 import { PropertiesService } from './properties.service';
@@ -14,6 +15,7 @@ export class PropertiesController {
   constructor(
     private readonly properties: PropertiesService,
     private readonly places: PlacesService,
+    private readonly pictures: PictureRegistry,
   ) {}
 
   @Get()
@@ -50,7 +52,8 @@ export class PropertiesController {
 
   @Get(':id/places')
   @Auth({ permissions: ['places:read'] })
-  tree(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Query() query: ListPlacesQueryDto) {
-    return this.places.tree(principal, id, query.archived);
+  async tree(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Query() query: ListPlacesQueryDto) {
+    const places = await this.places.tree(principal, id, query.archived);
+    return this.pictures.attach(principal, places, (place) => [{ key: 'placeId', id: place.id }]);
   }
 }

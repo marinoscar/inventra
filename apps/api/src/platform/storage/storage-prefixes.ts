@@ -17,5 +17,14 @@ export const NOTE_ATTACHMENTS_KEY_PREFIX: StorageKeyPrefixDef = {
   description: 'Files attached to a note, under note-attachments/<userId>/',
 };
 
+/** The small versions of the household's photos, `evidence-previews/<orgId>/<evidenceId>/<size>.webp`. */
+export const EVIDENCE_PREVIEWS_KEY_PREFIX: StorageKeyPrefixDef = {
+  id: 'evidence-previews',
+  prefix: 'evidence-previews/',
+  owner: 'evidence',
+  scope: 'org',
+  description: "Small versions of a household's photos, under evidence-previews/<orgId>/<evidenceId>/",
+};
+
 /** Every prefix this app adds. Append here. */
-export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [NOTE_ATTACHMENTS_KEY_PREFIX];
+export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [NOTE_ATTACHMENTS_KEY_PREFIX, EVIDENCE_PREVIEWS_KEY_PREFIX];

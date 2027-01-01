@@ -17,4 +17,4 @@ export const StorageModule = PlatformStorageModule.forRoot({ imports: [StorageHo
 /** The profile-image routes (`/api/user-settings/profile-image`, the public avatar route). */
 export const ProfileImageModule = PlatformProfileImageModule.forRoot();
 
-export { StorageConfigModule, StorageProvidersModule } from '@marinoscar/platform-api/storage';
+export { ObjectProcessingModule, StorageConfigModule, StorageProvidersModule } from '@marinoscar/platform-api/storage';

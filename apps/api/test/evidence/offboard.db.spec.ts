@@ -113,8 +113,9 @@ describe('the household is removed', () => {
     const otherObjects = await objectsOf(otherOrgId);
     expect(Object.entries(await rowsOf(orgId)).filter(([, count]) => count === 0)).toEqual([]);
     const ourKeys = [...store.keys()].filter((key) => !otherKeys.includes(key));
-    // The kept file, the loose upload and the export file.
-    expect(ourKeys).toHaveLength(3);
+    // The kept file and its two small versions, the loose upload and the export file.
+    expect(ourKeys).toHaveLength(5);
+    expect(ourKeys.filter((key) => key.startsWith(`evidence-previews/${orgId}/`))).toHaveLength(2);
     expect(ourKeys.some((key) => key.startsWith('exports/'))).toBe(true);
 
     const job = await system().runAsSystem('migration-tooling', (tx) =>

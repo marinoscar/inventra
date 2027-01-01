@@ -19,6 +19,23 @@ model Evidence {
   createdByUserId String?   @map("created_by_user_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  /// Pixels, the right way up.
+  width           Int?
+  height          Int?
+  /// The average colour, `#rrggbb`.
+  color           String?   @db.VarChar(7)
+  /// `photo` or `white`.
+  backdrop        String?   @db.VarChar(5)
+  /// `{ x, y, w, h }` from 0 to 1: where the thing is.
+  focus           Json?     @db.JsonB
+  /// `person`, `ai` or `auto`: who set `focus`.
+  focusSource     String?   @map("focus_source") @db.VarChar(6)
+  /// The automatic frame, kept so that a person can go back to it.
+  autoFocus       Json?     @map("auto_focus") @db.JsonB
+  /// `pending`, `ready`, `failed` or `none`.
+  previewState    String    @default("none") @map("preview_state") @db.VarChar(7)
+  /// Size (`320`, `960`, `1920`) to the storage object that holds it.
+  previews        Json?     @db.JsonB
 
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   createdBy User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)

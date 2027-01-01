@@ -2,14 +2,17 @@ import { Module, type DynamicModule, type Type } from '@nestjs/common';
 
 import { isSliceEnabled } from '../../platform/slices/manifest';
 import { EvidenceObjectRemoveHandler } from './evidence-remove.job';
-import { EvidenceController } from './evidence.controller';
+import { EvidenceLocationProcessor } from './evidence-location.processor';
+import { EvidencePreviewHandler } from './evidence-preview.job';
+import { EvidenceController, MainPictureController } from './evidence.controller';
 import { EvidenceFiles } from './evidence.files';
+import { EvidencePictures } from './evidence.pictures';
 import { EvidenceService } from './evidence.service';
 
 /** The storage slice is optional: without it there is nowhere to keep a file, and no route. */
 function storageModules(): Array<Type | DynamicModule> {
   const storage = require('../../platform/storage/storage.config') as typeof import('../../platform/storage/storage.config');
-  return [storage.StorageModule, storage.StorageProvidersModule];
+  return [storage.StorageModule, storage.StorageProvidersModule, storage.ObjectProcessingModule];
 }
 
 const enabled = isSliceEnabled('storage');
@@ -31,6 +34,15 @@ const enabled = isSliceEnabled('storage');
  *   their data.
  * - The database checks a link's target: this context imports no other.
  * - An item's first photo is its main picture; there is never more than one.
+ *   A person may choose another of its photos, never a document.
+ * - No stored photo says where it was taken: location data is removed from the
+ *   bytes on upload and again before the file is kept, without re-encoding.
+ *   Otherwise the original is never changed.
+ * - Small versions (WebP, 320/960/1920) are storage objects of the household
+ *   under `evidence-previews/`, made by a job and deleted with the original.
+ * - A person's frame is never replaced by an automatic one or by AI.
+ * - Other contexts get a record's picture from `PictureRegistry`
+ *   (`../picture-source`); this context still imports none.
  * - Exports list a file, never hold its bytes. Removing the household deletes
  *   files by their `storage_objects` row, so every stored file has one.
  *
@@ -38,14 +50,19 @@ const enabled = isSliceEnabled('storage');
  *   `GET /api/evidence/:id`, `GET /api/evidence/:id/url` (5 minutes).
  * - `POST /api/evidence`, `POST /api/evidence/:id/links`,
  *   `DELETE /api/evidence/links/:id`, `DELETE /api/evidence/:id[?confirm=true]`.
+ * - `PATCH /api/evidence/:id/focus`,
+ *   `PUT /api/inventory/{products,assets,places}/:id/main-picture`.
  *
- * Status: storing and linking built (E04, issue #28). Small versions, framing
- * and choosing the main picture: #66. Screens: the
- * card and `/evidence/:id` (#30).
+ * Status: storing and linking (E04, issue #28), location removal (#29), small
+ * versions, framing and the main picture (#66) built. Screens: the card and
+ * `/evidence/:id` (#30). A PDF has no small version, and HEIC cannot be
+ * decoded here (`previewState: failed`).
  */
 @Module({
   imports: enabled ? storageModules() : [],
-  controllers: enabled ? [EvidenceController] : [],
-  providers: enabled ? [EvidenceService, EvidenceFiles, EvidenceObjectRemoveHandler] : [],
+  controllers: enabled ? [EvidenceController, MainPictureController] : [],
+  providers: enabled
+    ? [EvidenceService, EvidenceFiles, EvidencePictures, EvidenceLocationProcessor, EvidencePreviewHandler, EvidenceObjectRemoveHandler]
+    : [],
 })
 export class EvidenceModule {}

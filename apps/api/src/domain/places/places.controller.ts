@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
+import { PictureRegistry } from '../picture-source';
 import { CreatePlaceDto, MovePlaceDto, UpdatePlaceDto } from './places.schemas';
 import { PlacesService } from './places.service';
 
@@ -10,7 +11,10 @@ import { PlacesService } from './places.service';
 @ApiTags('Places')
 @Controller('places')
 export class PlacesController {
-  constructor(private readonly places: PlacesService) {}
+  constructor(
+    private readonly places: PlacesService,
+    private readonly pictures: PictureRegistry,
+  ) {}
 
   @Get('by-label/:code')
   @Auth({ permissions: ['places:read'] })
@@ -20,8 +24,9 @@ export class PlacesController {
 
   @Get(':id')
   @Auth({ permissions: ['places:read'] })
-  detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.places.detail(principal, id);
+  async detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    const place = await this.places.detail(principal, id);
+    return this.pictures.attachOne(principal, place, [{ key: 'placeId', id: place.id }]);
   }
 
   @Post(':id/label')

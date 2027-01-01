@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 process.env.TENANCY_MODE = 'multi';
+process.env.JOBS_POLL_MS = '100';
 
 import { ResolvingStorageProvider, StorageCleanupHandler, type StorageProvider } from '@marinoscar/platform-api/storage';
 import { OrgOffboardHandler, UserPurgeRunner } from '@marinoscar/platform-api/user-data';
@@ -88,7 +89,10 @@ async function upload(token: string, bytes: Buffer, name = 'picture.png', type =
     payload: Buffer.concat([Buffer.from(head), bytes, Buffer.from(`\r\n--${boundary}--\r\n`)]),
   });
   expect([res.statusCode, res.statusCode === 201 ? '' : res.body]).toEqual([201, '']);
-  return data<{ id: string }>(res).id;
+  const { id } = data<{ id: string }>(res);
+  // A photo is processed by a job (its location is removed) before it can be kept.
+  for (let tries = 0; tries < 300 && (await rowOf(id))?.status === 'processing'; tries += 1) await new Promise((done) => setTimeout(done, 50));
+  return id;
 }
 
 interface Link {
@@ -115,8 +119,14 @@ interface Evidence {
   duplicate?: boolean;
 }
 
-const keep = async (token: string, bytes: Buffer, kind = 'photo', name?: string, type?: string) =>
-  made<Evidence>(token, '/evidence', { storageObjectId: await upload(token, bytes, name, type), kind });
+/** Kept, and its preview job done (these invented bytes are no picture, so it ends `failed`). */
+const keep = async (token: string, bytes: Buffer, kind = 'photo', name?: string, type?: string) => {
+  const kept = await made<Evidence>(token, '/evidence', { storageObjectId: await upload(token, bytes, name, type), kind });
+  for (let tries = 0; tries < 300 && (await detail(token, kept.id)).previewState === 'pending'; tries += 1) {
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  return kept;
+};
 const link = (token: string, evidenceId: string, payload: object) => made<Link>(token, `/evidence/${evidenceId}/links`, payload);
 const detail = async (token: string, id: string) => data<Evidence>(await call(token, 'GET', `/evidence/${id}`));
 const rowOf = (objectId: string) => system().runAsSystem('migration-tooling', (tx) => tx.storageObject.findUnique({ where: { id: objectId } }));
@@ -274,7 +284,7 @@ describe('households', () => {
     const made1 = await link(home, evidence.id, { productId });
 
     const read = await detail(viewer, evidence.id);
-    expect(read).toMatchObject({ id: evidence.id, previewState: 'none', picture: { evidenceId: evidence.id } });
+    expect(read).toMatchObject({ id: evidence.id, previewState: 'failed', picture: { evidenceId: evidence.id } });
     expect(read.picture!.urls).toMatchObject({ '320': null, '960': null, '1920': expect.stringContaining('expires=300') });
     const url = data<{ url: string; expiresAt: string }>(await call(viewer, 'GET', `/evidence/${evidence.id}/url`));
     expect(url.url).toContain('expires=300&disposition=inline');

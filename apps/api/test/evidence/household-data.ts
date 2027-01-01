@@ -7,10 +7,14 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import { ResolvingStorageProvider, type StorageProvider } from '@marinoscar/platform-api/storage';
+import sharp from 'sharp';
 
 import { PrismaSystemService } from '../../src/prisma/prisma-system.service';
 import { call, data } from '../places/households';
 import { domainModels } from '../architecture/domain-models';
+
+// Photos are processed by jobs: do not wait out the worker's idle poll.
+process.env.JOBS_POLL_MS = '100';
 
 export const store = new Map<string, Buffer>();
 
@@ -44,7 +48,21 @@ export const connectStore = () =>
     .spyOn(ResolvingStorageProvider.prototype as unknown as { delegate(): Promise<StorageProvider> }, 'delegate')
     .mockImplementation(async () => fake);
 
-const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(randomUUID())]);
+/** An invented picture large enough for small versions, different every time. */
+const png = () =>
+  sharp({ create: { width: 400, height: 300, channels: 3, background: '#3a5f7d' } })
+    .withExif({ IFD0: { ImageDescription: `invented ${randomUUID()}` } })
+    .png()
+    .toBuffer();
+
+/** Polls until a job has done its part. */
+async function until(done: () => Promise<boolean>, what: string): Promise<void> {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    if (await done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`${what} was not finished`);
+}
 
 export async function upload(app: NestFastifyApplication, token: string, name: string): Promise<string> {
   const boundary = `----invented${randomUUID()}`;
@@ -53,10 +71,12 @@ export async function upload(app: NestFastifyApplication, token: string, name: s
     method: 'POST',
     url: '/api/storage/objects',
     headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/form-data; boundary=${boundary}` },
-    payload: Buffer.concat([Buffer.from(head), png(), Buffer.from(`\r\n--${boundary}--\r\n`)]),
+    payload: Buffer.concat([Buffer.from(head), await png(), Buffer.from(`\r\n--${boundary}--\r\n`)]),
   });
   expect([res.statusCode, res.statusCode === 201 ? '' : res.body]).toEqual([201, '']);
-  return data<{ id: string }>(res).id;
+  const { id } = data<{ id: string }>(res);
+  await until(async () => data<{ status: string }>(await call(app, token, 'GET', `/storage/objects/${id}`)).status === 'ready', 'the upload');
+  return id;
 }
 
 export interface Household {
@@ -112,6 +132,10 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
 
   const objectId = await upload(app, token, `${mark}-photo.png`);
   const evidence = await post<{ id: string }>('/evidence', { storageObjectId: objectId, kind: 'photo', title: `${mark} photo`, takenOn: '2026-02-03' });
+  await until(
+    async () => data<{ previewState: string }>(await call(app, token, 'GET', `/evidence/${evidence.id}`)).previewState === 'ready',
+    'the small versions',
+  );
   for (const target of [{ productId: product.id }, { assetId: asset.assetId, field: 'serialNumber' }, { lotId }, { placeId: room.id }, { movementId: received.movement.id }]) {
     await post(`/evidence/${evidence.id}/links`, target);
   }

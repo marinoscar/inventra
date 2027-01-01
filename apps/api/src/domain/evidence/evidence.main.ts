@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import type { LinkTargetKey } from './evidence.schemas';
-import { isDrawable } from './evidence.view';
+import { isDrawable } from './evidence.pictures';
 
 /**
  * The main picture of an item: `is_main` on one of its photo links, at most one
