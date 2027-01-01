@@ -8,6 +8,12 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+/** Where the scanned-page decoders are (build-config/pdf-decoders.ts). */
+declare const __PDF_DECODERS_URL__: string;
+
+// The JavaScript decoders: compiling WebAssembly is not allowed here.
+const decoders = () => ({ wasmUrl: __PDF_DECODERS_URL__, useWasm: false });
+
 export interface PdfDocument {
   pages: number;
   /** Draws one page (from 1) `width` CSS pixels wide. */
@@ -17,7 +23,7 @@ export interface PdfDocument {
 
 export async function openPdf(url: string): Promise<PdfDocument> {
   // The whole file at once: a later range request would meet an expired link.
-  const task = getDocument({ url, disableRange: true, disableStream: true });
+  const task = getDocument({ url, disableRange: true, disableStream: true, ...decoders() });
   const file = await task.promise;
   let running: { cancel: () => void; promise: Promise<unknown> } | null = null;
   return {
@@ -40,7 +46,7 @@ export async function openPdf(url: string): Promise<PdfDocument> {
 
 /** Page 1 as a JPEG, `longSide` pixels on its long side: the preview of a chosen PDF. */
 export async function drawFirstPage(file: Blob, longSide = 1920): Promise<Blob> {
-  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), ...decoders() });
   try {
     const page = await (await task.promise).getPage(1);
     const { width, height } = page.getViewport({ scale: 1 });
