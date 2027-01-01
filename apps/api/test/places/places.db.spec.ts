@@ -6,14 +6,12 @@ process.env.TENANCY_MODE = 'multi';
 
 import { createApp } from '../../src/main';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { PrismaSystemService } from '../../src/prisma/prisma-system.service';
+import { call as request, createHouseholds, data, type Households, type Method } from './households';
 
 let app: NestFastifyApplication;
+let households: Households;
 const run = `${Date.now()}`;
-const orgIds: string[] = [];
-const userIds: string[] = [];
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 interface Place {
   id: string;
   propertyId: string;
@@ -25,36 +23,8 @@ interface Place {
   contents: { places: number; lots: number; assets: number };
 }
 
-const call = (token: string, method: Method, url: string, payload?: object) =>
-  app.inject({ method, url: `/api${url}`, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
-const data = <T,>(res: { json: () => unknown }): T => (res.json() as { data: T }).data;
+const call = (token: string, method: Method, url: string, payload?: object) => request(app, token, method, url, payload);
 const code = (res: { json: () => unknown }): string => (res.json() as { code: string }).code;
-
-/** A person who is a member of one household, signed in. */
-async function member(orgId: string, label: string, roleName: 'org_admin' | 'contributor' | 'viewer'): Promise<string> {
-  const email = `${label}-${run}@example.test`;
-  await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
-    const role = await tx.role.findUniqueOrThrow({ where: { name: roleName } });
-    const user = await tx.user.create({ data: { email, displayName: label, userSettings: { create: { value: {} } } } });
-    await tx.membership.create({ data: { orgId, userId: user.id, roleId: role.id } });
-    userIds.push(user.id);
-  });
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/auth/test/login',
-    payload: { email, role: roleName === 'viewer' ? 'viewer' : 'contributor' },
-  });
-  expect(res.statusCode).toBe(302);
-  return new URL(String(res.headers.location)).searchParams.get('token') as string;
-}
-
-async function household(name: string): Promise<string> {
-  const org = await app
-    .get(PrismaSystemService)
-    .runAsSystem('migration-tooling', (tx) => tx.organization.create({ data: { name: `${name} ${run}`, slug: `${name}-${run}` } }));
-  orgIds.push(org.id);
-  return org.id;
-}
 
 let home: string;
 let other: string;
@@ -80,21 +50,14 @@ beforeAll(async () => {
   app = await createApp();
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
-  const ours = await household('ours');
-  const theirs = await household('theirs');
-  home = await member(ours, 'owner', 'contributor');
-  viewer = await member(ours, 'viewer', 'viewer');
-  other = await member(theirs, 'neighbour', 'contributor');
+  households = await createHouseholds(app);
+  ({ home, viewer, other } = households);
   hillside = await property(home, 'Hillside house');
   cabin = await property(home, 'Lake cabin');
 });
 
 afterAll(async () => {
-  // Deleting a household takes its properties and places with it.
-  await app?.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
-    await tx.organization.deleteMany({ where: { id: { in: orgIds } } });
-    await tx.user.deleteMany({ where: { id: { in: userIds } } });
-  });
+  await households?.remove();
   await app?.close();
 });
 
@@ -270,12 +233,12 @@ describe('properties and places', () => {
   it('keeps the rows inside their household at the database', async () => {
     const prisma = app.get(PrismaService);
     expect(await prisma.property.count({ where: { id: hillside } })).toBe(0);
-    expect(await prisma.runInOrg(orgIds[1] as string, (tx) => tx.property.count({ where: { id: hillside } }))).toBe(0);
-    expect(await prisma.runInOrg(orgIds[1] as string, (tx) => tx.place.count({ where: { propertyId: hillside } }))).toBe(0);
+    expect(await prisma.runInOrg(households.orgIds[1], (tx) => tx.property.count({ where: { id: hillside } }))).toBe(0);
+    expect(await prisma.runInOrg(households.orgIds[1], (tx) => tx.place.count({ where: { propertyId: hillside } }))).toBe(0);
     // A link into another household is refused by the foreign key itself.
     await expect(
-      prisma.runInOrg(orgIds[1] as string, (tx) =>
-        tx.place.create({ data: { orgId: orgIds[1] as string, propertyId: hillside, name: 'x', kind: 'room', labelCode: run.padStart(16, 'x') } }),
+      prisma.runInOrg(households.orgIds[1], (tx) =>
+        tx.place.create({ data: { orgId: households.orgIds[1], propertyId: hillside, name: 'x', kind: 'room', labelCode: run.padStart(16, 'x') } }),
       ),
     ).rejects.toThrow();
   });

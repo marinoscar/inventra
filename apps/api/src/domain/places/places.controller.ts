@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
@@ -6,11 +6,24 @@ import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 import { CreatePlaceDto, MovePlaceDto, UpdatePlaceDto } from './places.schemas';
 import { PlacesService } from './places.service';
 
-/** `/api/places`: changes to the tree. Reading it is `GET /api/properties/:id/places`. */
+/** `/api/places`: changes to the tree and the labels. Reading the tree is `GET /api/properties/:id/places`. */
 @ApiTags('Places')
 @Controller('places')
 export class PlacesController {
   constructor(private readonly places: PlacesService) {}
+
+  @Get('by-label/:code')
+  @Auth({ permissions: ['places:read'] })
+  byLabel(@CurrentPrincipal() principal: Principal, @Param('code') code: string) {
+    return this.places.byLabel(principal, code);
+  }
+
+  @Post(':id/label')
+  @HttpCode(200)
+  @Auth({ permissions: ['places:write'] })
+  replaceLabel(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.places.replaceLabel(principal, id);
+  }
 
   @Post()
   @Auth({ permissions: ['places:write'] })

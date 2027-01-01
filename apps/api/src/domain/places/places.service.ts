@@ -141,6 +141,23 @@ export class PlacesService implements OnModuleInit {
     });
   }
 
+  /** What a scanned label opens. Row-level security makes another household's code as unknown as a made-up one. */
+  byLabel(principal: Principal, code: string): Promise<{ id: string; propertyId: string }> {
+    return this.run(principal, async (tx) => {
+      const place = await tx.place.findUnique({ where: { labelCode: code }, select: { id: true, propertyId: true } });
+      if (!place) throw placeNotFound();
+      return place;
+    });
+  }
+
+  /** A new code for a place. The label printed before stops working. */
+  replaceLabel(principal: Principal, id: string): Promise<PlaceView> {
+    return this.withPlace(principal, id, async (tx, place) => {
+      await tx.place.update({ where: { id }, data: { labelCode: newLabelCode() } });
+      return this.view(tx, id, place.propertyId);
+    });
+  }
+
   /** Only an empty place. */
   remove(principal: Principal, id: string): Promise<void> {
     return this.withPlace(principal, id, async (tx) => {
