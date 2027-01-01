@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo), `evidence`, and `capture`'s sessions and proposals with accept and undo (identification is not built yet). The other contexts are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo), `evidence`, and `capture`'s sessions and proposals with accept and undo, and identification from photos. The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 
@@ -46,7 +46,7 @@ A person confirms what the agent proposes. The exception is a clear move: the pe
 
 ## From a photo to an item
 
-`capture` keeps what a photo may show apart from inventory. `POST /api/captures` records the photos and enqueues `capture.identify` in one transaction; the job hands proposals to `CaptureResults`, which writes them only while the capture is `processing`. A person corrects, answers or rejects them; the allowed changes of state are one table (`proposal-state.ts`).
+`capture` keeps what a photo may show apart from inventory. `POST /api/captures` records the photos and enqueues `capture.identify` in one transaction; the job hands proposals to `CaptureResults`, which writes them only while the capture is `processing`. The job sends the photos' small versions (inline, as evidence files have no uploader) to `AiService` as the feature `capture_identify`, frames each photo around what was seen (never over a person's frame) and, when the screen was left, notifies (`capture.ready`). It ends `ready`, or `failed` with a code: an AI error code (`AI_DISABLED`, `AI_KEY_REQUIRED`, `AI_RATE_LIMITED`, ...), `UNREADABLE_RESULT`, `PHOTO_UNREADABLE` or `IDENTIFY_FAILED`. Cost is stored only where the app binds the AI slice's pricing port; Inventra binds none yet. A person corrects, answers or rejects them; the allowed changes of state are one table (`proposal-state.ts`).
 
 Accepting is one transaction with an `Idempotency-Key`: `capture` creates products, assets and stock and links the photo only through the catalog, stock and evidence commands, which join its transaction. Fields the person did not change are recorded `inferred`. Undoing an accept reverses its movements and archives the assets and products it created (nothing is deleted), and is refused once an asset has moved.
 

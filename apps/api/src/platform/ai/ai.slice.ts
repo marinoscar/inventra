@@ -28,7 +28,9 @@ export const aiSlice: ApiSlice = {
   register: () => {
     const { registerAiFeature } = require('@marinoscar/platform-api/ai') as typeof import('@marinoscar/platform-api/ai');
     const { NOTES_SUMMARY_FEATURE } = require('./notes-summary.feature') as typeof import('./notes-summary.feature');
+    const { CAPTURE_IDENTIFY_FEATURE } = require('./capture-identify.feature') as typeof import('./capture-identify.feature');
     registerAiFeature(NOTES_SUMMARY_FEATURE);
+    registerAiFeature(CAPTURE_IDENTIFY_FEATURE);
   },
   modules: () => {
     const { AiModule } = require('./ai.config') as typeof import('./ai.config');

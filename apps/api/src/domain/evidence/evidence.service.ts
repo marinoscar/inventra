@@ -8,7 +8,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { evidenceError, evidenceNotFound, fileNotFound, linkNotFound } from './evidence.errors';
 import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, PDF_PAGE_MAX_BYTES, PDF_PAGE_MAX_SIDE, PDF_PAGE_MIME_TYPES, type StoredFile } from './evidence.files';
 import { canBeMain, hasMain, itemTarget, lockItems, promoteMain, type ItemTarget } from './evidence.main';
-import { EvidencePictures, isDrawable, previewIds } from './evidence.pictures';
+import { applyFocus } from './evidence.focus';
+import { EvidencePictures, isDrawable, previewIds, previewObjects } from './evidence.pictures';
 import { EvidencePreviews } from './evidence.previews';
 import { renderPicture, type Rendered } from './evidence.render';
 import { sniffMimeType } from './evidence.sniff';
@@ -324,6 +325,53 @@ export class EvidenceService {
     const rows = await this.run(household, (tx) => tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: EVIDENCE_SELECT }));
     const pictures = await this.pictures.of(household.orgId, rows);
     return new Map(rows.map((row) => [row.id, { mimeType: row.mimeType, picture: pictures.get(row.id) ?? null }]));
+  }
+
+  /**
+   * For a job of another context that sends a photo to a model: the largest
+   * small version (the right way up, no metadata), made from the original when
+   * the preview job has not run yet. A file that is gone or cannot be decoded
+   * (HEIC) is left out.
+   */
+  async forModel(orgId: string, ids: readonly string[]): Promise<Array<{ evidenceId: string; mimeType: string; bytes: Buffer }>> {
+    const file = { storageKey: true, storageProvider: true, bucket: true, mimeType: true } as const;
+    const found = await this.prisma.runInOrg(orgId, async (tx) => {
+      const rows = await tx.evidence.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, previewState: true, previews: true, object: { select: file } },
+      });
+      const largest = rows.map((row) => (row.previewState === 'ready' ? previewObjects(row.previews)['1920'] : undefined));
+      const stored = await tx.storageObject.findMany({
+        where: { id: { in: largest.filter((id) => id !== undefined) } },
+        select: { id: true, ...file },
+      });
+      return rows.map((row, index) => ({ row, preview: stored.find((object) => object.id === largest[index]) }));
+    });
+
+    const pictures: Array<{ evidenceId: string; mimeType: string; bytes: Buffer }> = [];
+    // In the order asked for.
+    for (const id of ids) {
+      const match = found.find(({ row }) => row.id === id);
+      if (!match) continue;
+      if (match.preview) {
+        pictures.push({ evidenceId: id, mimeType: 'image/webp', bytes: await this.files.read(match.preview as StoredFile) });
+        continue;
+      }
+      const bytes = await this.files.read(match.row.object as StoredFile);
+      let rendered: Rendered;
+      try {
+        rendered = await renderPicture(bytes);
+      } catch {
+        continue;
+      }
+      pictures.push({ evidenceId: id, mimeType: 'image/webp', bytes: rendered.files.at(-1)!.bytes });
+    }
+    return pictures;
+  }
+
+  /** Where a model saw the things in a photo. Never over a person's own frame. */
+  async frameByAi(orgId: string, evidenceId: string, region: Region): Promise<void> {
+    await this.prisma.runInOrg(orgId, (tx) => applyFocus(tx, evidenceId, region, 'ai'));
   }
 
   async removeLink(principal: Principal, linkId: string): Promise<void> {

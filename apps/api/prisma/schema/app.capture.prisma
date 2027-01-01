@@ -20,6 +20,8 @@ model CaptureSession {
   /// The AI model that answered, and what it cost.
   model       String?   @db.VarChar(120)
   costUsd     Decimal?  @map("cost_usd") @db.Decimal(12, 6)
+  /// When a screen last asked for it while processing: someone who stayed is not notified.
+  watchedAt   DateTime? @map("watched_at") @db.Timestamptz
   finishedAt  DateTime? @map("finished_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz

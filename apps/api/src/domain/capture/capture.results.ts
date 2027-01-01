@@ -12,6 +12,12 @@ export interface AiUsage {
   costUsd?: number | null;
 }
 
+/** A capture still waiting to be looked at. */
+export interface PendingCapture {
+  userId: string | null;
+  photos: Array<{ id: string; evidenceId: string }>;
+}
+
 /**
  * How identification (#33) hands back what it found. Both write only while the
  * capture is `processing`, so running a job again never doubles its proposals.
@@ -20,6 +26,24 @@ export interface AiUsage {
 @Injectable()
 export class CaptureResults {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** The capture to look at; null when it is gone or already finished. */
+  pending(orgId: string, sessionId: string): Promise<PendingCapture | null> {
+    return this.prisma.runInOrg(orgId, (tx) =>
+      tx.captureSession.findFirst({
+        where: { id: sessionId, status: 'processing' },
+        select: { userId: true, photos: { select: { id: true, evidenceId: true }, orderBy: { position: 'asc' } } },
+      }),
+    );
+  }
+
+  /** When a screen last asked for it while it was processing. */
+  async watchedAt(orgId: string, sessionId: string): Promise<Date | null> {
+    const session = await this.prisma.runInOrg(orgId, (tx) =>
+      tx.captureSession.findUnique({ where: { id: sessionId }, select: { watchedAt: true } }),
+    );
+    return session?.watchedAt ?? null;
+  }
 
   /** Saves the proposals and makes the capture `ready`. False: it was not processing. */
   async ready(orgId: string, sessionId: string, found: readonly NewProposal[], usage: AiUsage = {}): Promise<boolean> {
