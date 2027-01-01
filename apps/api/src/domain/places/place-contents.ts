@@ -8,6 +8,8 @@ export interface PlaceContentsCounter {
   id: PlaceContentKind;
   /** What each of these places holds DIRECTLY, read in the caller's transaction. A place with nothing may be left out. */
   count(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** Lets go of what is kept about a place but not held in it, just before the place is deleted. */
+  release?(tx: Prisma.TransactionClient, placeId: string): Promise<void>;
 }
 
 /**
@@ -22,6 +24,10 @@ export class PlaceContentsRegistry {
   register(counter: PlaceContentsCounter): void {
     if (this.counters.has(counter.id)) throw new Error(`A place contents counter "${counter.id}" is already registered`);
     this.counters.set(counter.id, counter);
+  }
+
+  async release(tx: Prisma.TransactionClient, placeId: string): Promise<void> {
+    for (const counter of this.counters.values()) await counter.release?.(tx, placeId);
   }
 
   async count(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, PlaceContents>> {

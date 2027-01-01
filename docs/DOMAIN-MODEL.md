@@ -11,7 +11,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Category | The kind of product. It names the typed attributes a product has, how it is usually tracked and whether it expires | Lighting: base, power, color |
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
-| Movement | One recorded change to a lot or asset: receive, use, move, adjust or dispose. Screens call it history | Used 2 |
+| Movement | One recorded change to lots or assets: receive, use, move, adjust or dispose, with a line for each one it changed. Screens call it history | Used 2 |
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
 | Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |
@@ -40,5 +40,6 @@ Each stored fact says how it is known. Nothing moves up this list without a pers
 - A **proposal** is not inventory.
 - A **similar photo** is not the same item.
 - A **correction** is a new movement, not an edit.
+- An **empty lot** (quantity 0) is history: it holds nothing and is in no count.
 - **Last confirmed** is when a person checked, not when the record changed.
 - A **place** is where a thing is, not who owns it or who has it.

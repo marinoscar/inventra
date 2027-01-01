@@ -21,7 +21,11 @@ export class StockHoldings implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.contents.register({ id: 'lots', count: (tx, ids) => this.lots.countByPlace(tx, ids) });
+    this.contents.register({
+      id: 'lots',
+      count: (tx, ids) => this.lots.countByPlace(tx, ids),
+      release: (tx, placeId) => this.lots.releaseEmpty(tx, placeId),
+    });
     this.contents.register({ id: 'assets', count: (tx, ids) => this.assets.countByPlace(tx, ids) });
     this.holdings.register({
       stockLeft: (tx, productId) => this.lots.stockLeft(tx, productId),

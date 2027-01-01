@@ -179,6 +179,7 @@ export class PlacesService implements OnModuleInit {
     return this.withPlace(principal, placeId, async (tx, { id }) => {
       const holds = (await this.contents.count(tx, [id])).get(id) as PlaceContents;
       if (Object.values(holds).some((count) => count > 0)) throw placeConflict('PLACE_NOT_EMPTY', { ...holds });
+      await this.contents.release(tx, id);
       await tx.place.delete({ where: { id } });
     });
   }
@@ -198,6 +199,16 @@ export class PlacesService implements OnModuleInit {
     if (!place) throw placeNotFound();
     if (place.propertyId !== before.propertyId) throw new ConflictException('This place is being moved. Try again.');
     await this.destination(tx, place.propertyId, id);
+  }
+
+  /**
+   * Locks a place's property, whether or not the place takes new things, so the
+   * place is not deleted until the caller's transaction ends.
+   */
+  async lockPlace(tx: Prisma.TransactionClient, placeId: string): Promise<void> {
+    const place = await tx.place.findUnique({ where: { id: canonical(placeId) }, select: { propertyId: true } });
+    if (!place) throw placeNotFound();
+    await lockProperties(tx, [place.propertyId]);
   }
 
   /**
