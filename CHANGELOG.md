@@ -13,13 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Inventory list: everything the household has, with search by name, filter chips, sorting and paging kept in the address (`GET /api/inventory`). Stock that is only partly placed says so.
+- Adding by hand (`/inventory/new`, `POST /api/inventory/items`) with an offer to add to a similar item, and screens for a product (`/inventory/products/:id`) and a tracked thing (`/inventory/assets/:id`) with edit, archive and restore; `GET /api/assets/:id`. Archiving a product that still has stock keeps the count, when the person confirms it. The inventory list has an Archived filter ([#23](https://github.com/marinoscar/inventra/issues/23)).
 - Inventra brand: mark, yellow-on-black light and dark themes, self-hosted type.
-- Ask and Inventory destinations, each marked "Not built yet".
+- Ask destination, marked "Not built yet".
 - Properties page: properties and the places inside them (tree on a wide screen, one level at a time on a phone), with add, rename, move, archive, restore and delete, and a reusable place picker.
 - Place QR labels: print labels for a place and everything in it (62 × 29 mm, 50 × 25 mm, A4 or Letter sheets of 24); scanning one opens the place after sign-in; a label can be replaced.
 - Domain skeleton under `apps/api/src/domain/` with an enforced dependency rule.
 - Product README, architecture, domain model, roadmap, brand guide and first decisions.
+- Items API: products with their codes, assets and stock lots (`/api/products`, `/api/assets`, `/api/lots`), each field marked with how it is known, isolated per household, with the `inventory:read` and `inventory:write` permissions. A place holding a lot or an asset cannot be deleted ([#20](https://github.com/marinoscar/inventra/issues/20)).
 - Properties and places API: a household's sites and the tree of places inside them, isolated per household, with the `places:read` and `places:write` permissions ([#17](https://github.com/marinoscar/inventra/issues/17)).
+- Category registry: eleven categories with typed, versioned attributes and extra details, shared by the API and the web app, unit conversion, `GET /api/categories` and attribute checks when a product is saved ([#21](https://github.com/marinoscar/inventra/issues/21)).
 
 ## [0.1.0] - 2027-01-01
 

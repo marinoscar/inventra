@@ -57,3 +57,5 @@ export declare function resolveSliceIds(
 ): readonly SliceId[];
 /** The slices this app mounts: `slices.json` `enabled`, validated, in mount order. */
 export declare const ENABLED_SLICES: readonly SliceId[];
+export * from './categories';
+export * from './units';

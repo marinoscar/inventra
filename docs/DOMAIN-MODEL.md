@@ -8,12 +8,15 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Property | A site a household manages | Hillside house |
 | Place | Somewhere inside a property, in a tree of at most 8 levels. Archiving hides it with what is inside; only an empty place is deleted | Pantry, then Shelf 1 |
 | Product | What something is, with its traits. Has no quantity or place | LED bulb, E26, 8 W |
+| Category | The kind of product. It names the typed attributes a product has, how it is usually tracked and whether it expires | Lighting: base, power, color |
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
 | Movement | One recorded change to a lot or asset: receive, use, move, adjust or dispose. Screens call it history | Used 2 |
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
 | Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |
+| Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
+| Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
 | Proposal | Something a photo, document or web page may show, waiting for a person | "Almond flour, 1 lb" |
 
@@ -23,7 +26,7 @@ Track it as an **asset** if you would ask "what happened to that one?". Track it
 
 ## Sources of a fact
 
-Each stored fact says how it is known. Nothing moves up this list without a person or a document.
+Each stored fact says how it is known. Nothing moves up this list without a person or a document, and a weaker source never replaces a stronger one. A person who changes a value is the exception: the earlier proof was about the old value, so the new one is `stated`.
 
 | Source | Meaning |
 |---|---|

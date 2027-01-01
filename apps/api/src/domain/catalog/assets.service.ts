@@ -1,0 +1,141 @@
+import { Injectable } from '@nestjs/common';
+import type { Principal } from '@marinoscar/platform-api/core';
+import type { Prisma } from '@prisma/client';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import type { CreateAssetInput, UpdateAssetInput } from './assets.schemas';
+import { assetNotFound, catalogConflict } from './catalog.errors';
+import { fromDate, inHousehold, lockActiveProduct, nextStamp, toDate } from './catalog.scope';
+import { FactsService } from './facts.service';
+import { given, written } from './fields';
+import { HoldingsRegistry, type PlaceRef } from './holdings';
+
+const SELECT = {
+  id: true,
+  productId: true,
+  name: true,
+  serialNumber: true,
+  condition: true,
+  placeId: true,
+  acquiredOn: true,
+  lastConfirmedAt: true,
+  archivedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.AssetSelect;
+
+type AssetRow = Prisma.AssetGetPayload<{ select: typeof SELECT }>;
+
+function view({ acquiredOn, ...asset }: AssetRow, places: ReadonlyMap<string, PlaceRef>) {
+  return { ...asset, acquiredOn: fromDate(acquiredOn), place: (asset.placeId && places.get(asset.placeId)) || null };
+}
+
+export type AssetView = ReturnType<typeof view>;
+
+const FACT_FIELDS = ['name', 'serialNumber', 'condition', 'placeId', 'acquiredOn'] as const;
+/** What a person who only says "I checked" has seen. */
+const CHECKED_FIELDS = ['condition', 'placeId'] as const;
+
+/** One physical thing with its own identity and life. It has no quantity. */
+@Injectable()
+export class AssetsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly facts: FactsService,
+    private readonly holdings: HoldingsRegistry,
+  ) {}
+
+  create(principal: Principal, input: CreateAssetInput, tx?: Prisma.TransactionClient): Promise<AssetView> {
+    return inHousehold(
+      this.prisma,
+      principal,
+      async (own, orgId) => {
+        const { productId, acquiredOn, checked, ...columns } = input;
+        await lockActiveProduct(own, productId);
+        if (columns.placeId) await this.holdings.get().lockPlace(own, columns.placeId);
+        const { id } = await own.asset.create({
+          data: { ...columns, orgId, productId, acquiredOn: toDate(acquiredOn), lastConfirmedAt: checked ? new Date() : null },
+          select: { id: true },
+        });
+        const by = { orgId, userId: principal.userId };
+        await this.facts.record(own, by, { assetId: id }, given(input, FACT_FIELDS), checked ? 'observed' : 'stated');
+        return this.find(own, id);
+      },
+      tx,
+    );
+  }
+
+  get(principal: Principal, assetId: string): Promise<AssetView> {
+    return inHousehold(this.prisma, principal, (tx) => this.find(tx, assetId));
+  }
+
+  update(principal: Principal, assetId: string, input: UpdateAssetInput): Promise<AssetView> {
+    return inHousehold(this.prisma, principal, async (tx, orgId) => {
+      const before = await this.find(tx, assetId);
+      const { updatedAt, acquiredOn, checked, ...columns } = input;
+      if (columns.placeId && columns.placeId !== before.placeId) await this.holdings.get().lockPlace(tx, columns.placeId);
+      const { count } = await tx.asset.updateMany({
+        where: { id: before.id, updatedAt: new Date(updatedAt) },
+        data: {
+          ...columns,
+          acquiredOn: toDate(acquiredOn),
+          lastConfirmedAt: checked ? new Date() : undefined,
+          updatedAt: nextStamp(before.updatedAt),
+        },
+      });
+      if (count === 0) throw catalogConflict('RECORD_CHANGED');
+      const after = await this.find(tx, before.id);
+      const sent = FACT_FIELDS.filter((field) => input[field] !== undefined);
+      const fields = checked && sent.length === 0 ? CHECKED_FIELDS : sent;
+      await this.facts.record(
+        tx,
+        { orgId, userId: principal.userId },
+        { assetId: before.id },
+        written(before, after, fields, checked),
+        checked ? 'observed' : 'stated',
+      );
+      return after;
+    });
+  }
+
+  /**
+   * Doing it twice keeps the first date. The asset keeps its place. Restoring
+   * is refused while the product is archived: the asset would stay hidden.
+   */
+  setArchived(principal: Principal, assetId: string, archived: boolean): Promise<AssetView> {
+    return inHousehold(this.prisma, principal, async (tx) => {
+      const asset = await this.find(tx, assetId);
+      if (!archived) await lockActiveProduct(tx, asset.productId);
+      if (archived !== Boolean(asset.archivedAt)) {
+        await tx.asset.updateMany({
+          where: { id: asset.id, archivedAt: archived ? null : { not: null } },
+          data: { archivedAt: archived ? new Date() : null, updatedAt: nextStamp(asset.updatedAt) },
+        });
+      }
+      return this.find(tx, asset.id);
+    });
+  }
+
+  /** A product's assets, archived ones included. */
+  async ofProduct(tx: Prisma.TransactionClient, productId: string): Promise<AssetView[]> {
+    const rows = await tx.asset.findMany({ where: { productId }, select: SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    const places = await this.holdings.get().places(
+      tx,
+      rows.flatMap((row) => row.placeId ?? []),
+    );
+    return rows.map((row) => view(row, places));
+  }
+
+  /** What each of these places holds, archived assets included: they still point at it. */
+  async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
+    const groups = await tx.asset.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] } }, _count: { _all: true } });
+    return new Map(groups.map((group) => [group.placeId as string, group._count._all]));
+  }
+
+  private async find(tx: Prisma.TransactionClient, id: string): Promise<AssetView> {
+    const row = await tx.asset.findUnique({ where: { id }, select: SELECT });
+    if (!row) throw assetNotFound();
+    const places = await this.holdings.get().places(tx, row.placeId ? [row.placeId] : []);
+    return view(row, places);
+  }
+}

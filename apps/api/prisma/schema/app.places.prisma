@@ -44,6 +44,8 @@ model Place {
   property  Property     @relation(fields: [orgId, propertyId], references: [orgId, id], onDelete: NoAction)
   parent    Place?       @relation("PlaceTree", fields: [orgId, parentId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   children  Place[]      @relation("PlaceTree")
+  assets    Asset[]
+  lots      StockLot[]
 
   @@unique([orgId, id])
   @@index([orgId, propertyId, parentId])

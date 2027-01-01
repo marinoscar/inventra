@@ -124,6 +124,10 @@ model User {
   // composed from package:webhooks.prisma
   webhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointOwner")
 
+  // composed from app:catalog.prisma
+  productsCreated Product[]
+  factsRecorded   Fact[]
+
   // composed from app:documents.prisma
   documents Document[]
 
@@ -517,12 +521,21 @@ model Organization {
   // composed from package:webhooks.prisma
   webhookEndpoints WebhookEndpoint[]
 
+  // composed from app:catalog.prisma
+  products     Product[]
+  productCodes ProductCode[]
+  assets       Asset[]
+  facts        Fact[]
+
   // composed from app:documents.prisma
   documents Document[]
 
   // composed from app:places.prisma
   properties Property[]
   places     Place[]
+
+  // composed from app:stock.prisma
+  stockLots StockLot[]
 
   @@map("organizations")
 }

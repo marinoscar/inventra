@@ -1,0 +1,118 @@
+// The catalog context (src/domain/catalog): what things are. Household tables:
+// `org_id` on each, forced row-level security in the migration, and every link
+// between household tables carries `org_id`. A product has no quantity and no
+// place; an asset has no quantity column at all, so it is always exactly one.
+model Product {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  name            String    @db.VarChar(200)
+  description     String?   @db.VarChar(2000)
+  looks           String?   @db.VarChar(500)
+  usedFor         String?   @map("used_for") @db.VarChar(500)
+  alsoCalled      String[]  @default([]) @map("also_called")
+  labelText       String?   @map("label_text") @db.VarChar(1000)
+  brand           String?   @db.VarChar(120)
+  model           String?   @db.VarChar(120)
+  categoryId      String?   @map("category_id") @db.VarChar(40)
+  categoryVersion Int?      @map("category_version")
+  attributes      Json      @default("{}") @db.JsonB
+  extraDetails    Json      @default("[]") @map("extra_details") @db.JsonB
+  unit            String    @default("each") @db.VarChar(16)
+  keepAtLeast     Decimal?  @map("keep_at_least") @db.Decimal(12, 3)
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdBy User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  codes     ProductCode[]
+  assets    Asset[]
+  lots      StockLot[]
+  facts     Fact[]
+
+  @@unique([orgId, id])
+  @@index([orgId, name])
+  @@map("products")
+}
+
+model ProductCode {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  kind      String   @db.VarChar(8)
+  code      String   @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  product Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction)
+
+  @@unique([orgId, kind, code])
+  @@index([orgId, productId])
+  @@map("product_codes")
+}
+
+model Asset {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  productId       String    @map("product_id") @db.Uuid
+  name            String?   @db.VarChar(200)
+  serialNumber    String?   @map("serial_number") @db.VarChar(120)
+  condition       String    @default("working") @db.VarChar(16)
+  placeId         String?   @map("place_id") @db.Uuid
+  acquiredOn      DateTime? @map("acquired_on") @db.Date
+  lastConfirmedAt DateTime? @map("last_confirmed_at") @db.Timestamptz
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  product Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction)
+  place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  facts   Fact[]
+
+  @@unique([orgId, id])
+  @@index([orgId, productId])
+  @@index([orgId, placeId])
+  @@map("assets")
+}
+
+// How a field of a product, an asset or a lot is known. Exactly one of the
+// three links is set (CHECK in the migration); one row per record and field.
+model Fact {
+  id               String   @id @default(uuid()) @db.Uuid
+  orgId            String   @map("org_id") @db.Uuid
+  productId        String?  @map("product_id") @db.Uuid
+  assetId          String?  @map("asset_id") @db.Uuid
+  lotId            String?  @map("lot_id") @db.Uuid
+  field            String   @db.VarChar(80)
+  source           String   @db.VarChar(8)
+  recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
+  recordedAt       DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  recordedBy User?        @relation(fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  product    Product?     @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  asset      Asset?       @relation(fields: [orgId, assetId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  lot        StockLot?    @relation(fields: [orgId, lotId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([orgId, productId, field])
+  @@unique([orgId, assetId, field])
+  @@unique([orgId, lotId, field])
+  @@map("facts")
+}
+
+extend model Organization {
+  products     Product[]
+  productCodes ProductCode[]
+  assets       Asset[]
+  facts        Fact[]
+}
+
+extend model User {
+  productsCreated Product[]
+  factsRecorded   Fact[]
+}

@@ -22,7 +22,7 @@ export const NAVIGATION: ShellNavigation<'ask' | 'inventory' | 'properties' | 's
     // three and puts the rest under "More". Add a later destination (Care,
     // Money, Projects, Documents, Inbox) only when its epic ships something real.
     { key: 'ask', label: 'Ask', compactLabel: 'Ask', Icon: ChatBubbleOutlineIcon, path: '/' },
-    { key: 'inventory', label: 'Inventory', compactLabel: 'Inventory', Icon: Inventory2OutlinedIcon, path: '/inventory' },
+    { key: 'inventory', label: 'Inventory', compactLabel: 'Inventory', Icon: Inventory2OutlinedIcon, path: '/inventory', permission: 'inventory:read' },
     { key: 'properties', label: 'Properties', compactLabel: 'Properties', Icon: HomeWorkOutlinedIcon, path: '/properties', permission: 'places:read' },
     { key: 'settings', label: 'Settings', compactLabel: 'Settings', Icon: SettingsIcon, path: '/settings' },
     {

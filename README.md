@@ -28,7 +28,7 @@ It runs on your own server, and everyday lookups and edits work with AI switched
 
 ## Status
 
-**Foundation and places.** Sign-in, user management, settings, jobs, storage, AI configuration, backups and the admin console come from the platform and work today. So do Properties: your homes, the places inside them, and printed QR labels that open a place. Ask and Inventory are marked "Not built yet" in the app.
+**Foundation and places.** Sign-in, user management, settings, jobs, storage, AI configuration, backups and the admin console come from the platform and work today. So do Properties: your homes, the places inside them, and printed QR labels that open a place. Inventory lists what the household has, with search by name and filters, and you can add, edit and archive items by hand. Ask is marked "Not built yet" in the app.
 
 The first release covers adding, finding and talking. Food, expiry and low-stock alerts and barcodes come later. Progress is in the [roadmap](docs/ROADMAP.md) and the [MVP issues](https://github.com/marinoscar/inventra/issues?q=is%3Aissue+label%3Amvp).
 

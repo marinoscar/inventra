@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Container,
+  Divider,
+  IconButton,
+  Link,
+  Menu,
+  MenuItem,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import BatteryFullOutlinedIcon from '@mui/icons-material/BatteryFullOutlined';
+import BlenderOutlinedIcon from '@mui/icons-material/BlenderOutlined';
+import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
+import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
+import ChairOutlinedIcon from '@mui/icons-material/ChairOutlined';
+import DevicesOtherOutlinedIcon from '@mui/icons-material/DevicesOtherOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
+import HardwareOutlinedIcon from '@mui/icons-material/HardwareOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import KitchenOutlinedIcon from '@mui/icons-material/KitchenOutlined';
+import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+
+import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { EditItemDialog } from './EditItemDialog';
+import {
+  SOURCES,
+  amount,
+  attributeRows,
+  categoryOf,
+  dateLabel,
+  getProduct,
+  placeName,
+  setProductArchived,
+  timeLabel,
+  type Fact,
+  type Lot,
+  type PlaceRef,
+  type Product,
+  type ProductDetail,
+} from './itemApi';
+
+// The product screen, and the parts the screen of one tracked thing shares with it.
+
+const action = { minHeight: 44 } as const;
+const card = { p: { xs: 2, sm: 3 }, borderRadius: 3 } as const;
+
+const ICONS: Record<string, typeof CategoryOutlinedIcon> = {
+  lightbulb: LightbulbOutlinedIcon,
+  battery: BatteryFullOutlinedIcon,
+  filter: FilterAltOutlinedIcon,
+  tool: BuildOutlinedIcon,
+  hardware: HardwareOutlinedIcon,
+  supplies: Inventory2OutlinedIcon,
+  appliance: BlenderOutlinedIcon,
+  kitchen: KitchenOutlinedIcon,
+  furniture: ChairOutlinedIcon,
+  electronics: DevicesOtherOutlinedIcon,
+  general: HandymanOutlinedIcon,
+};
+
+/** Loads one record: loading, not found, failed with Retry, or the record. */
+export function useRecord<T>(load: () => Promise<T>) {
+  const [state, setState] = useState<{ data?: T; missing?: boolean; error?: string }>({});
+  const reload = useCallback(async () => {
+    try {
+      setState({ data: await load() });
+    } catch (e) {
+      const status = isPlatformApiError(e) ? e.status : 0;
+      // 400: the address does not hold an id at all.
+      if (status === 404 || status === 400) setState({ missing: true });
+      else setState({ error: isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.' });
+    }
+  }, [load]);
+  useEffect(() => {
+    setState({});
+    void reload();
+  }, [reload]);
+  return { ...state, reload };
+}
+
+export function RecordState({ missing, error, onRetry }: { missing?: boolean; error?: string; onRetry: () => void }) {
+  if (missing) {
+    return (
+      <Alert severity="warning">
+        This item is not here.{' '}
+        <Link component={RouterLink} to="/inventory">
+          Back to Inventory
+        </Link>
+      </Alert>
+    );
+  }
+  if (error) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={onRetry} sx={action}>
+            Retry
+          </Button>
+        }
+      >
+        {error}
+      </Alert>
+    );
+  }
+  return (
+    <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
+      <CircularProgress aria-label="Loading" />
+    </Box>
+  );
+}
+
+export function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Paper variant="outlined" sx={card} component="section" aria-label={title}>
+      <Typography variant="h6" component="h2" sx={{ mb: 1.5 }}>
+        {title}
+      </Typography>
+      <Divider />
+      {children}
+    </Paper>
+  );
+}
+
+const sentence = (text: string) => (/[.?]$/.test(text) ? text : `${text}.`);
+
+export interface ItemHeaderProps {
+  title: string;
+  product: Product;
+  /** The headline on the right: "You have 10", "It is in Attic". */
+  aside: { label: string; value: string; note?: string; warn?: boolean };
+  archivedAt: string | null;
+  canWrite: boolean;
+  onEdit: () => void;
+  onArchive: () => void;
+  onRestore: () => void;
+}
+
+export function ItemHeader({ title, product, aside, archivedAt, canWrite, onEdit, onArchive, onRestore }: ItemHeaderProps) {
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const category = categoryOf(product.categoryId);
+  const Icon = ICONS[category?.icon ?? 'general'] ?? CategoryOutlinedIcon;
+  const about = product.usedFor ?? product.description;
+  const subtitle = [about && sentence(about), category && sentence(category.label)].filter(Boolean).join(' ');
+
+  return (
+    <Stack spacing={2} sx={{ mb: 3 }}>
+      {archivedAt && (
+        <Alert
+          severity="warning"
+          action={
+            canWrite && (
+              <Button color="inherit" onClick={onRestore} sx={action}>
+                Restore
+              </Button>
+            )
+          }
+        >
+          Archived {timeLabel(archivedAt)}. It is hidden from your inventory.
+        </Alert>
+      )}
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} sx={{ alignItems: { md: 'center' } }}>
+        <Box sx={{ width: 120, height: 120, borderRadius: 4, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+          <Icon sx={{ fontSize: 56 }} color="primary" aria-hidden />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h4" component="h1" sx={{ overflowWrap: 'anywhere' }}>
+            {title}
+          </Typography>
+          {subtitle && <Typography color="text.secondary">{subtitle}</Typography>}
+          {canWrite && (
+            <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
+              <Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={onEdit} sx={action}>
+                Edit
+              </Button>
+              <IconButton aria-label="More actions" onClick={(e) => setMenu(e.currentTarget)} sx={{ width: 44, height: 44 }}>
+                <MoreVertIcon />
+              </IconButton>
+              <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
+                <MenuItem
+                  sx={action}
+                  onClick={() => {
+                    setMenu(null);
+                    (archivedAt ? onRestore : onArchive)();
+                  }}
+                >
+                  {archivedAt ? 'Restore' : 'Archive'}
+                </MenuItem>
+              </Menu>
+            </Stack>
+          )}
+        </Box>
+        <Box sx={{ maxWidth: { md: '30%' }, overflowWrap: 'anywhere' }}>
+          <Typography variant="body2" color="text.secondary">
+            {aside.label}
+          </Typography>
+          <Typography variant="h4" component="p" color={aside.warn ? 'warning.main' : undefined}>
+            {aside.value}
+          </Typography>
+          {aside.note && (
+            <Typography variant="body2" color="text.secondary">
+              {aside.note}
+            </Typography>
+          )}
+        </Box>
+      </Stack>
+    </Stack>
+  );
+}
+
+export interface DetailRow {
+  field: string;
+  label: string;
+  value: string;
+  fact?: Fact;
+}
+
+/** What the category, the brand and the person say about a product. */
+export function productRows(product: Product, facts: Fact[]): DetailRow[] {
+  const known = new Map(facts.filter((fact) => fact.productId === product.id).map((fact) => [fact.field, fact]));
+  const rows = [
+    ...(product.brand ? [{ field: 'brand', label: 'Brand', value: product.brand }] : []),
+    ...(product.model ? [{ field: 'model', label: 'Model', value: product.model }] : []),
+    ...attributeRows(product),
+    ...product.extraDetails.map(({ label, value }) => ({ field: 'extraDetails', label, value })),
+    ...(product.keepAtLeast !== null
+      ? [{ field: 'keepAtLeast', label: 'Keep at least', value: amount(product.keepAtLeast, product.unit) }]
+      : []),
+  ];
+  return rows.map((row) => ({ ...row, fact: known.get(row.field) }));
+}
+
+/** Each detail with how it is known; what is only suggested asks to be checked. */
+export function Details({ rows }: { rows: DetailRow[] }) {
+  return (
+    <Card title="Details">
+      {rows.length === 0 && (
+        <Typography color="text.secondary" sx={{ pt: 2 }}>
+          Nothing more is known yet.
+        </Typography>
+      )}
+      <Box component="dl" sx={{ m: 0 }}>
+        {rows.map((row, index) => (
+          <Stack
+            key={`${row.field}-${index}`}
+            direction="row"
+            spacing={2}
+            sx={{ justifyContent: 'space-between', py: 1.25, borderBottom: 1, borderColor: 'divider' }}
+          >
+            <Typography component="dt" color="text.secondary">
+              {row.label}
+            </Typography>
+            <Box component="dd" sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
+              <Typography sx={{ fontWeight: 600 }}>{row.value}</Typography>
+              {row.fact?.source === 'inferred' ? (
+                <Chip size="small" color="warning" label="Suggested, needs checking" />
+              ) : (
+                row.fact && (
+                  <Typography variant="caption" color="text.secondary">
+                    {SOURCES[row.fact.source]}
+                  </Typography>
+                )
+              )}
+            </Box>
+          </Stack>
+        ))}
+      </Box>
+    </Card>
+  );
+}
+
+export function PlaceRow({ place, extra, right }: { place: PlaceRef | null; extra: string[]; right?: string }) {
+  const line = [place?.propertyName, ...extra].filter(Boolean).join('. ');
+  return (
+    <Stack component="li" direction="row" spacing={2} sx={{ alignItems: 'center', py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+      <Box sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+        <PlaceOutlinedIcon color={place ? 'primary' : 'warning'} aria-hidden />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        {place ? (
+          <Typography sx={{ fontWeight: 600 }}>{placeName(place.path)}</Typography>
+        ) : (
+          <Typography sx={{ fontWeight: 600 }} color="warning.main">
+            No place yet
+          </Typography>
+        )}
+        <Typography variant="body2" color="text.secondary">
+          {line}
+        </Typography>
+      </Box>
+      {right && (
+        <Typography variant="h6" component="p">
+          {right}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
+const lotNotes = (lot: Lot) => [
+  ...(lot.state === 'open' ? [lot.openedOn ? `Opened ${dateLabel(lot.openedOn)}` : 'Opened'] : []),
+  ...(lot.acquiredOn ? [`Bought ${dateLabel(lot.acquiredOn)}`] : []),
+  ...(lot.expiresOn ? [`Expires ${dateLabel(lot.expiresOn)}`] : []),
+];
+
+const list = { listStyle: 'none', m: 0, p: 0 } as const;
+
+function headline(product: ProductDetail) {
+  const things = product.assets.filter((asset) => !asset.archivedAt).length;
+  const counted = product.lots.flatMap((lot) => lot.lastConfirmedAt ?? []).sort().at(-1);
+  if (product.lots.length === 0 && things > 0) return { label: 'You have', value: `${things}`, note: 'tracked one by one' };
+  return {
+    label: 'You have',
+    value: amount(product.totalQuantity, product.unit),
+    note: counted ? `counted ${timeLabel(counted)}` : 'not counted yet',
+  };
+}
+
+function ProductScreen({ product, reload }: { product: ProductDetail; reload: () => Promise<void> }) {
+  const { api, viewer } = usePlatformHost();
+  const [dialog, setDialog] = useState<'edit' | 'archive' | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const held = product.totalQuantity;
+
+  const restore = async () => {
+    setFailure(null);
+    try {
+      await setProductArchived(api, product.id, false);
+      await reload();
+    } catch (e) {
+      setFailure(isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
+    }
+  };
+
+  return (
+    <>
+      <ItemHeader
+        title={product.name}
+        product={product}
+        aside={headline(product)}
+        archivedAt={product.archivedAt}
+        canWrite={viewer.hasPermission('inventory:write')}
+        onEdit={() => setDialog('edit')}
+        onArchive={() => setDialog('archive')}
+        onRestore={() => void restore()}
+      />
+      {failure && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {failure}
+        </Alert>
+      )}
+      <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 2fr) minmax(0, 1fr)' } }}>
+        <Stack spacing={3}>
+          {(product.lots.length > 0 || product.assets.length === 0) && (
+            <Card title="Where they are">
+              {product.lots.length === 0 && (
+                <Typography color="text.secondary" sx={{ pt: 2 }}>
+                  None in stock.
+                </Typography>
+              )}
+              <Box component="ul" sx={list}>
+                {product.lots.map((lot) => (
+                  <PlaceRow key={lot.id} place={lot.place} extra={lotNotes(lot)} right={amount(lot.quantity, product.unit)} />
+                ))}
+              </Box>
+            </Card>
+          )}
+          {product.assets.length > 0 && (
+            <Card title="Tracked one by one">
+              <Box component="ul" sx={list}>
+                {product.assets.map((asset) => (
+                  <Box component="li" key={asset.id} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                    <Link component={RouterLink} to={`/inventory/assets/${asset.id}`} sx={{ display: 'inline-block', minHeight: 44, fontWeight: 600 }}>
+                      {asset.name ?? product.name}
+                    </Link>
+                    <Typography variant="body2" color="text.secondary">
+                      {[asset.place ? placeName(asset.place.path) : 'No place yet', asset.archivedAt && 'Archived'].filter(Boolean).join('. ')}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Card>
+          )}
+        </Stack>
+        <Details rows={productRows(product, product.facts)} />
+      </Box>
+      {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
+      {dialog === 'archive' && (
+        <ConfirmDialog
+          title={`Archive ${product.name}?`}
+          text={
+            product.assets.some((asset) => !asset.archivedAt)
+              ? `It is hidden from your inventory with the things you track under it${held > 0 ? ` and the ${amount(held, product.unit)} in stock` : ''}. Restore brings them back.`
+              : held > 0
+              ? `You still have ${amount(held, product.unit)}. They are hidden with it and the count is kept. Restore brings them back.`
+              : 'It is hidden from your inventory. Its history is kept, and you can restore it.'
+          }
+          confirmLabel="Archive"
+          onConfirm={async () => {
+            await setProductArchived(api, product.id, true, held > 0);
+            await reload();
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** `/inventory/products/:id`: something you count, and everything known about it. */
+export function ItemPage() {
+  const { id = '' } = useParams();
+  const { api } = usePlatformHost();
+  const { data, missing, error, reload } = useRecord(useCallback(() => getProduct(api, id), [api, id]));
+  return (
+    <Container maxWidth="lg" sx={{ py: 3 }}>
+      {data ? <ProductScreen product={data} reload={reload} /> : <RecordState missing={missing} error={error} onRetry={() => void reload()} />}
+    </Container>
+  );
+}
