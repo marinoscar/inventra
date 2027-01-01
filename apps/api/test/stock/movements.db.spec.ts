@@ -124,7 +124,7 @@ describe('commands', () => {
       actor: { name: 'owner' },
       undoesId: null,
       undoneById: null,
-      undoable: false,
+      undoable: true,
       lines: [{ lotId, assetId: null, productId: item, productName: 'Invented bulb', delta: 5, balanceAfter: 5, fromPlace: null }],
     });
     expect(first.movement.lines[0]!.toPlace).toMatchObject({ id: pantry, path: ['Pantry'], propertyName: 'Hillside house' });
@@ -357,7 +357,7 @@ describe('who may, and isolation', () => {
     const item = await product();
     const lotId = (await receive(item, 2)).lots[0]!.id;
     expect((await call(viewer, 'GET', `/movements?productId=${item}`)).statusCode).toBe(200);
-    for (const command of ['receive', 'use', 'move', 'move-all', 'adjust', 'dispose']) {
+    for (const command of ['receive', 'use', 'move', 'move-all', 'adjust', 'dispose', '00000000-0000-4000-8000-000000000000/undo']) {
       expect((await post(app, viewer, command, {})).statusCode).toBe(403);
       expect((await app.inject({ method: 'POST', url: `/api/movements/${command}` })).statusCode).toBe(401);
     }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
@@ -77,5 +77,12 @@ export class MovementsController {
   @ApiHeader(KEY_HEADER)
   dispose(@CurrentPrincipal() principal: Principal, @Headers('idempotency-key') key: string | undefined, @Body() body: DisposeDto) {
     return this.movements.dispose(principal, body, command(key));
+  }
+
+  @Post(':id/undo')
+  @Auth({ permissions: ['inventory:write'] })
+  @ApiHeader(KEY_HEADER)
+  undo(@CurrentPrincipal() principal: Principal, @Headers('idempotency-key') key: string | undefined, @Param('id', ParseUUIDPipe) id: string) {
+    return this.movements.undo(principal, id.toLowerCase(), command(key));
   }
 }

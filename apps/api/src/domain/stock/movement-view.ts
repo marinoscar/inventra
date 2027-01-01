@@ -62,8 +62,8 @@ export interface MovementView {
 function amountOf(kind: MovementKind, lines: MovementRow['lines']): number {
   if (kind === 'adjust') return lines[0]?.balanceAfter.toNumber() ?? 0;
   const sum = lines.reduce((total, { delta, balanceAfter }) => {
-    if (kind === 'receive') return total.plus(delta);
-    if (kind === 'use' || kind === 'dispose') return total.minus(delta);
+    // Also for a reversal, whose lines go the other way.
+    if (kind !== 'move') return total.plus(delta.abs());
     // A move: what arrived elsewhere, or a lot or asset that changed place whole.
     if (delta.isZero()) return total.plus(balanceAfter);
     return delta.isPositive() ? total.plus(delta) : total;
@@ -98,7 +98,7 @@ export function movementView(row: MovementRow, places: ReadonlyMap<string, Place
     }),
     undoesId: row.undoesId,
     undoneById: row.undoneBy?.id ?? null,
-    // Undo arrives with #25.
-    undoable: false,
+    // An undo is final, and nothing is undone twice.
+    undoable: row.undoesId === null && !row.undoneBy,
   };
 }

@@ -24,7 +24,8 @@ import type {
   ReceiveInput,
   UseInput,
 } from './movements.schemas';
-import { lotNotFound, stockError } from './stock.errors';
+import { lotNotFound, movementNotFound, stockError } from './stock.errors';
+import { undoRefusal, type LaterLine } from './undo-refusal';
 
 /** What every command takes beside its own input. */
 export interface CommandOptions {
@@ -55,10 +56,35 @@ interface Line {
 }
 
 interface Change {
+  /** For a reversal: the kind of what it reverses, and which movement that is. */
+  reversal?: { kind: MovementKind; undoesId: string };
   note?: string | null;
   lines: Line[];
   /** The product whose stock total is answered. */
   productId?: string;
+}
+
+/** What an undo reads of the movement it reverses. */
+const ORIGINAL_SELECT = {
+  id: true,
+  kind: true,
+  undoesId: true,
+  occurredAt: true,
+  result: true,
+  undoneBy: { select: { id: true } },
+  lines: {
+    orderBy: { position: 'asc' },
+    select: { lotId: true, assetId: true, delta: true, fromPlaceId: true, toPlaceId: true, balanceAfter: true },
+  },
+} satisfies Prisma.InventoryMovementSelect;
+
+type Original = Prisma.InventoryMovementGetPayload<{ select: typeof ORIGINAL_SELECT }>;
+type OriginalLine = Original['lines'][number];
+
+interface Undoing extends Scope {
+  original: Original;
+  /** Which places named by the original, or holding its lots, still exist. */
+  standing: ReadonlySet<string>;
 }
 
 interface Scope {
@@ -190,7 +216,7 @@ export class MovementsService {
       const seen = await tx.stockLot.findUnique({ where: { id: input.lotId }, select: { placeId: true } });
       if (!seen) throw lotNotFound();
       // An empty lot does not keep its place from being deleted; one counted full again does.
-      if (seen.placeId) await this.places.lockPlace(tx, seen.placeId);
+      if (seen.placeId) await this.places.lockExisting(tx, [seen.placeId]);
       const lot = await this.lockLot(tx, input.lotId);
       const counted = decimal(input.countedQuantity);
       const delta = counted.minus(lot.quantity);
@@ -209,13 +235,168 @@ export class MovementsService {
       if (input.assetId) {
         const asset = await this.assets.lockForMovement(tx, input.assetId);
         if (asset.archivedAt) throw stockError('NOT_ENOUGH_STOCK', { available: 0 });
-        await this.assets.relocate(tx, by, asset, null, { gone: true });
+        await this.assets.relocate(tx, by, asset, null, { archived: true });
         return { note, lines: [{ assetId: asset.id, delta: ONE.negated(), fromPlaceId: asset.placeId, balanceAfter: ZERO }] };
       }
       const lot = await this.lockLot(tx, input.lotId!);
       const amount = input.quantity === undefined ? lot.quantity : decimal(input.quantity);
       return { note, productId: lot.productId, lines: [await this.takeOut(scope, lot, amount)] };
     });
+  }
+
+  /**
+   * Reverses a movement with a new one of the same kind and the opposite lines.
+   * The original stays. An undo is final, and nothing is undone twice.
+   */
+  undo(principal: Principal, movementId: string, options: CommandOptions) {
+    return this.run(principal, 'undo', { movementId }, options, async (scope) => {
+      const { tx } = scope;
+      // The second of two undos waits here, then finds the first one's reversal.
+      const locked = await tx.$queryRaw<unknown[]>`SELECT 1 FROM inventory_movements WHERE id = ${movementId}::uuid FOR UPDATE`;
+      if (locked.length === 0) throw movementNotFound();
+      const original = await tx.inventoryMovement.findUniqueOrThrow({ where: { id: movementId }, select: ORIGINAL_SELECT });
+      if (original.undoesId) throw stockError('UNDO_IS_FINAL');
+      if (original.undoneBy) throw stockError('ALREADY_UNDONE');
+
+      const lotIds = original.lines.flatMap((line) => line.lotId ?? []);
+      const holding = await tx.stockLot.findMany({ where: { id: { in: lotIds } }, select: { productId: true, placeId: true } });
+      // Places before lots, as everywhere.
+      const standing = await this.places.lockExisting(
+        tx,
+        [...holding, ...original.lines.flatMap((line) => [{ placeId: line.fromPlaceId }, { placeId: line.toPlaceId }])].flatMap(
+          (row) => row.placeId ?? [],
+        ),
+      );
+      await tx.$queryRaw`SELECT id FROM stock_lots WHERE id = ANY(${lotIds}::uuid[]) ORDER BY id FOR UPDATE`;
+
+      const undoing: Undoing = { ...scope, original, standing };
+      const kind = original.kind as MovementKind;
+      const lines: Line[] = [];
+      // Last first, so a lot that others joined is emptied of them before it goes back itself.
+      for (let index = original.lines.length - 1; index >= 0; index -= 1) {
+        const line = original.lines[index]!;
+        if (line.assetId) lines.push(await this.undoAsset(undoing, line));
+        else if (kind !== 'move') lines.push(await this.undoAmount(undoing, line));
+        else if (line.delta.isZero()) lines.push(...(await this.undoWholeMove(undoing, line)));
+        // A split or a join is two lines: what left, then what arrived.
+        else lines.push(...(await this.undoPartMove(undoing, original.lines[(index -= 1)]!, line)));
+      }
+
+      // One product's stock changed, unless the original answered no total (move-all, an asset).
+      const products = new Set(holding.map((row) => row.productId));
+      const single = products.size === 1 && (original.result as { total?: number | null }).total !== null;
+      return { reversal: { kind, undoesId: original.id }, productId: single ? [...products][0] : undefined, lines };
+    });
+  }
+
+  /** The opposite difference on the same lot, if that much is still there. */
+  private async undoAmount(undoing: Undoing, line: OriginalLine): Promise<Line> {
+    const { tx, by } = undoing;
+    const lot = await this.findLot(tx, line.lotId!);
+    const left = lot.quantity.minus(line.delta);
+    if (left.isNegative()) await this.refuseUndo(undoing, line, line.delta, lot.quantity);
+    await this.writeLot(tx, lot, { quantity: left });
+    await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: !line.delta.isZero() }], 'stated');
+    const delta = line.delta.negated();
+    const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
+    return { lotId: lot.id, delta, ...place, balanceAfter: left };
+  }
+
+  /** A lot that moved whole goes back; if others have joined it since, only what moved does. */
+  private async undoWholeMove(undoing: Undoing, line: OriginalLine): Promise<Line[]> {
+    const { tx, by } = undoing;
+    const lot = await this.findLot(tx, line.lotId!);
+    const moved = line.balanceAfter;
+    const there = lot.placeId === line.toPlaceId ? lot.quantity : ZERO;
+    if (there.lessThan(moved)) await this.refuseUndo(undoing, line, moved, there);
+    await this.assertStanding(undoing, line, moved, there);
+    const places = { fromPlaceId: line.toPlaceId, toPlaceId: line.fromPlaceId };
+    if (lot.quantity.equals(moved)) {
+      await this.writeLot(tx, lot, { placeId: line.fromPlaceId });
+      await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'placeId', changed: true, cleared: !line.fromPlaceId }], 'stated');
+      return [{ lotId: lot.id, delta: ZERO, ...places, balanceAfter: moved }];
+    }
+    const out = await this.shrink(undoing, lot, moved, places);
+    return [out, await this.splitOff(undoing, lot, moved, places)];
+  }
+
+  /** What arrived leaves again, back into the lot it came from, or a new one like it. */
+  private async undoPartMove(undoing: Undoing, out: OriginalLine, into: OriginalLine): Promise<Line[]> {
+    const { tx, by } = undoing;
+    const target = await this.findLot(tx, into.lotId!);
+    const moved = into.delta;
+    const there = target.placeId === into.toPlaceId ? target.quantity : ZERO;
+    if (there.lessThan(moved)) await this.refuseUndo(undoing, into, moved, there);
+    await this.assertStanding(undoing, out, moved, there);
+    const places = { fromPlaceId: into.toPlaceId, toPlaceId: out.fromPlaceId };
+    const left = await this.shrink(undoing, target, moved, places);
+    const source = await this.findLot(tx, out.lotId!);
+    if (source.placeId !== out.fromPlaceId) return [left, await this.splitOff(undoing, source, moved, places)];
+    const held = source.quantity.plus(moved);
+    await this.writeLot(tx, source, { quantity: held });
+    await this.facts.record(tx, by, { lotId: source.id }, [{ field: 'quantity', changed: true }], 'stated');
+    return [left, { lotId: source.id, delta: moved, ...places, balanceAfter: held }];
+  }
+
+  /** An asset goes back where it was; a disposal undone also brings it back from the archive. */
+  private async undoAsset(undoing: Undoing, line: OriginalLine): Promise<Line> {
+    const { tx, by, original, standing } = undoing;
+    const asset = await this.assets.lockForMovement(tx, line.assetId!);
+    if (original.kind === 'dispose') {
+      const again = (await this.laterLines(undoing, line)).some((later) => later.kind === 'dispose');
+      if (again || asset.placeId) await this.refuseUndo(undoing, line, ONE, ZERO);
+      await lockActiveProduct(tx, asset.productId);
+      // Its place may have been deleted since: it comes back without one.
+      const back = line.fromPlaceId && standing.has(line.fromPlaceId) ? line.fromPlaceId : null;
+      await this.assets.relocate(tx, by, asset, back, { archived: false });
+      return { assetId: asset.id, delta: ONE, toPlaceId: back, balanceAfter: ONE };
+    }
+    if (asset.placeId !== line.toPlaceId) await this.refuseUndo(undoing, line, ONE, ZERO);
+    await this.assertStanding(undoing, line, ONE, ONE);
+    await this.assets.relocate(tx, by, asset, line.fromPlaceId);
+    return { assetId: asset.id, delta: ZERO, fromPlaceId: line.toPlaceId, toPlaceId: line.fromPlaceId, balanceAfter: ONE };
+  }
+
+  /** A move cannot be reversed into a place that has been deleted. */
+  private async assertStanding(undoing: Undoing, line: OriginalLine, needed: Prisma.Decimal, available: Prisma.Decimal) {
+    if (line.fromPlaceId && !undoing.standing.has(line.fromPlaceId)) {
+      await this.refuseUndo(undoing, line, needed, available, 'The place this came from has been deleted.');
+    }
+  }
+
+  /** What happened to the same lot or asset afterwards and still stands, newest first. */
+  private async laterLines({ tx, original }: Undoing, { lotId, assetId }: OriginalLine): Promise<(LaterLine & { id: string })[]> {
+    const rows = await tx.movementLine.findMany({
+      where: {
+        ...(lotId ? { lotId } : { assetId }),
+        movementId: { not: original.id },
+        movement: { occurredAt: { gte: original.occurredAt }, undoesId: null, undoneBy: { is: null } },
+      },
+      select: { delta: true, balanceAfter: true, movement: { select: { id: true, kind: true, occurredAt: true } } },
+      orderBy: [{ movement: { occurredAt: 'desc' } }, { position: 'desc' }],
+    });
+    return rows.map(({ delta, balanceAfter, movement }) => ({
+      id: movement.id,
+      kind: movement.kind as MovementKind,
+      occurredAt: movement.occurredAt,
+      delta: delta.toNumber(),
+      balanceAfter: balanceAfter.toNumber(),
+    }));
+  }
+
+  private async refuseUndo(
+    undoing: Undoing,
+    line: OriginalLine,
+    needed: Prisma.Decimal,
+    available: Prisma.Decimal,
+    sentence?: string,
+  ): Promise<never> {
+    const later = await this.laterLines(undoing, line);
+    throw stockError(
+      'UNDO_NOT_POSSIBLE',
+      { needed: needed.toNumber(), available: available.toNumber(), laterMovementIds: [...new Set(later.map((each) => each.id))] },
+      sentence ?? undoRefusal(later, line.assetId !== null),
+    );
   }
 
   /** History, newest first. */
@@ -242,7 +423,7 @@ export class MovementsService {
 
   private run(
     principal: Principal,
-    command: MovementKind | 'move-all',
+    command: MovementKind | 'move-all' | 'undo',
     input: object,
     { key, via }: CommandOptions,
     change: (scope: Scope) => Promise<Change>,
@@ -266,12 +447,13 @@ export class MovementsService {
         }
 
         const by = { orgId, userId: principal.userId };
-        const { note, lines, productId } = await change({ tx, orgId, by });
+        const { note, lines, productId, reversal } = await change({ tx, orgId, by });
         const result = await this.resultOf(tx, lines, productId);
         const { id } = await tx.inventoryMovement.create({
           data: {
             orgId,
-            kind: command === 'move-all' ? 'move' : command,
+            kind: reversal?.kind ?? (command === 'move-all' || command === 'undo' ? 'move' : command),
+            undoesId: reversal?.undoesId,
             note,
             actorUserId: principal.userId,
             via: via ?? VIA_OF_CREDENTIAL[principal.credential] ?? 'web',
@@ -331,7 +513,7 @@ export class MovementsService {
   private async writeLot(
     tx: Prisma.TransactionClient,
     lot: LotRow,
-    data: { quantity?: Prisma.Decimal; placeId?: string; lastConfirmedAt?: Date },
+    data: { quantity?: Prisma.Decimal; placeId?: string | null; lastConfirmedAt?: Date },
   ): Promise<void> {
     await tx.stockLot.update({ where: { id: lot.id }, data: { ...data, updatedAt: nextStamp(lot.updatedAt) } });
   }
@@ -348,7 +530,8 @@ export class MovementsService {
    * Part of a lot splits it. What moves joins a lot at the target when product,
    * state and all dates are equal; a whole lot with none to join just changes place.
    */
-  private async moveLot({ tx, orgId, by }: Scope, lot: LotRow, toPlaceId: string, amount: Prisma.Decimal): Promise<Line[]> {
+  private async moveLot(scope: Scope, lot: LotRow, toPlaceId: string, amount: Prisma.Decimal): Promise<Line[]> {
+    const { tx, by } = scope;
     const { id, productId, state, openedOn, expiresOn, acquiredOn } = lot;
     const places = { fromPlaceId: lot.placeId, toPlaceId };
     const twin = await tx.stockLot.findFirst({
@@ -356,49 +539,54 @@ export class MovementsService {
       select: LOT_SELECT,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    const stated = (lotId: string, ...fields: string[]) =>
-      this.facts.record(
-        tx,
-        by,
-        { lotId },
-        fields.map((field) => ({ field, changed: true })),
-        'stated',
-      );
 
     if (!twin && amount.equals(lot.quantity)) {
       await this.writeLot(tx, lot, { placeId: toPlaceId });
-      await stated(id, 'placeId');
+      await this.facts.record(tx, by, { lotId: id }, [{ field: 'placeId', changed: true }], 'stated');
       return [{ lotId: id, delta: ZERO, ...places, balanceAfter: lot.quantity }];
     }
 
+    const out = await this.shrink(scope, lot, amount, places);
+    if (!twin) return [out, await this.splitOff(scope, lot, amount, places)];
+    const held = twin.quantity.plus(amount);
+    await this.writeLot(tx, twin, { quantity: held });
+    await this.facts.record(tx, by, { lotId: twin.id }, [{ field: 'quantity', changed: true }], 'stated');
+    return [out, { lotId: twin.id, delta: amount, ...places, balanceAfter: held }];
+  }
+
+  /** The half of a move that leaves a lot. */
+  private async shrink(
+    { tx, by }: Scope,
+    lot: LotRow,
+    amount: Prisma.Decimal,
+    places: { fromPlaceId: string | null; toPlaceId: string | null },
+  ): Promise<Line> {
     const left = lot.quantity.minus(amount);
     await this.writeLot(tx, lot, { quantity: left });
-    await stated(id, 'quantity');
-    const out = { lotId: id, delta: amount.negated(), ...places, balanceAfter: left };
+    await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: true }], 'stated');
+    return { lotId: lot.id, delta: amount.negated(), ...places, balanceAfter: left };
+  }
 
-    if (twin) {
-      const held = twin.quantity.plus(amount);
-      await this.writeLot(tx, twin, { quantity: held });
-      await stated(twin.id, 'quantity');
-      return [out, { lotId: twin.id, delta: amount, ...places, balanceAfter: held }];
-    }
-    const split = await tx.stockLot.create({
-      data: {
-        orgId,
-        productId,
-        placeId: toPlaceId,
-        quantity: amount,
-        state,
-        openedOn,
-        expiresOn,
-        acquiredOn,
-        lastConfirmedAt: lot.lastConfirmedAt,
-      },
+  /** A new lot like `lot`, knowing what it knows, holding what arrived. */
+  private async splitOff(
+    { tx, orgId, by }: Scope,
+    lot: LotRow,
+    amount: Prisma.Decimal,
+    places: { fromPlaceId: string | null; toPlaceId: string | null },
+  ): Promise<Line> {
+    const { productId, state, openedOn, expiresOn, acquiredOn, lastConfirmedAt } = lot;
+    const placeId = places.toPlaceId;
+    const { id } = await tx.stockLot.create({
+      data: { orgId, productId, placeId, quantity: amount, state, openedOn, expiresOn, acquiredOn, lastConfirmedAt },
       select: { id: true },
     });
-    await this.facts.copyLot(tx, orgId, id, split.id);
-    await stated(split.id, 'quantity', 'placeId');
-    return [out, { lotId: split.id, delta: amount, ...places, balanceAfter: amount }];
+    await this.facts.copyLot(tx, orgId, lot.id, id);
+    const writes = [
+      { field: 'quantity', changed: true },
+      { field: 'placeId', changed: true, cleared: !placeId },
+    ];
+    await this.facts.record(tx, by, { lotId: id }, writes, 'stated');
+    return { lotId: id, delta: amount, ...places, balanceAfter: amount };
   }
 
   private async moveAsset({ tx, by }: Scope, asset: AssetView, toPlaceId: string): Promise<Line> {

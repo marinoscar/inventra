@@ -1,4 +1,4 @@
-// 1,000 random commands from a fixed seed on real PostgreSQL: afterwards every
+// 1,000 random commands, undos among them, from a fixed seed on real PostgreSQL: afterwards every
 // balance is the sum of its movements, and none is below zero.
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
@@ -61,12 +61,15 @@ it(
     const lots = new Map<string, Lot>();
     const answers = new Map<number, number>();
     const done = new Set<string>();
+    const written: string[] = [];
 
     for (let n = 0; n < COMMANDS; n += 1) {
       // Mostly a lot that holds something, sometimes an emptied one.
       const held = [...lots.values()].filter((row) => row.quantity > 0);
       const lot = lots.size ? pick(held.length && next() < 0.9 ? held : [...lots.values()]) : undefined;
-      const command = lot && n > 20 ? pick(['receive', 'use', 'use', 'move', 'move', 'adjust', 'dispose', 'move-all']) : 'receive';
+      const command = lot && n > 20 ? pick(['receive', 'use', 'use', 'move', 'move', 'adjust', 'dispose', 'move-all', 'undo', 'undo']) : 'receive';
+      // Mostly something recent, which can often still be undone.
+      const target = written.length ? pick(next() < 0.7 ? written.slice(-5) : written) : undefined;
       const payload: Record<string, unknown> = {
         receive: { productId: pick(products), placeId: pick([...places, null]), quantity: some(8), ...(next() < 0.3 ? { expiresOn: '2028-01-01' } : {}) },
         use: { lotId: lot?.id, quantity: some((lot?.quantity ?? 0) + 1) },
@@ -74,20 +77,23 @@ it(
         adjust: { lotId: lot?.id, countedQuantity: next() < 0.2 ? 0 : some(10) },
         dispose: { lotId: lot?.id, reason: 'Invented reason', ...(next() < 0.7 ? { quantity: some((lot?.quantity ?? 0) + 1) } : {}) },
         'move-all': { fromPlaceId: pick(places), toPlaceId: pick(places) },
+        undo: {},
       }[command]!;
 
-      const res = await post(app, home, command, payload);
+      const res = await post(app, home, command === 'undo' ? `${target}/undo` : command, payload);
       answers.set(res.statusCode, (answers.get(res.statusCode) ?? 0) + 1);
       // 400 only for moving a place into itself.
       if (res.statusCode === 400) expect([command, payload.fromPlaceId]).toEqual(['move-all', payload.toPlaceId]);
       else expect([n, command, [201, 409].includes(res.statusCode)]).toEqual([n, command, true]);
       if (res.statusCode === 201) {
         done.add(command);
-        for (const row of data<{ lots: Lot[] }>(res).lots) lots.set(row.id, row);
+        const answer = data<{ movement: { id: string }; lots: Lot[] }>(res);
+        written.push(answer.movement.id);
+        for (const row of answer.lots) lots.set(row.id, row);
       }
     }
 
-    expect([...done].sort()).toEqual(['adjust', 'dispose', 'move', 'move-all', 'receive', 'use']);
+    expect([...done].sort()).toEqual(['adjust', 'dispose', 'move', 'move-all', 'receive', 'undo', 'use']);
     expect(answers.get(201)).toBeGreaterThan(COMMANDS / 2);
     const rows = await balances(app, orgIds[0]);
     expect(rows.length).toBeGreaterThan(20);

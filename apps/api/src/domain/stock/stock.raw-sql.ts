@@ -6,6 +6,6 @@ export const STOCK_RAW_SQL = [
   },
   {
     file: 'domain/stock/movements.service.ts',
-    why: 'SELECT ... FOR UPDATE on the lots a movement changes, in id order, and an advisory lock on its idempotency key, which Prisma cannot express. Runs inside runInOrg, so row-level security confines it to the household.',
+    why: 'SELECT ... FOR UPDATE on the lots a movement changes, in id order, and on the movement an undo reverses, and an advisory lock on its idempotency key, which Prisma cannot express. Runs inside runInOrg, so row-level security confines it to the household.',
   },
 ] as const;
