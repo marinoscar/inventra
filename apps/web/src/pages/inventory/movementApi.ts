@@ -66,11 +66,13 @@ export const newKey = (): string =>
   Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** One change. The same key sent again records nothing new. */
-export const postMovement = (api: PlatformApiClient, path: string, body: object | undefined, key: string) =>
+export const postMovement = (api: PlatformApiClient, path: string, body: object, key: string) =>
   api.post<MovementResult>(`/movements/${path}`, body, { headers: { 'Idempotency-Key': key } });
 
+// An empty object, not no body: a retry after a token refresh says the body is
+// JSON, and the server refuses an empty one.
 export const undoMovement = (api: PlatformApiClient, id: string, key: string) =>
-  postMovement(api, `${encodeURIComponent(id)}/undo`, undefined, key);
+  postMovement(api, `${encodeURIComponent(id)}/undo`, {}, key);
 
 /** Why an undo was refused, in words. */
 export function undoRefusal(error: unknown): string {

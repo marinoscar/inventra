@@ -128,6 +128,8 @@ describe('HistoryCard', () => {
     await waitFor(() => expect(host.onChanged).toHaveBeenCalled());
     expect(posts(host).map((r) => r.path)).toEqual(['/movements/m1/undo']);
     expect(posts(host)[0]!.headers?.['Idempotency-Key']).toMatch(/\S{16,}/);
+    // Never no body: retried after a token refresh, that is an empty JSON body, which the server refuses.
+    expect(posts(host)[0]!.body).toEqual({});
   });
 
   it('says why an undo is not possible, and keeps the key on another try', async () => {

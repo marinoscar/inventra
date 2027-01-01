@@ -5,6 +5,7 @@ import { HoldingsRegistry } from '../catalog/holdings';
 import { PlaceContentsRegistry } from '../places/place-contents';
 import { PlacesService } from '../places/places.service';
 import { LotsService } from './lots.service';
+import { MovementsService } from './movements.service';
 
 /**
  * Where stock joins the contexts below it: what places count as held (lots and
@@ -18,6 +19,7 @@ export class StockHoldings implements OnModuleInit {
     private readonly lots: LotsService,
     private readonly assets: AssetsService,
     private readonly places: PlacesService,
+    private readonly movements: MovementsService,
   ) {}
 
   onModuleInit(): void {
@@ -32,6 +34,7 @@ export class StockHoldings implements OnModuleInit {
       lots: (tx, productId) => this.lots.ofProduct(tx, productId),
       places: (tx, ids) => this.places.locate(tx, ids),
       lockPlace: (tx, id) => this.places.lockUsable(tx, id),
+      isDisposed: (tx, assetId) => this.movements.isDisposed(tx, assetId),
     });
   }
 }

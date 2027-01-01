@@ -46,6 +46,8 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
       await reload();
     } catch (e) {
       setFailure(isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
+      // The product may have been restored before the thing was refused.
+      await reload();
     }
   };
 

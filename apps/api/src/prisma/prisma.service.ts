@@ -48,8 +48,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   /** One transaction in an organization's row-level-security scope (the settings slice's `SETTINGS_DATA` port). */
-  runInOrg<R>(orgId: string, fn: (tx: Prisma.TransactionClient) => Promise<R>, opts: { userId?: string } = {}): Promise<R> {
-    return runInOrg(this, { orgId, ...opts }, fn as (tx: unknown) => Promise<R>);
+  runInOrg<R>(
+    orgId: string,
+    fn: (tx: Prisma.TransactionClient) => Promise<R>,
+    opts: { userId?: string; timeout?: number; maxWait?: number } = {},
+  ): Promise<R> {
+    const { userId, ...limits } = opts;
+    return runInOrg(this, { orgId, userId }, fn as (tx: unknown) => Promise<R>, limits);
   }
 }
 
