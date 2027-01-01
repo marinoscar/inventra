@@ -141,12 +141,12 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
 | What you added | Test |
 |---|---|
 | A rule or a zod schema | `apps/api/test/<context>/<name>.spec.ts` |
-| A table, a route, anything that isolates or locks | `apps/api/test/<context>/<name>.db.spec.ts`, real PostgreSQL. Copy `test/documents.db.spec.ts`: it boots the app, signs in with the test login and calls routes with `app.inject` |
+| A table, a route, anything that isolates or locks | `apps/api/test/<context>/<name>.db.spec.ts`, real PostgreSQL. Copy `test/documents.db.spec.ts`: it boots the app, signs in with the test login and calls routes with `app.inject`. Create many rows in bulk, not one request each |
 | A page | `apps/web/src/__tests__/<Page>.test.tsx`. Copy `NotesPage.test.tsx` |
 
 Every household route gets one test that a second household receives 404 and changes nothing. The database role in tests must be an ordinary one: row-level security does nothing for a superuser.
 
-**Settings the API tests need.** Without them many tests fail with "JWT_SECRET is not set". Use the placeholder values of the `env:` block in `.github/workflows/ci.yml`: export them in your shell. `test:db` also needs PostgreSQL 16 with the role and database that workflow creates, then `npm run prisma:migrate --workspace=api` and `npm run prisma:seed --workspace=api`.
+**Settings the API tests need.** Without them many tests fail with "JWT_SECRET is not set". Use the placeholder values of the `env:` block in `.github/workflows/ci.yml`: export them in your shell. `test:db` also needs PostgreSQL 16 with the role and database that workflow creates, then `npm run prisma:migrate --workspace=api` and `npm run prisma:seed --workspace=api`. It runs the files in parallel, each worker on its own copy of that database, so nothing else may be connected to it when the tests start.
 
 ```bash
 npm run platform:check

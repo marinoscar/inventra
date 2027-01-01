@@ -51,6 +51,17 @@ const detail = async (id: string) => data<{ totalQuantity: number; lots: Lot[] }
 const asset = async (placeId: string) => (await made('/assets', { productId: await product(), placeId })).id;
 const archiveProduct = (id: string) => call('POST', `/products/${id}/archive`);
 
+/** Writes `count` more lots like this one, each with its own line in the movement that received it: a thousand commands take too long. */
+async function copyLot(lotId: string, count: number): Promise<void> {
+  await app.get(PrismaService).runInOrg(households.orgIds[0], async (tx) => {
+    const lot = await tx.stockLot.findUniqueOrThrow({ where: { id: lotId } });
+    const line = await tx.movementLine.findFirstOrThrow({ where: { lotId } });
+    const ids = Array.from({ length: count }, () => randomUUID());
+    await tx.stockLot.createMany({ data: ids.map((id) => ({ ...lot, id })) });
+    await tx.movementLine.createMany({ data: ids.map((id, n) => ({ ...line, id: randomUUID(), lotId: id, position: line.position + n + 1 })) });
+  });
+}
+
 beforeAll(async () => {
   app = await createApp();
   await app.init();
@@ -75,7 +86,7 @@ describe('a large move-all', () => {
     const to = await place('Barn');
     const item = await product();
     // Equal lots, so each after the first joins it: the most work per lot.
-    for (let batch = 0; batch < 40; batch += 1) await Promise.all(Array.from({ length: 25 }, () => receive(item, 1, { placeId: from })));
+    await copyLot(await receive(item, 1, { placeId: from }), 999);
 
     const all = await run('move-all', { fromPlaceId: from, toPlaceId: to });
     expect(all.movement.quantity).toBe(1000);

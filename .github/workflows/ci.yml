@@ -135,14 +135,20 @@ jobs:
           SQL
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
-      - run: npm run test:db --workspace=api
+      # In parallel, each worker on its own copy of the database.
+      - run: npm run test:db --workspace=api -- --maxWorkers=100%
 
   web:
-    name: Web typecheck, test, build
+    name: Web ${{ matrix.shard == 1 && 'typecheck, build, tests' || 'tests' }} (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Half of the test files each; the first also builds.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
@@ -150,8 +156,9 @@ jobs:
           workspace: web
           deps-key: ${{ needs.changes.outputs.deps_key }}
       # The web's build typechecks first.
-      - run: npm run build --workspace=web
-      - run: npm run test:run --workspace=web
+      - if: matrix.shard == 1
+        run: npm run build --workspace=web
+      - run: npm run test:run --workspace=web -- --shard=${{ matrix.shard }}/2
 
   cli:
     name: CLI typecheck, test, build, infra
