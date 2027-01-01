@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Product README, architecture, domain model, roadmap, brand guide and first decisions.
 - Items API: products with their codes, assets and stock lots (`/api/products`, `/api/assets`, `/api/lots`), each field marked with how it is known, isolated per household, with the `inventory:read` and `inventory:write` permissions. A place holding a lot or an asset cannot be deleted ([#20](https://github.com/marinoscar/inventra/issues/20)).
 - Properties and places API: a household's sites and the tree of places inside them, isolated per household, with the `places:read` and `places:write` permissions ([#17](https://github.com/marinoscar/inventra/issues/17)).
+- Category registry: eleven categories with typed, versioned attributes and extra details, shared by the API and the web app, unit conversion, `GET /api/categories`, and the `inventory:read` and `inventory:write` permissions ([#21](https://github.com/marinoscar/inventra/issues/21)).
 
 ## [0.1.0] - 2027-01-01
 
