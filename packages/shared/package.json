@@ -1,6 +1,6 @@
 {
   "name": "@app/shared",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "The app's identity and slice manifest, and the domain data (categories, units) that the API and the web app share.",
   "type": "commonjs",
