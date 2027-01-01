@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Place QR labels: print labels for a place and everything in it (62 × 29 mm, 50 × 25 mm, A4 or Letter sheets of 24); scanning one opens the place after sign-in; a label can be replaced.
 - Domain skeleton under `apps/api/src/domain/` with an enforced dependency rule.
 - Product README, architecture, domain model, roadmap, brand guide and first decisions.
+- Items API: products with their codes, assets and stock lots (`/api/products`, `/api/assets`, `/api/lots`), each field marked with how it is known, isolated per household, with the `inventory:read` and `inventory:write` permissions. A place holding a lot or an asset cannot be deleted ([#20](https://github.com/marinoscar/inventra/issues/20)).
 - Properties and places API: a household's sites and the tree of places inside them, isolated per household, with the `places:read` and `places:write` permissions ([#17](https://github.com/marinoscar/inventra/issues/17)).
 
 ## [0.1.0] - 2027-01-01

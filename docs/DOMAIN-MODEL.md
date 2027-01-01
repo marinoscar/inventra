@@ -14,6 +14,8 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
 | Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |
+| Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
+| Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
 | Proposal | Something a photo, document or web page may show, waiting for a person | "Almond flour, 1 lb" |
 
@@ -23,7 +25,7 @@ Track it as an **asset** if you would ask "what happened to that one?". Track it
 
 ## Sources of a fact
 
-Each stored fact says how it is known. Nothing moves up this list without a person or a document.
+Each stored fact says how it is known. Nothing moves up this list without a person or a document, and a weaker source never replaces a stronger one. A person who changes a value is the exception: the earlier proof was about the old value, so the new one is `stated`.
 
 | Source | Meaning |
 |---|---|
