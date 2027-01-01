@@ -74,6 +74,8 @@ model Asset {
   product Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction)
   place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   facts   Fact[]
+  /// The asset's history (stock context).
+  lines   MovementLine[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])

@@ -2,8 +2,9 @@
 // source: app:stock.prisma
 
 // The stock context (src/domain/stock): how much of a product is held and
-// where. A household table, as in places.prisma. `quantity` is set once by
-// `LotsService.receive`; every later change is a movement (#24).
+// where. Household tables, as in places.prisma. `quantity` is written only by
+// `MovementsService`, together with the movement that explains it (#24). The
+// two ledger tables are append-only (trigger in the migration).
 model StockLot {
   id              String    @id @default(uuid()) @db.Uuid
   orgId           String    @map("org_id") @db.Uuid
@@ -22,9 +23,67 @@ model StockLot {
   product Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction)
   place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   facts   Fact[]
+  lines   MovementLine[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])
   @@index([orgId, placeId])
   @@map("stock_lots")
+}
+
+// One recorded change of quantity or place. A mistake is corrected by another
+// movement, never by editing one.
+model InventoryMovement {
+  id             String   @id @default(uuid()) @db.Uuid
+  orgId          String   @map("org_id") @db.Uuid
+  kind           String   @db.VarChar(8)
+  note           String?  @db.VarChar(300)
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  via            String   @db.VarChar(8)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(80)
+  requestHash    String   @map("request_hash") @db.VarChar(64)
+  /// What the command answered, so that the same key answers the same again.
+  result         Json     @default("{}") @db.JsonB
+  undoesId       String?  @map("undoes_id") @db.Uuid
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  org      Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  actor    User?              @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  undoes   InventoryMovement? @relation("MovementUndo", fields: [orgId, undoesId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  undoneBy InventoryMovement? @relation("MovementUndo")
+  lines    MovementLine[]
+
+  @@unique([orgId, id])
+  @@unique([orgId, idempotencyKey])
+  @@unique([orgId, undoesId])
+  @@index([orgId, occurredAt])
+  @@map("inventory_movements")
+}
+
+// What a movement did to one lot or one asset (CHECK: exactly one of the two).
+// The places are plain ids, not links: an empty place can still be deleted,
+// and history is never rewritten.
+model MovementLine {
+  id           String   @id @default(uuid()) @db.Uuid
+  orgId        String   @map("org_id") @db.Uuid
+  movementId   String   @map("movement_id") @db.Uuid
+  position     Int
+  lotId        String?  @map("lot_id") @db.Uuid
+  assetId      String?  @map("asset_id") @db.Uuid
+  delta        Decimal  @db.Decimal(12, 3)
+  fromPlaceId  String?  @map("from_place_id") @db.Uuid
+  toPlaceId    String?  @map("to_place_id") @db.Uuid
+  balanceAfter Decimal  @map("balance_after") @db.Decimal(12, 3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  org      Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  movement InventoryMovement @relation(fields: [orgId, movementId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  lot      StockLot?         @relation(fields: [orgId, lotId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  asset    Asset?            @relation(fields: [orgId, assetId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([orgId, movementId, position])
+  @@index([orgId, lotId])
+  @@index([orgId, assetId])
+  @@map("movement_lines")
 }

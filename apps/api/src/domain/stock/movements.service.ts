@@ -1,0 +1,408 @@
+import { Injectable } from '@nestjs/common';
+import type { Principal } from '@marinoscar/platform-api/core';
+import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { AssetsService, type AssetView } from '../catalog/assets.service';
+import { inHousehold, lockActiveProduct, nextStamp, toDate } from '../catalog/catalog.scope';
+import { FactsService } from '../catalog/facts.service';
+import { given } from '../catalog/fields';
+import type { LotView } from '../catalog/holdings';
+import { placeNotFound } from '../places/places.errors';
+import { PlacesService } from '../places/places.service';
+import { LOT_SELECT, lotView, type LotRow } from './lot-view';
+import { MOVEMENT_SELECT, movementView, type MovementView } from './movement-view';
+import type {
+  AdjustInput,
+  DisposeInput,
+  ListMovementsQuery,
+  MoveAllInput,
+  MoveInput,
+  MovementKind,
+  MovementVia,
+  ReceiveInput,
+  UseInput,
+} from './movements.schemas';
+import { lotNotFound, stockError } from './stock.errors';
+
+/** What every command takes beside its own input. */
+export interface CommandOptions {
+  /** The idempotency key: the same key and request answer the same, and write once. */
+  key: string;
+  /** Where the command came from, when the caller knows better than the credential does. */
+  via?: MovementVia;
+}
+
+export interface MovementResult {
+  movement: MovementView;
+  /** Every lot the command touched, as it left it. */
+  lots: LotView[];
+  /** The product's stock after it; null when no single product's stock changed. */
+  total: number | null;
+}
+
+/** Fields a new lot can also arrive with from `POST /api/lots`. */
+export type ReceiveCommand = ReceiveInput & { openedOn?: string | null; state?: 'sealed' | 'open'; checked?: true };
+
+interface Line {
+  lotId?: string;
+  assetId?: string;
+  delta: Prisma.Decimal;
+  fromPlaceId?: string | null;
+  toPlaceId?: string | null;
+  balanceAfter: Prisma.Decimal;
+}
+
+interface Change {
+  note?: string | null;
+  lines: Line[];
+  /** The product whose stock total is answered. */
+  productId?: string;
+}
+
+interface Scope {
+  tx: Prisma.TransactionClient;
+  orgId: string;
+  by: { orgId: string; userId: string };
+}
+
+const RECEIVED_FIELDS = ['quantity', 'placeId', 'state', 'openedOn', 'expiresOn', 'acquiredOn'] as const;
+const VIA_OF_CREDENTIAL: Record<string, MovementVia> = { device: 'cli', pat: 'cli', oauth: 'mcp' };
+
+const decimal = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
+const ONE = decimal(1);
+const ZERO = decimal(0);
+
+/** The same request gives the same hash: keys in order, and what was not said left out. */
+function hashOf(command: string, input: object): string {
+  const said = Object.entries(input)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return createHash('sha256').update(JSON.stringify([command, said])).digest('hex');
+}
+
+/**
+ * Every change in quantity or place, one command per kind. The only code that
+ * writes a lot's `quantity`. Each command runs in one transaction: lock the
+ * idempotency key and look it up; lock the lots in id order; check the rule;
+ * write the lots, then the movement with its lines.
+ */
+@Injectable()
+export class MovementsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly places: PlacesService,
+    private readonly assets: AssetsService,
+    private readonly facts: FactsService,
+  ) {}
+
+  /** Takes in a new lot. */
+  receive(principal: Principal, input: ReceiveCommand, options: CommandOptions, tx?: Prisma.TransactionClient) {
+    return this.run(principal, 'receive', input, options, async ({ tx: own, orgId, by }) => {
+      const { productId, placeId, quantity, openedOn, expiresOn, acquiredOn, state, checked, note } = input;
+      await lockActiveProduct(own, productId);
+      if (placeId) await this.places.lockUsable(own, placeId);
+      const amount = decimal(quantity);
+      const { id } = await own.stockLot.create({
+        data: {
+          orgId,
+          productId,
+          placeId,
+          quantity: amount,
+          state,
+          openedOn: toDate(openedOn),
+          expiresOn: toDate(expiresOn),
+          acquiredOn: toDate(acquiredOn),
+          lastConfirmedAt: checked ? new Date() : null,
+        },
+        select: { id: true },
+      });
+      await this.facts.record(own, by, { lotId: id }, given(input, RECEIVED_FIELDS), checked ? 'observed' : 'stated');
+      return { note, productId, lines: [{ lotId: id, delta: amount, toPlaceId: placeId, balanceAfter: amount }] };
+    }, tx);
+  }
+
+  /** Takes an amount out of a lot. */
+  use(principal: Principal, input: UseInput, options: CommandOptions) {
+    return this.run(principal, 'use', input, options, async (scope) => {
+      const lot = await this.lockLot(scope.tx, input.lotId);
+      const line = await this.takeOut(scope, lot, decimal(input.quantity));
+      return { note: input.note, productId: lot.productId, lines: [line] };
+    });
+  }
+
+  /** Puts a lot, part of one, or an asset in another place. */
+  move(principal: Principal, input: MoveInput, options: CommandOptions) {
+    return this.run(principal, 'move', input, options, async (scope) => {
+      const { tx } = scope;
+      const { lotId, assetId, toPlaceId, note } = input;
+      await this.places.lockUsable(tx, toPlaceId);
+      if (assetId) {
+        const asset = await this.assets.lockForMovement(tx, assetId);
+        if (asset.placeId === toPlaceId) throw stockError('ALREADY_THERE');
+        return { note, lines: [await this.moveAsset(scope, asset, toPlaceId)] };
+      }
+      // A lot's product never changes, so it can be read before the lock.
+      const seen = await tx.stockLot.findUnique({ where: { id: lotId! }, select: { productId: true } });
+      if (!seen) throw lotNotFound();
+      await tx.$queryRaw`
+        SELECT id FROM stock_lots
+        WHERE id = ${lotId}::uuid OR (place_id = ${toPlaceId}::uuid AND product_id = ${seen.productId}::uuid)
+        ORDER BY id FOR UPDATE`;
+      const lot = await this.findLot(tx, lotId!);
+      const amount = input.quantity === undefined ? lot.quantity : decimal(input.quantity);
+      this.assertEnough(lot, amount);
+      if (lot.placeId === toPlaceId) throw stockError('ALREADY_THERE');
+      return { note, productId: lot.productId, lines: await this.moveLot(scope, lot, toPlaceId, amount) };
+    });
+  }
+
+  /** Everything directly in one place, to another, as one movement. Places inside it stay. */
+  moveAll(principal: Principal, input: MoveAllInput, options: CommandOptions) {
+    return this.run(principal, 'move-all', input, options, async (scope) => {
+      const { tx } = scope;
+      const { fromPlaceId, toPlaceId, note } = input;
+      if ((await this.places.locate(tx, [fromPlaceId])).size === 0) throw placeNotFound();
+      await this.places.lockUsable(tx, toPlaceId);
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM stock_lots WHERE place_id IN (${fromPlaceId}::uuid, ${toPlaceId}::uuid) ORDER BY id FOR UPDATE`;
+      const lots = await tx.stockLot.findMany({
+        where: { id: { in: locked.map((row) => row.id) }, placeId: fromPlaceId, quantity: { gt: 0 } },
+        select: LOT_SELECT,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      const lines: Line[] = [];
+      // One after another: a lot may join one that has just arrived.
+      for (const lot of lots) lines.push(...(await this.moveLot(scope, lot, toPlaceId, lot.quantity)));
+      for (const assetId of await this.assets.idsInPlace(tx, fromPlaceId)) {
+        const asset = await this.assets.lockForMovement(tx, assetId);
+        if (asset.placeId === fromPlaceId) lines.push(await this.moveAsset(scope, asset, toPlaceId));
+      }
+      if (lines.length === 0) throw stockError('NOTHING_TO_MOVE');
+      return { note, lines };
+    });
+  }
+
+  /** What was counted. Writes the difference, also when it is 0: someone looked. */
+  adjust(principal: Principal, input: AdjustInput, options: CommandOptions) {
+    return this.run(principal, 'adjust', input, options, async ({ tx, by }) => {
+      const seen = await tx.stockLot.findUnique({ where: { id: input.lotId }, select: { placeId: true } });
+      if (!seen) throw lotNotFound();
+      // An empty lot does not keep its place from being deleted; one counted full again does.
+      if (seen.placeId) await this.places.lockPlace(tx, seen.placeId);
+      const lot = await this.lockLot(tx, input.lotId);
+      const counted = decimal(input.countedQuantity);
+      const delta = counted.minus(lot.quantity);
+      await this.writeLot(tx, lot, { quantity: counted, lastConfirmedAt: new Date() });
+      await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: !delta.isZero() }], 'observed');
+      const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
+      return { note: input.note, productId: lot.productId, lines: [{ lotId: lot.id, delta, ...place, balanceAfter: counted }] };
+    });
+  }
+
+  /** Gone for good: thrown away, given away, broken beyond keeping. */
+  dispose(principal: Principal, input: DisposeInput, options: CommandOptions) {
+    return this.run(principal, 'dispose', input, options, async (scope) => {
+      const { tx, by } = scope;
+      const note = input.note ? `${input.reason}: ${input.note}` : input.reason;
+      if (input.assetId) {
+        const asset = await this.assets.lockForMovement(tx, input.assetId);
+        if (asset.archivedAt) throw stockError('NOT_ENOUGH_STOCK', { available: 0 });
+        await this.assets.relocate(tx, by, asset, null, { gone: true });
+        return { note, lines: [{ assetId: asset.id, delta: ONE.negated(), fromPlaceId: asset.placeId, balanceAfter: ZERO }] };
+      }
+      const lot = await this.lockLot(tx, input.lotId!);
+      const amount = input.quantity === undefined ? lot.quantity : decimal(input.quantity);
+      return { note, productId: lot.productId, lines: [await this.takeOut(scope, lot, amount)] };
+    });
+  }
+
+  /** History, newest first. */
+  list(principal: Principal, query: ListMovementsQuery) {
+    const { productId, assetId, placeId, page, pageSize } = query;
+    return inHousehold(this.prisma, principal, async (tx) => {
+      const touching: Prisma.MovementLineWhereInput[] = [];
+      if (productId) touching.push({ OR: [{ lot: { productId } }, { asset: { productId } }] });
+      if (assetId) touching.push({ assetId });
+      if (placeId) touching.push({ OR: [{ fromPlaceId: placeId }, { toPlaceId: placeId }] });
+      const where: Prisma.InventoryMovementWhereInput = { AND: touching.map((line) => ({ lines: { some: line } })) };
+      const total = await tx.inventoryMovement.count({ where });
+      const rows = await tx.inventoryMovement.findMany({
+        where,
+        select: MOVEMENT_SELECT,
+        orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      const places = await this.placesOf(tx, rows.flatMap((row) => row.lines));
+      return { items: rows.map((row) => movementView(row, places)), total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
+    });
+  }
+
+  private run(
+    principal: Principal,
+    command: MovementKind | 'move-all',
+    input: object,
+    { key, via }: CommandOptions,
+    change: (scope: Scope) => Promise<Change>,
+    outer?: Prisma.TransactionClient,
+  ): Promise<MovementResult> {
+    return inHousehold(
+      this.prisma,
+      principal,
+      async (tx, orgId) => {
+        const requestHash = hashOf(command, input);
+        // Two requests with one key run one after the other, so the second finds the first.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:${key}`}, 0))`;
+        const first = await tx.inventoryMovement.findUnique({
+          where: { orgId_idempotencyKey: { orgId, idempotencyKey: key } },
+          select: { ...MOVEMENT_SELECT, requestHash: true, result: true },
+        });
+        if (first) {
+          if (first.requestHash !== requestHash) throw stockError('IDEMPOTENCY_KEY_REUSED');
+          const stored = first.result as unknown as Omit<MovementResult, 'movement'>;
+          return { movement: movementView(first, await this.placesOf(tx, first.lines)), ...stored };
+        }
+
+        const by = { orgId, userId: principal.userId };
+        const { note, lines, productId } = await change({ tx, orgId, by });
+        const result = await this.resultOf(tx, lines, productId);
+        const { id } = await tx.inventoryMovement.create({
+          data: {
+            orgId,
+            kind: command === 'move-all' ? 'move' : command,
+            note,
+            actorUserId: principal.userId,
+            via: via ?? VIA_OF_CREDENTIAL[principal.credential] ?? 'web',
+            idempotencyKey: key,
+            requestHash,
+            result: JSON.parse(JSON.stringify(result)) as Prisma.InputJsonValue,
+            occurredAt: new Date(),
+          },
+          select: { id: true },
+        });
+        await tx.movementLine.createMany({ data: lines.map((line, position) => ({ ...line, orgId, movementId: id, position })) });
+        const row = await tx.inventoryMovement.findUniqueOrThrow({ where: { id }, select: MOVEMENT_SELECT });
+        return { movement: movementView(row, await this.placesOf(tx, row.lines)), ...result };
+      },
+      outer,
+    );
+  }
+
+  private async resultOf(tx: Prisma.TransactionClient, lines: Line[], productId?: string): Promise<Omit<MovementResult, 'movement'>> {
+    const ids = [...new Set(lines.flatMap((line) => line.lotId ?? []))];
+    const rows = await tx.stockLot.findMany({ where: { id: { in: ids } }, select: LOT_SELECT });
+    const places = await this.places.locate(
+      tx,
+      rows.flatMap((row) => row.placeId ?? []),
+    );
+    const lots = ids.map((id) => lotView(rows.find((row) => row.id === id)!, places));
+    if (!productId) return { lots, total: null };
+    const sum = await tx.stockLot.aggregate({ where: { productId }, _sum: { quantity: true } });
+    return { lots, total: (sum._sum.quantity ?? ZERO).toNumber() };
+  }
+
+  private placesOf(tx: Prisma.TransactionClient, lines: { fromPlaceId: string | null; toPlaceId: string | null }[]) {
+    return this.places.locate(
+      tx,
+      lines.flatMap((line) => [line.fromPlaceId, line.toPlaceId].flatMap((id) => id ?? [])),
+    );
+  }
+
+  private async findLot(tx: Prisma.TransactionClient, id: string): Promise<LotRow> {
+    const row = await tx.stockLot.findUnique({ where: { id }, select: LOT_SELECT });
+    if (!row) throw lotNotFound();
+    return row;
+  }
+
+  /** Reads the lot after locking it, so the rule is checked against what is there now. */
+  private async lockLot(tx: Prisma.TransactionClient, id: string): Promise<LotRow> {
+    await tx.$queryRaw`SELECT id FROM stock_lots WHERE id = ${id}::uuid FOR UPDATE`;
+    return this.findLot(tx, id);
+  }
+
+  private assertEnough(lot: LotRow, amount: Prisma.Decimal): void {
+    if (amount.greaterThan(lot.quantity) || lot.quantity.isZero()) {
+      throw stockError('NOT_ENOUGH_STOCK', { available: lot.quantity.toNumber() });
+    }
+  }
+
+  private async writeLot(
+    tx: Prisma.TransactionClient,
+    lot: LotRow,
+    data: { quantity?: Prisma.Decimal; placeId?: string; lastConfirmedAt?: Date },
+  ): Promise<void> {
+    await tx.stockLot.update({ where: { id: lot.id }, data: { ...data, updatedAt: nextStamp(lot.updatedAt) } });
+  }
+
+  private async takeOut({ tx, by }: Scope, lot: LotRow, amount: Prisma.Decimal): Promise<Line> {
+    this.assertEnough(lot, amount);
+    const left = lot.quantity.minus(amount);
+    await this.writeLot(tx, lot, { quantity: left });
+    await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: true }], 'stated');
+    return { lotId: lot.id, delta: amount.negated(), fromPlaceId: lot.placeId, balanceAfter: left };
+  }
+
+  /**
+   * Part of a lot splits it. What moves joins a lot at the target when product,
+   * state and all dates are equal; a whole lot with none to join just changes place.
+   */
+  private async moveLot({ tx, orgId, by }: Scope, lot: LotRow, toPlaceId: string, amount: Prisma.Decimal): Promise<Line[]> {
+    const { id, productId, state, openedOn, expiresOn, acquiredOn } = lot;
+    const places = { fromPlaceId: lot.placeId, toPlaceId };
+    const twin = await tx.stockLot.findFirst({
+      where: { id: { not: id }, placeId: toPlaceId, productId, state, openedOn, expiresOn, acquiredOn, quantity: { gt: 0 } },
+      select: LOT_SELECT,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const stated = (lotId: string, ...fields: string[]) =>
+      this.facts.record(
+        tx,
+        by,
+        { lotId },
+        fields.map((field) => ({ field, changed: true })),
+        'stated',
+      );
+
+    if (!twin && amount.equals(lot.quantity)) {
+      await this.writeLot(tx, lot, { placeId: toPlaceId });
+      await stated(id, 'placeId');
+      return [{ lotId: id, delta: ZERO, ...places, balanceAfter: lot.quantity }];
+    }
+
+    const left = lot.quantity.minus(amount);
+    await this.writeLot(tx, lot, { quantity: left });
+    await stated(id, 'quantity');
+    const out = { lotId: id, delta: amount.negated(), ...places, balanceAfter: left };
+
+    if (twin) {
+      const held = twin.quantity.plus(amount);
+      await this.writeLot(tx, twin, { quantity: held });
+      await stated(twin.id, 'quantity');
+      return [out, { lotId: twin.id, delta: amount, ...places, balanceAfter: held }];
+    }
+    const split = await tx.stockLot.create({
+      data: {
+        orgId,
+        productId,
+        placeId: toPlaceId,
+        quantity: amount,
+        state,
+        openedOn,
+        expiresOn,
+        acquiredOn,
+        lastConfirmedAt: lot.lastConfirmedAt,
+      },
+      select: { id: true },
+    });
+    await this.facts.copyLot(tx, orgId, id, split.id);
+    await stated(split.id, 'quantity', 'placeId');
+    return [out, { lotId: split.id, delta: amount, ...places, balanceAfter: amount }];
+  }
+
+  private async moveAsset({ tx, by }: Scope, asset: AssetView, toPlaceId: string): Promise<Line> {
+    await this.assets.relocate(tx, by, asset, toPlaceId);
+    return { assetId: asset.id, delta: ZERO, fromPlaceId: asset.placeId, toPlaceId, balanceAfter: ONE };
+  }
+}

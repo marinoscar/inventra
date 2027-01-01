@@ -8,6 +8,8 @@ import { ItemsController } from './items.controller';
 import { ItemsService } from './items.service';
 import { LotsController } from './lots.controller';
 import { LotsService } from './lots.service';
+import { MovementsController } from './movements.controller';
+import { MovementsService } from './movements.service';
 import { StockHoldings } from './stock.holdings';
 
 /**
@@ -15,23 +17,29 @@ import { StockHoldings } from './stock.holdings';
  *
  * Owns:
  * - Stock lot: a quantity of one product in one place, with its own dates.
- * - Movement: receive, use, move, adjust or dispose.
+ * - Movement: receive, use, move, adjust or dispose, with a line per lot or
+ *   asset it changed (`MovementsService`, one command per kind).
  * - Purchase: where things came from, for how much, and until when they can go back.
  *
  * Rules:
  * - Movements are append-only. A mistake is corrected by a new movement.
  * - A balance changes only in the same transaction as its movement, and never goes below zero.
  * - Every command takes an idempotency key.
+ * - Only `MovementsService` writes a lot's quantity or an existing lot's or
+ *   asset's place. An emptied lot is kept as history and holds nothing.
  *
  * - `GET /api/inventory` lists everything held: a row per product's stock and per asset.
+ * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` with an
+ *   `Idempotency-Key` header, and `GET /api/movements` for the history.
  *
  * Status: lots built (E02, issue #20), the inventory list (#22) and adding by
- * hand (`POST /api/inventory/items`, #23). Movements: E03, issue #4. Purchases: E10, issue #58.
+ * hand (`POST /api/inventory/items`, #23), the movement ledger (#24). Undo:
+ * #25. Purchases: E10, issue #58.
  */
 @Module({
   imports: [PlacesModule, CatalogModule],
-  controllers: [InventoryController, ItemsController, LotsController],
-  providers: [InventoryService, ItemsService, LotsService, StockHoldings],
-  exports: [LotsService],
+  controllers: [InventoryController, ItemsController, LotsController, MovementsController],
+  providers: [InventoryService, ItemsService, LotsService, MovementsService, StockHoldings],
+  exports: [LotsService, MovementsService],
 })
 export class StockModule {}

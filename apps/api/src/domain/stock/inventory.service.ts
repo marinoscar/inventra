@@ -135,7 +135,9 @@ export class InventoryService {
         FROM products p
         LEFT JOIN held h ON h.product_id = p.id
         WHERE p.org_id = ${orgId}::uuid
-          AND (h.product_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM assets a WHERE a.org_id = p.org_id AND a.product_id = p.id))
+          -- An emptied lot holds nothing: it does not keep a stock row beside the product's assets.
+          AND (coalesce(h.quantity, 0) > 0 OR p.keep_at_least > 0
+               OR NOT EXISTS (SELECT 1 FROM assets a WHERE a.org_id = p.org_id AND a.product_id = p.id))
         UNION ALL
         SELECT p.id, a.id, coalesce(a.name, p.name), p.name, p.category_id, 'asset',
                1, p.unit, false, a.place_id, NULL::date, a.last_confirmed_at,

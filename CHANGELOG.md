@@ -10,9 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI runs only the checks a change affects, in parallel, with cached dependencies.
+- An asset's place changes only by moving it: `PATCH /api/assets/:id` no longer accepts `placeId`.
+- A lot that has been emptied holds nothing: it is not counted in its place and does not stop the place being deleted.
 
 ### Added
 
+- Movement ledger: every change in quantity or place is recorded and cannot be rewritten (`POST /api/movements/{receive,use,move,move-all,adjust,dispose}` with an `Idempotency-Key` header, `GET /api/movements`). Lots that existed before get an "Opening balance" entry ([#24](https://github.com/marinoscar/inventra/issues/24)).
+- History card on a product and on a tracked thing: what was added, used, moved, fixed or got rid of, in plain sentences, newest first; used-up stock is no longer listed under "Where they are" ([#24](https://github.com/marinoscar/inventra/issues/24)).
 - Inventory list: everything the household has, with search by name, filter chips, sorting and paging kept in the address (`GET /api/inventory`). Stock that is only partly placed says so.
 - Adding by hand (`/inventory/new`, `POST /api/inventory/items`) with an offer to add to a similar item, and screens for a product (`/inventory/products/:id`) and a tracked thing (`/inventory/assets/:id`) with edit, archive and restore; `GET /api/assets/:id`. Archiving a product that still has stock keeps the count, when the person confirms it. The inventory list has an Archived filter ([#23](https://github.com/marinoscar/inventra/issues/23)).
 - Inventra brand: mark, yellow-on-black light and dark themes, self-hosted type.

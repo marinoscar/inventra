@@ -138,6 +138,9 @@ model User {
   propertiesCreated Property[]
   placesCreated     Place[]
 
+  // composed from app:stock.prisma
+  inventoryMovements InventoryMovement[]
+
   @@map("users")
 }
 
@@ -535,7 +538,9 @@ model Organization {
   places     Place[]
 
   // composed from app:stock.prisma
-  stockLots StockLot[]
+  stockLots          StockLot[]
+  inventoryMovements InventoryMovement[]
+  movementLines      MovementLine[]
 
   @@map("organizations")
 }

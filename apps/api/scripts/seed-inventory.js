@@ -100,6 +100,22 @@ async function main() {
     await insert(client, 'products', products);
     await insert(client, 'stock_lots', lots);
     await insert(client, 'assets', assets);
+    // A balance is explained by its history: each seeded lot gets the movement that brought it in.
+    const lotIds = lots.map((lot) => lot.id);
+    await client.query(
+      `INSERT INTO inventory_movements (id, org_id, kind, note, via, idempotency_key, request_hash, occurred_at)
+       SELECT gen_random_uuid(), org_id, 'receive', 'Opening balance', 'web', 'opening:' || id, 'opening', created_at
+       FROM stock_lots WHERE id = ANY($1::uuid[])`,
+      [lotIds],
+    );
+    await client.query(
+      `INSERT INTO movement_lines (id, org_id, movement_id, position, lot_id, delta, to_place_id, balance_after)
+       SELECT gen_random_uuid(), l.org_id, m.id, 0, l.id, l.quantity, l.place_id, l.quantity
+       FROM stock_lots l
+       JOIN inventory_movements m ON m.org_id = l.org_id AND m.idempotency_key = 'opening:' || l.id
+       WHERE l.id = ANY($1::uuid[])`,
+      [lotIds],
+    );
     await client.query('COMMIT');
     console.log(`Added 700 rows of stock (${lots.length} lots) and ${assets.length} assets to household ${orgId}.`);
   } catch (error) {

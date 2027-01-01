@@ -53,6 +53,15 @@ export class FactsService {
     }
   }
 
+  /** A lot split off another knows what that one knew, from the same sources. */
+  async copyLot(tx: Prisma.TransactionClient, orgId: string, fromLotId: string, toLotId: string): Promise<void> {
+    const facts = await tx.fact.findMany({
+      where: { lotId: fromLotId },
+      select: { field: true, source: true, recordedByUserId: true, recordedAt: true },
+    });
+    if (facts.length) await tx.fact.createMany({ data: facts.map((fact) => ({ ...fact, orgId, lotId: toLotId })) });
+  }
+
   /** The facts of a product and of the lots and assets named. */
   list(tx: Prisma.TransactionClient, productId: string, assetIds: string[], lotIds: string[]): Promise<FactView[]> {
     return tx.fact.findMany({
