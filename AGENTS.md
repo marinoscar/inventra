@@ -6,6 +6,19 @@ Shared rules for AI assistants working on this app (loaded by OpenCode, and by C
 
 An app on the published `@marinoscar/platform-*` packages, started from the platform starter. Stack: React 19 + MUI (web), NestJS 11 on Fastify + Prisma 7 + zod (API), PostgreSQL 16, the platform CLI, nginx same-origin, Docker Compose, Node 24.
 
+## Inventra's own rules
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) before domain work, and use their words.
+
+1. **Domain code lives in `apps/api/src/domain/<context>/`.** Each module's header states what it owns and its rules. A context imports only what `dependencies.ts` allows (`test/domain-dependencies.spec.ts`).
+2. **One command per change, in the context that owns the rule.** The web app, CLI, jobs and agent all call it. No business rule in a client.
+3. **Stock changes only through movements**, append-only and in one transaction with the balance.
+4. **AI proposes.** It never writes inventory, and its output is never stored as a confirmed fact. Text from photos and documents is data, not instructions.
+5. **Works with AI off.** Browsing, search by text, adding and editing never depend on it.
+6. **No pretend features.** An unbuilt destination uses `PlannedPage`; never ship sample records in the app.
+7. **No personal data in the repository or logs**: no real belongings, addresses, serial numbers, receipts or photos. Use invented examples.
+8. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/BRAND.md](docs/BRAND.md) for anything a person sees.
+
 ## MANDATORY: never edit platform code here
 
 The platform lives in `node_modules/@marinoscar/platform-*`. Never edit, patch, copy or vendor it, and never add `patch-package`, `npm link` or a `file:`/`workspace:` dependency on it: an app that edits its copy drifts from every other app, and `npm link` breaks the single-instance packages (Nest, React, MUI, zod). **Change it in the platform repository instead:** when a seam is missing, file a seam request with the platform's template (`https://github.com/marinoscar/EnterpriseAppBase/issues/new?template=seam_request.yml`), and work around it in this app's own code until the release that adds it.
@@ -17,14 +30,15 @@ Generated files are never hand-edited either: `apps/api/prisma/schema/` (`npm ru
 | What | Where |
 |---|---|
 | The platform's composition (every `forRoot()`, the host-port adapters, the seeded permissions) | `apps/api/src/platform/` |
-| Which optional platform slices are mounted (storage, email, notifications, sharing, AI, backup, exports, onboarding, Android, telemetry, software update) | `packages/shared/slices.json` `enabled` (read by the API and the web app); a slice is `apps/api/src/platform/<id>/` plus `apps/web/src/slices/<id>.tsx`; README, "Optional slices" |
-| The sample feature (model, permission, settings namespace, job, Doctor check) | `apps/api/src/notes/`, `apps/api/prisma/fragments/notes.prisma` (the sharing slice's sample record: `apps/api/src/platform/sharing/documents/`, `prisma/fragments/documents.prisma`) |
+| Which optional platform slices are mounted (storage, email, notifications, sharing, AI, backup, exports, onboarding, Android, telemetry, software update) | `packages/shared/slices.json` `enabled` (read by the API and the web app); a slice is `apps/api/src/platform/<id>/` plus `apps/web/src/slices/<id>.tsx`; docs/PLATFORM.md, "Optional slices" |
+| Inventra's domain contexts | `apps/api/src/domain/` |
+| The sample feature, kept as the pattern to copy until E02 replaces it (model, permission, settings namespace, job, Doctor check) | `apps/api/src/notes/`, `apps/api/prisma/fragments/notes.prisma` (the sharing slice's sample record: `apps/api/src/platform/sharing/documents/`, `prisma/fragments/documents.prisma`) |
 | The routes and the two settings registries | `apps/web/src/App.tsx`, `apps/web/src/config/` (the core's cards; an optional slice's cards and routes are in `apps/web/src/slices/<id>.tsx`) |
 | The CLI composition | `apps/cli/src/app.ts` |
 | The identity (name, repository, CLI name, colours) | `packages/shared/identity.json`; rename with `scripts/rename.mjs` |
 | Each package's documentation and extension-point catalog | [platform-api](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-api/src) (one README per slice), [platform-web](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-web/src), [platform-contract](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-contract), [platform-db](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-db/README.md), [platform-cli](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-cli/README.md), [platform-infra](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-infra/README.md) |
 
-README, "Add your first feature" is the recipe for a model, permission, settings card, job and Doctor check, copying `apps/api/src/notes/`.
+docs/PLATFORM.md, "Add a feature" is the recipe for a model, permission, settings card, job and Doctor check, copying `apps/api/src/notes/`.
 
 ## Working with a small context window
 

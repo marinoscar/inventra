@@ -9,8 +9,8 @@ import './notes.settings';
 /**
  * The sample domain module: one user-owned model (`Note`), one permission
  * pair, one settings namespace, one job and its enqueue-only cron, one
- * Doctor check. Copy its shape for your first feature (README, "Add your
- * first feature"). The settings, jobs and doctor slices are global, so it
+ * Doctor check. Copy its shape for a feature (docs/PLATFORM.md, "Add a
+ * feature"). The settings, jobs and doctor slices are global, so it
  * imports none of them.
  */
 @Module({

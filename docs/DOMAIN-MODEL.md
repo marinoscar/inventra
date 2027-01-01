@@ -1,0 +1,38 @@
+# Domain model
+
+The words Inventra uses, in code, screens and issues. If a new concept does not fit one of these, add it here first.
+
+| Word | Meaning | Example |
+|---|---|---|
+| Household | The people who share records, and the boundary nobody else sees across | The people in one home |
+| Property | A site a household manages | Hillside house |
+| Place | Somewhere inside a property, in a tree | Pantry, then Shelf 1 |
+| Product | What something is, with its traits. Has no quantity or place | LED bulb, E26, 8 W |
+| Asset | One physical thing tracked on its own | The drill in the garage |
+| Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
+| Movement | One recorded change to a lot: receive, use, move, adjust or dispose | Used 2 |
+| Evidence | A stored photo or document that supports a fact | The receipt |
+| Proposal | Something a photo may show, waiting for a person | "Almond flour, 1 lb" |
+
+## Asset or stock?
+
+Track it as an **asset** if you would ask "what happened to that one?". Track it as **stock** if you would ask "how many are left?". A product can have both.
+
+## Sources of a fact
+
+Each stored fact says how it is known. Nothing moves up this list without a person or a document.
+
+| Source | Meaning |
+|---|---|
+| Inferred | AI or a rule suggests it |
+| Stated | A person said so |
+| Read | Taken from a document or label, with a link to it |
+| Observed | A person confirmed it against the physical thing |
+
+## Words that are easy to confuse
+
+- A **proposal** is not inventory.
+- A **similar photo** is not the same item.
+- A **correction** is a new movement, not an edit.
+- **Last confirmed** is when a person checked, not when the record changed.
+- A **place** is where a thing is, not who owns it or who has it.
