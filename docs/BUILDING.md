@@ -102,7 +102,7 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
 **Register each model** in `apps/api/src/domain/<context>/<context>.ownership.ts` (shape: `apps/api/src/documents/documents.ownership.ts`), and add both lists to `apps/api/src/platform/registrations.ts`:
 
 - every model: `{ model, kind: 'org', rationale }`. This alone puts it in the organization export;
-- a model with a link to `User`: `{ model, actorFields: ['createdByUserId'], purge: 'retain', export: 'include', rationale }`. `npm test` fails until it is there.
+- a model with a link to `User`: `{ model, actorFields: ['createdByUserId'], purge: 'detach', export: 'include', rationale }` (`detach` is `onDelete: SetNull`). `npm test` fails until it is there. Raw SQL needs an allowlist entry too: copy `places.raw-sql.ts`.
 
 ## Service and routes
 

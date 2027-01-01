@@ -6,7 +6,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 |---|---|---|
 | Household | The people who share records, and the boundary nobody else sees across | The people in one home |
 | Property | A site a household manages | Hillside house |
-| Place | Somewhere inside a property, in a tree | Pantry, then Shelf 1 |
+| Place | Somewhere inside a property, in a tree of at most 8 levels. Archiving hides it with what is inside; only an empty place is deleted | Pantry, then Shelf 1 |
 | Product | What something is, with its traits. Has no quantity or place | LED bulb, E26, 8 W |
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |

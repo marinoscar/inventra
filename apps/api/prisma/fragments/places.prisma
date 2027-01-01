@@ -1,0 +1,58 @@
+// The places context (src/domain/places): the properties a household manages
+// and the tree of places inside them. Household tables: `org_id` on each,
+// forced row-level security in the migration, links between them carry
+// `org_id` so the database refuses a link into another household.
+model Property {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  name            String    @db.VarChar(120)
+  kind            String    @db.VarChar(16)
+  timeZone        String    @default("UTC") @map("time_zone") @db.VarChar(64)
+  sortOrder       Int       @default(0) @map("sort_order")
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  places    Place[]
+
+  @@unique([orgId, id])
+  @@map("properties")
+}
+
+model Place {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  propertyId      String    @map("property_id") @db.Uuid
+  parentId        String?   @map("parent_id") @db.Uuid
+  name            String    @db.VarChar(120)
+  kind            String    @db.VarChar(16)
+  sortOrder       Int       @default(0) @map("sort_order")
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  labelCode       String    @unique @map("label_code") @db.VarChar(16)
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  property  Property     @relation(fields: [orgId, propertyId], references: [orgId, id], onDelete: NoAction)
+  parent    Place?       @relation("PlaceTree", fields: [orgId, parentId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  children  Place[]      @relation("PlaceTree")
+
+  @@unique([orgId, id])
+  @@index([orgId, propertyId, parentId])
+  @@map("places")
+}
+
+extend model Organization {
+  properties Property[]
+  places     Place[]
+}
+
+extend model User {
+  propertiesCreated Property[]
+  placesCreated     Place[]
+}
