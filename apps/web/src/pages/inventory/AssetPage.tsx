@@ -1,0 +1,113 @@
+import { useCallback, useState } from 'react';
+import { Alert, Box, Container, Link, Stack } from '@mui/material';
+import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+
+import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { EditItemDialog } from './EditItemDialog';
+import { Card, Details, ItemHeader, PlaceRow, RecordState, productRows, useRecord, type DetailRow } from './ItemPage';
+import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
+
+const list = { listStyle: 'none', m: 0, p: 0 } as const;
+
+function assetRows(asset: Asset, facts: Fact[]): DetailRow[] {
+  const known = new Map(facts.filter((fact) => fact.assetId === asset.id).map((fact) => [fact.field, fact]));
+  const rows = [
+    ...(asset.serialNumber ? [{ field: 'serialNumber', label: 'Serial number', value: asset.serialNumber }] : []),
+    { field: 'condition', label: 'Condition', value: CONDITIONS[asset.condition] },
+    ...(asset.acquiredOn ? [{ field: 'acquiredOn', label: 'Bought', value: dateLabel(asset.acquiredOn) }] : []),
+  ];
+  return rows.map((row) => ({ ...row, fact: known.get(row.field) }));
+}
+
+function AssetScreen({ asset, product, reload }: { asset: Asset; product: ProductDetail; reload: () => Promise<void> }) {
+  const { api, viewer } = usePlatformHost();
+  const [dialog, setDialog] = useState<'edit' | 'archive' | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const title = asset.name ?? product.name;
+  const checked = asset.lastConfirmedAt ? `Checked ${timeLabel(asset.lastConfirmedAt)}` : undefined;
+  const { place } = asset;
+
+  // Archiving the product hides its things too, so either date means "archived".
+  const archivedAt = asset.archivedAt ?? product.archivedAt;
+
+  const restore = async () => {
+    setFailure(null);
+    try {
+      if (product.archivedAt) await setProductArchived(api, product.id, false);
+      if (asset.archivedAt) await setAssetArchived(api, asset.id, false);
+      await reload();
+    } catch (e) {
+      setFailure(isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
+    }
+  };
+
+  return (
+    <>
+      <ItemHeader
+        title={title}
+        product={product}
+        aside={
+          place
+            ? { label: 'It is in', value: place.path.at(-1) ?? placeName(place.path), note: place.propertyName }
+            : { label: 'It is in', value: 'No place yet', warn: true }
+        }
+        archivedAt={archivedAt}
+        canWrite={viewer.hasPermission('inventory:write')}
+        onEdit={() => setDialog('edit')}
+        onArchive={() => setDialog('archive')}
+        onRestore={() => void restore()}
+      />
+      {failure && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {failure}
+        </Alert>
+      )}
+      <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 2fr) minmax(0, 1fr)' } }}>
+        <Stack spacing={3}>
+          <Card title="Where it is">
+            <Box component="ul" sx={list}>
+              <PlaceRow place={place} extra={checked ? [checked] : []} />
+            </Box>
+          </Card>
+          {(product.lots.length > 0 || product.assets.length > 1) && (
+            <Link component={RouterLink} to={`/inventory/products/${product.id}`} sx={{ minHeight: 44 }}>
+              Everything of this kind you have
+            </Link>
+          )}
+        </Stack>
+        <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
+      </Box>
+      {dialog === 'edit' && <EditItemDialog product={product} asset={asset} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
+      {dialog === 'archive' && (
+        <ConfirmDialog
+          title={`Archive ${title}?`}
+          text="It is hidden from your inventory. Its history is kept, and you can restore it."
+          confirmLabel="Archive"
+          onConfirm={async () => {
+            await setAssetArchived(api, asset.id, true);
+            await reload();
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** `/inventory/assets/:id`: one thing you track, and everything known about it. */
+export function AssetPage() {
+  const { id = '' } = useParams();
+  const { api } = usePlatformHost();
+  const load = useCallback(async () => {
+    const asset = await getAsset(api, id);
+    return { asset, product: await getProduct(api, asset.productId) };
+  }, [api, id]);
+  const { data, missing, error, reload } = useRecord(load);
+  return (
+    <Container maxWidth="lg" sx={{ py: 3 }}>
+      {data ? <AssetScreen {...data} reload={reload} /> : <RecordState missing={missing} error={error} onRetry={() => void reload()} />}
+    </Container>
+  );
+}

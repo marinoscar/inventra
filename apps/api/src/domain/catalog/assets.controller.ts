@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
@@ -6,11 +6,17 @@ import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 import { CreateAssetDto, UpdateAssetDto } from './assets.schemas';
 import { AssetsService } from './assets.service';
 
-/** `/api/assets`: things tracked one by one. Reading them is `GET /api/products/:id`. */
+/** `/api/assets`: things tracked one by one. `GET /api/products/:id` returns them with their product. */
 @ApiTags('Assets')
 @Controller('assets')
 export class AssetsController {
   constructor(private readonly assets: AssetsService) {}
+
+  @Get(':id')
+  @Auth({ permissions: ['inventory:read'] })
+  detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.assets.get(principal, id);
+  }
 
   @Post()
   @Auth({ permissions: ['inventory:write'] })

@@ -182,13 +182,22 @@ export class ProductsService {
     );
   }
 
-  /** Archiving is refused while any amount is held. Doing it twice keeps the first date. */
-  setArchived(principal: Principal, productId: string, archived: boolean): Promise<ProductView> {
+  /**
+   * Archiving is refused while any amount is held, unless the caller says to keep
+   * it (`keepStock`): the lots stay as they are and are hidden with the product.
+   * Doing it twice keeps the first date.
+   */
+  setArchived(
+    principal: Principal,
+    productId: string,
+    archived: boolean,
+    { keepStock = false }: { keepStock?: boolean } = {},
+  ): Promise<ProductView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       await lockProduct(tx, productId, 'update');
       const product = await this.find(tx, productId);
       if (archived === Boolean(product.archivedAt)) return product;
-      if (archived) {
+      if (archived && !keepStock) {
         const left = await this.holdings.get().stockLeft(tx, product.id);
         if (left.greaterThan(0)) throw catalogConflict('PRODUCT_HAS_STOCK', { quantity: left.toNumber(), unit: product.unit });
       }

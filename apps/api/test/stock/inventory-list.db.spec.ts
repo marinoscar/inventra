@@ -105,7 +105,20 @@ describe('GET /api/inventory', () => {
     ]);
     const batteries = all.items[0]!;
     expect(Object.keys(batteries).sort()).toEqual(
-      ['assetId', 'category', 'kind', 'lastConfirmedAt', 'low', 'name', 'nextExpiry', 'places', 'productId', 'totalQuantity', 'unit'].sort(),
+      [
+        'assetId',
+        'category',
+        'kind',
+        'lastConfirmedAt',
+        'low',
+        'name',
+        'nextExpiry',
+        'places',
+        'productId',
+        'totalQuantity',
+        'unit',
+        'unplacedQuantity',
+      ].sort(),
     );
     expect(batteries).toMatchObject({ assetId: null, category: 'batteries', unit: 'each', nextExpiry: day(-3) });
     expect(batteries.lastConfirmedAt).not.toBeNull();
@@ -176,5 +189,25 @@ describe('GET /api/inventory', () => {
       expect((await list(query, other)).total).toBe(0);
     }
     expect((await list('', viewer)).total).toBe(6);
+  });
+
+  it('says how much of each row has no place', async () => {
+    const amounts = (await list()).items.map((row) => [row.name, row.unplacedQuantity]);
+    expect(amounts).toEqual([
+      ['AA batteries', 0],
+      ['Brass screws', 40],
+      ['Caulk tube', 0],
+      ['Cordless drill', 0],
+      ['Dust bags', 0],
+      ['Old drill', 1],
+    ]);
+    // Partly placed: both the place and the rest are told apart. Another household keeps the shared list unchanged.
+    const glue = await made('/products', { name: 'Glue sticks' }, other);
+    const garage = (await made('/properties', { name: 'Annex', kind: 'home' }, other)).id;
+    const shed = (await made('/places', { propertyId: garage, parentId: null, name: 'Shed', kind: 'room' }, other)).id;
+    await made('/lots', { productId: glue.id, quantity: 2, placeId: shed }, other);
+    await made('/lots', { productId: glue.id, quantity: 5 }, other);
+    const [row] = (await list('q=glue', other)).items;
+    expect(row).toMatchObject({ totalQuantity: 7, unplacedQuantity: 5, places: [{ id: shed, quantity: 2 }] });
   });
 });

@@ -48,9 +48,15 @@ export const listProductsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** `keepStock=true`: the person knows stock is left and hides it with the product. */
+export const archiveProductQuerySchema = z.object({
+  keepStock: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+});
+
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 
 export class CreateProductDto extends createZodDto(createProductSchema) {}
 export class UpdateProductDto extends createZodDto(updateProductSchema) {}
 export class ListProductsQueryDto extends createZodDto(listProductsQuerySchema) {}
+export class ArchiveProductQueryDto extends createZodDto(archiveProductQuerySchema) {}

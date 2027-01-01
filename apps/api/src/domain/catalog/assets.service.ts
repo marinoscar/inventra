@@ -65,6 +65,10 @@ export class AssetsService {
     );
   }
 
+  get(principal: Principal, assetId: string): Promise<AssetView> {
+    return inHousehold(this.prisma, principal, (tx) => this.find(tx, assetId));
+  }
+
   update(principal: Principal, assetId: string, input: UpdateAssetInput): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const before = await this.find(tx, assetId);
@@ -94,10 +98,14 @@ export class AssetsService {
     });
   }
 
-  /** Doing it twice keeps the first date. The asset keeps its place. */
+  /**
+   * Doing it twice keeps the first date. The asset keeps its place. Restoring
+   * is refused while the product is archived: the asset would stay hidden.
+   */
   setArchived(principal: Principal, assetId: string, archived: boolean): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       const asset = await this.find(tx, assetId);
+      if (!archived) await lockActiveProduct(tx, asset.productId);
       if (archived !== Boolean(asset.archivedAt)) {
         await tx.asset.updateMany({
           where: { id: asset.id, archivedAt: archived ? null : { not: null } },
