@@ -21,6 +21,7 @@ model StockLot {
   place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   facts   Fact[]
   lines   MovementLine[]
+  evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])
@@ -50,6 +51,7 @@ model InventoryMovement {
   undoes   InventoryMovement? @relation("MovementUndo", fields: [orgId, undoesId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   undoneBy InventoryMovement? @relation("MovementUndo")
   lines    MovementLine[]
+  evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
   @@unique([orgId, idempotencyKey])
