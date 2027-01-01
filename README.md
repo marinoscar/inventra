@@ -27,7 +27,18 @@ The first release is the path from a photo to an answer. Progress is in the [roa
 - **AI proposes, you confirm.** A guess from a photo stays a proposal until a person accepts it. The AI never writes to the database directly.
 - **Every fact has a source.** You can see whether it was seen, stated, read from a document or inferred.
 
-## Run it
+## Put it on a server
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/marinoscar/inventra/main/install.sh | bash
+inventra
+```
+
+<p align="center"><img src="apps/cli/docs/images/menu.png" alt="The Inventra terminal UI" width="640"></p>
+
+The `inventra` command checks the server, installs the app, and updates it later. Start with the [first deployment guide](docs/runbooks/deploy.md). Updates also run from [the web app](docs/runbooks/software-update.md).
+
+## Run it on your machine
 
 You need Node 24, Docker and a Google OAuth client.
 
@@ -67,7 +78,7 @@ npm run test:db --workspace=api   # against a migrated, seeded PostgreSQL
 | `apps/api/src/domain/` | Inventra's own domain, one folder per context |
 | `apps/api/src/platform/` | How the platform packages are configured |
 | `apps/web/src/` | The web app: routes, navigation, theme, brand |
-| `apps/cli/` | The `inventra` command |
+| `apps/cli/` | The `inventra` command ([README](apps/cli/README.md)) |
 | `packages/shared/` | The product's identity and the list of enabled platform slices |
 | `infra/` | Compose and nginx. Platform files here are generated |
 
@@ -78,6 +89,8 @@ npm run test:db --workspace=api   # against a migrated, seeded PostgreSQL
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Contexts, the rules between them and how a change is written |
 | [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) | The vocabulary: what each word means here |
 | [docs/branding/](docs/branding/README.md) | Logo files, colours, type and voice |
+| [docs/runbooks/deploy.md](docs/runbooks/deploy.md) | The first deployment, step by step |
+| [docs/runbooks/software-update.md](docs/runbooks/software-update.md) | Updating from the web app, terminal or API |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | Adding a feature, platform slices and upgrades |
 | [docs/adr/](docs/adr/README.md) | Decisions and their reasons |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents |

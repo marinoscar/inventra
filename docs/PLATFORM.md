@@ -104,6 +104,8 @@ Order matters for migrations: `db:sync` installs the package's new migrations fi
 **The `next` channel.** Pre-releases are published under the `next` dist-tag. To try one, install it explicitly (`npm install @marinoscar/platform-api@next ...`, every platform package at the same version), or set `"followTag": "next"` on the platform rule in `renovate.json`.
 
 
+**Deploying and updating.** [Put Inventra on a server](runbooks/deploy.md), [Update Inventra](runbooks/software-update.md) and the [CLI README](../apps/cli/README.md).
+
 **The VPS stack-agent image.** `infra/compose/app.vps.stack-agent-image.compose.yml` swaps the build of the `stack-agent` service (its source is only in the platform repository) for the platform's published image, applied by the VPS deploy only. When you upgrade the `@marinoscar/platform-*` packages, set its tag to the same version; `apps/cli/src/vps-overlay.test.ts` fails otherwise.
 
 ## Changing the platform
