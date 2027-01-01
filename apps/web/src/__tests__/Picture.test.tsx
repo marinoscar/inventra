@@ -103,3 +103,41 @@ describe('Picture', () => {
     await waitFor(() => expect(image()).toBeInTheDocument());
   });
 });
+
+describe('what a 3x phone downloads for a card', () => {
+  /** The browser's choice: the first entry at least `sizes` x density wide, else the largest. */
+  function chosen(over: Parameters<typeof picture>[1]) {
+    draw({ use: 'card', picture: picture('drill', over) });
+    const slot = Number(/^\(max-width: 600px\) (\d+)px/.exec(image().getAttribute('sizes')!)![1]);
+    const entries = image()
+      .getAttribute('srcset')!
+      .split(', ')
+      .map((entry) => entry.split(' '))
+      .map(([url, w]) => ({ url: url!, width: parseInt(w!, 10) }));
+    return (entries.find((entry) => entry.width >= slot * 3) ?? entries.at(-1)!).url.split('-').at(-1);
+  }
+
+  it.each([
+    ['4:3', 4000, 3000],
+    ['3:2', 3000, 2000],
+    ['16:9', 3840, 2160],
+    ['2:1', 4000, 2000],
+    ['square', 2000, 2000],
+    ['3:4', 3000, 4000],
+    ['9:16', 1080, 1920],
+  ])('is the 960 for a %s photo', (_name, width, height) => {
+    expect(chosen({ width, height })).toBe('960');
+  });
+
+  it('is the 960 for a photo with an automatic frame, and on a white backdrop', () => {
+    expect(chosen({ focus: { x: 0.2, y: 0.2, w: 0.6, h: 0.6 }, backdrop: 'white' })).toBe('960');
+  });
+
+  it('is the 1920 where the card needs it: a panorama', () => {
+    expect(chosen({ width: 6000, height: 1500 })).toBe('1920');
+  });
+
+  it('is the 1920 for a frame zoomed far in', () => {
+    expect(chosen({ focus: { x: 0.45, y: 0.45, w: 0.1, h: 0.1 } })).toBe('1920');
+  });
+});
