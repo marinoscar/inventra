@@ -4,7 +4,7 @@ How Inventra sits on EnterpriseAppBase: the shape of a feature, the optional sli
 
 ## Add a feature
 
-`apps/api/src/notes/` is a complete feature in seven small files. Copy its shape; each step below names the package documentation it follows.
+`apps/api/src/notes/` is a complete feature in seven small files. Copy its shape; each step below names the package documentation it follows. For a household table, start with [BUILDING.md](BUILDING.md): notes belong to one person.
 
 1. **A model.** Write it in `apps/api/prisma/fragments/<feature>.prisma`, with an `extend model User { ... }` block for the back-relation, then:
 

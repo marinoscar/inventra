@@ -8,7 +8,7 @@ An app on the published `@marinoscar/platform-*` packages, started from the plat
 
 ## Inventra's own rules
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) before domain work, and use their words.
+Read [docs/BUILDING.md](docs/BUILDING.md) before any build issue: it is the recipe from issue to pull request. Use the words of [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) and the boundaries of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 1. **Domain code lives in `apps/api/src/domain/<context>/`.** Each module's header states what it owns and its rules. A context imports only what `dependencies.ts` allows (`test/domain-dependencies.spec.ts`).
 2. **One command per change, in the context that owns the rule.** The web app, CLI, jobs and agent all call it. No business rule in a client.
