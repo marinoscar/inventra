@@ -5,7 +5,7 @@ export const EVIDENCE_RAW_SQL = [
     why: 'SELECT ... FOR SHARE / FOR UPDATE on one evidence row, which Prisma cannot express. Runs inside runInOrg, so row-level security confines it to the household.',
   },
   {
-    file: 'domain/evidence/evidence-preview.job.ts',
+    file: 'domain/evidence/evidence.previews.ts',
     why: 'SELECT ... FOR UPDATE on one evidence row while its preview files are recorded, so a delete cannot miss them. Runs inside runInOrg.',
   },
   {

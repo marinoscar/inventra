@@ -6,6 +6,8 @@ const CODES = {
   EVIDENCE_TOO_LARGE: { status: 400, message: 'A file can be at most 25 MB.' },
   EVIDENCE_NOT_READY: { status: 409, message: 'The upload has not finished yet. Try again in a moment.' },
   EVIDENCE_NOT_A_PHOTO: { status: 400, message: 'Only a photo can be framed or used as a main picture.' },
+  EVIDENCE_PREVIEW_NOT_WANTED: { status: 409, message: 'Only a PDF without a preview takes one.' },
+  EVIDENCE_PREVIEW_INVALID: { status: 400, message: 'The preview must be a JPEG, PNG or WebP picture of at most 5 MB and 4096 px a side.' },
   EVIDENCE_IN_USE: { status: 409, message: 'Deleting this file removes what supports other records.' },
 } as const;
 

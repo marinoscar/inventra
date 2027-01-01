@@ -11,7 +11,14 @@ export type PreviewSize = (typeof PREVIEW_SIZES)[number];
  * larger than this, whatever is in the photo.
  */
 export const THUMBNAIL_BUDGET_BYTES = 28_000;
+/**
+ * A card shows the 960: 50 of them stay under 10.5 MB, whatever is in the
+ * photos (square noise is just under this at the lowest quality). An ordinary
+ * photo is far below it and keeps the first quality.
+ */
+export const CARD_BUDGET_BYTES = 210_000;
 const QUALITIES = [72, 60, 48, 36, 24, 12];
+const BUDGETS: Record<PreviewSize, number> = { 320: THUMBNAIL_BUDGET_BYTES, 960: CARD_BUDGET_BYTES, 1920: Infinity };
 
 /** An automatic frame is this much of each side: wide enough that no screen zooms in (`framing.ts`, CONTEXT). */
 export const AUTO_FOCUS_SIDE = 0.6;
@@ -40,7 +47,11 @@ export function autoFocus(x: number, y: number): Region {
 }
 
 /** Throws when the bytes cannot be decoded (a broken file, or HEIC, which this build does not read). */
-export async function renderPicture(bytes: Buffer): Promise<Rendered> {
+export async function renderPicture(bytes: Buffer, maxSide = Infinity): Promise<Rendered> {
+  // Read from the header: a picture too large is refused before it is decoded.
+  const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes).metadata();
+  if (Math.max(storedWidth!, storedHeight!) > maxSide) throw new Error(`Larger than ${maxSide} px a side`);
+
   // `rotate()` with no angle applies the EXIF orientation. WebP output carries no metadata.
   const decoded = await sharp(bytes, { failOn: 'error' })
     .rotate()
@@ -50,7 +61,6 @@ export async function renderPicture(bytes: Buffer): Promise<Rendered> {
     .toBuffer({ resolveWithObject: true });
   const source = () => sharp(decoded.data, { raw: decoded.info });
 
-  const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes).metadata();
   const sideways = orientation >= 5;
   const width = sideways ? storedHeight! : storedWidth!;
   const height = sideways ? storedWidth! : storedHeight!;
@@ -68,7 +78,7 @@ export async function renderPicture(bytes: Buffer): Promise<Rendered> {
     let encoded: Buffer = Buffer.alloc(0);
     for (const quality of QUALITIES) {
       encoded = await resized.clone().webp({ quality }).toBuffer();
-      if (size !== PREVIEW_SIZES[0] || encoded.length <= THUMBNAIL_BUDGET_BYTES) break;
+      if (encoded.length <= BUDGETS[size]) break;
     }
     files.push({ sizes: [size], bytes: encoded });
   }
