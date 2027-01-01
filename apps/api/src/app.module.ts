@@ -7,6 +7,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { RegistryFreezeService } from '@marinoscar/platform-api/core';
 
 import configuration from './config/configuration';
+import { DomainModule } from './domain/domain.module';
 import { NotesModule } from './notes/notes.module';
 import { PLATFORM_MODULES } from './platform/platform';
 import { PrismaModule } from './prisma/prisma.service';
@@ -23,7 +24,9 @@ import { PrismaModule } from './prisma/prisma.service';
     EventEmitterModule.forRoot(),
     PrismaModule,
     ...PLATFORM_MODULES,
-    // The app's features.
+    // Inventra's domain (src/domain/), then the starter's sample feature,
+    // kept as the pattern to copy until E02 replaces it.
+    DomainModule,
     NotesModule,
   ],
   providers: [
