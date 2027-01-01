@@ -31,6 +31,8 @@ const enabled = isSliceEnabled('storage');
  *   their data.
  * - The database checks a link's target: this context imports no other.
  * - An item's first photo is its main picture; there is never more than one.
+ * - Exports list a file, never hold its bytes. Removing the household deletes
+ *   files by their `storage_objects` row, so every stored file has one.
  *
  * - `GET /api/evidence[?productId|assetId|lotId|placeId|movementId]`,
  *   `GET /api/evidence/:id`, `GET /api/evidence/:id/url` (5 minutes).
