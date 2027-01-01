@@ -156,6 +156,8 @@ npm run test:db --workspace=api
 npm run build
 ```
 
+**What CI runs.** `.github/workflows/ci.yml` runs only the jobs whose inputs changed, in parallel; a change to documentation alone runs none. `scripts/ci/changed-areas.mjs` holds the map from files to jobs. A test that reads another workspace's files needs that link in its `RULES`, or a change there will skip the test. A file no rule names runs everything. To run everything by hand, start the CI workflow from the Actions tab.
+
 ## Finish
 
 - Update the module header's "Status" line, the docs the issue names, and [DOMAIN-MODEL.md](DOMAIN-MODEL.md) if a word is new.

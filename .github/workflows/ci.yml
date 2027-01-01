@@ -1,81 +1,172 @@
 name: CI
 
+# Each job runs only when the change touches something it reads
+# (scripts/ci/changed-areas.mjs). A skipped job counts as passed for a required
+# check. Run the workflow by hand to run everything.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Runs on main never cancel
+# each other: each one checks only its own push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  # The API builds its connection from POSTGRES_*; it runs as the ordinary
+  # role created in `api-db`, because row-level security is inert for a superuser.
+  POSTGRES_HOST: 127.0.0.1
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: inventra_test
+  POSTGRES_SSL: 'false'
+  JWT_SECRET: ci-jwt-secret-not-a-real-secret-0000000000
+  COOKIE_SECRET: ci-cookie-secret-not-a-real-secret
+  GOOGLE_CLIENT_ID: ci-google-client-id
+  GOOGLE_CLIENT_SECRET: ci-google-client-secret
+  GOOGLE_CALLBACK_URL: http://127.0.0.1:3000/api/auth/google/callback
+  INITIAL_ADMIN_EMAIL: admin@example.test
+  OTEL_ENABLED: 'false'
+
 jobs:
-  ci:
-    name: Typecheck, test, build, platform checks
+  changes:
+    name: Changed areas
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.areas.outputs.api }}
+      api_tests: ${{ steps.areas.outputs.api_tests }}
+      web: ${{ steps.areas.outputs.web }}
+      cli: ${{ steps.areas.outputs.cli }}
+      deps_key: ${{ steps.areas.outputs.deps_key }}
+    steps:
+      # Two commits: a pull request's merge commit and its base.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - run: node --test scripts/ci/changed-areas.test.mjs
+      - id: areas
+        run: node scripts/ci/changed-areas.mjs
         env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: inventra_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      # The API builds its connection from POSTGRES_*; it runs as the ordinary
-      # role created below, because row-level security is inert for a superuser.
-      POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: '5432'
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: inventra_test
-      POSTGRES_SSL: 'false'
-      JWT_SECRET: ci-jwt-secret-not-a-real-secret-0000000000
-      COOKIE_SECRET: ci-cookie-secret-not-a-real-secret
-      GOOGLE_CLIENT_ID: ci-google-client-id
-      GOOGLE_CLIENT_SECRET: ci-google-client-secret
-      GOOGLE_CALLBACK_URL: http://127.0.0.1:3000/api/auth/google/callback
-      INITIAL_ADMIN_EMAIL: admin@example.test
-      OTEL_ENABLED: 'false'
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+
+  api:
+    name: API typecheck, build, schema
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup
         with:
-          node-version: '24'
-          cache: 'npm'
+          workspace: api
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      # The platform's drift checks: the installed migrations and the composed
+      # schema equal what the packages ship. The infra fragments: job `cli`.
+      - run: npm run db:check --workspace=api
+      - run: npm run db:compose:check --workspace=api
+      - run: npm run prisma:generate --workspace=api
+      - run: npm run prisma:validate --workspace=api
+      - run: npm run typecheck --workspace=api
+      - run: npm run build --workspace=api
 
+  api-tests:
+    name: API unit tests, conformance
+    needs: changes
+    if: needs.changes.outputs.api_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          workspace: api
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      - run: npm run prisma:generate --workspace=api
+      # Unit tests and runPlatformConformance().
+      - run: npm test --workspace=api -- --maxWorkers=100%
+
+  # The db tier: the whole app against the migrated, seeded database.
+  api-db:
+    name: API database tests
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # In the background, so the image downloads while the dependencies are
+      # restored (a service container blocks the job). In memory: nothing outlives the job.
+      - name: Start PostgreSQL
+        run: |
+          nohup docker run --detach --name postgres --publish 5432:5432 --tmpfs /var/lib/postgresql/data \
+            --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD --env POSTGRES_DB \
+            postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+            > "$RUNNER_TEMP/postgres.log" 2>&1 &
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          workspace: api
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      - run: npm run prisma:generate --workspace=api
       - name: Create the ordinary application role
         env:
           PGPASSWORD: postgres
         run: |
+          for _ in $(seq 120); do
+            if psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -c 'SELECT 1' > /dev/null 2>&1; then ready=1; break; fi
+            sleep 0.5
+          done
+          if [ -z "${ready:-}" ]; then cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; fi
           psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
           CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
           ALTER DATABASE "$POSTGRES_DB" OWNER TO app;
           ALTER SCHEMA public OWNER TO app;
           SQL
-
-      - run: npm ci
-
-      # The platform's lock and drift checks: installed migrations, the
-      # composed schema and the infra fragments equal what the packages ship.
-      - run: npm run platform:check
-
-      - run: npm run prisma:generate --workspace=api
-      - run: npm run prisma:validate --workspace=api
-      - run: npm run typecheck
-      # Unit tests, runPlatformConformance(), web and CLI suites.
-      - run: npm test
-      - run: npm run build
-
-      # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
       - run: npm run test:db --workspace=api
+
+  web:
+    name: Web typecheck, test, build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          workspace: web
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      # The web's build typechecks first.
+      - run: npm run build --workspace=web
+      - run: npm run test:run --workspace=web
+
+  cli:
+    name: CLI typecheck, test, build, infra
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          workspace: cli
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      - run: bash -n install.sh
+      # The platform's infra fragments equal what the package ships.
+      - run: npx --no-install platform-infra sync --check
+      - run: npm run typecheck --workspace=cli
+      - run: npm run test:run --workspace=cli
+      - run: npm run build --workspace=cli

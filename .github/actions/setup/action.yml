@@ -1,0 +1,37 @@
+name: Set up a workspace
+description: Node and one workspace's dependencies, restored from the cache when the dependencies did not change.
+inputs:
+  workspace:
+    description: The npm workspace to install (api, web or cli).
+    required: true
+  deps-key:
+    description: The `deps_key` output of the `changes` job.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    # The installed tree, not npm's download cache: a hit skips `npm ci`.
+    - id: cache
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: deps-${{ runner.os }}-${{ runner.arch }}-node24-${{ inputs.workspace }}-${{ inputs.deps-key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --workspace=${{ inputs.workspace }} --include-workspace-root --no-audit --no-fund
+    # Saved before the checks run, so a failing test does not cost the next run its cache.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: ${{ steps.cache.outputs.cache-primary-key }}
