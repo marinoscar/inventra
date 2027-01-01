@@ -13,6 +13,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Movement | One recorded change to a lot or asset: receive, use, move, adjust or dispose. Screens call it history | Used 2 |
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
+| Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
 | Proposal | Something a photo, document or web page may show, waiting for a person | "Almond flour, 1 lb" |
 
