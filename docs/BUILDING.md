@@ -7,7 +7,7 @@ How to take one issue from start to pull request. Every build issue links here i
 1. Check that the issue's prerequisites are closed. If not, stop and say so.
 2. Read the header of the domain module you will change (`apps/api/src/domain/<context>/<context>.module.ts`): it states what the context owns and its rules.
 3. Use the words in [DOMAIN-MODEL.md](DOMAIN-MODEL.md) in code, routes and screens.
-4. Look at the issue's pictures. They show the target screen with invented data. Match the layout, order and wording; use MUI components and the theme, not copied pixel values.
+4. Look at the issue's pictures. A new or changed screen without an approved dark mock is not ready to build: draw it ([how](images/mock/src/README.md)) and ask the owner. They show the target screen with invented data. Match the layout, order and wording; use MUI components and the theme, not copied pixel values.
 
 If the issue and the code disagree, or a platform package cannot do what the issue needs, comment on the issue. Do not edit `node_modules/@marinoscar/*`, and do not invent an API: open its README first.
 

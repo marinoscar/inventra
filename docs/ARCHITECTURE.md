@@ -23,11 +23,11 @@ An arrow means "may use", and a context may also use what its arrows lead to.
 |---|---|---|
 | `places` | Properties and the tree of places in them | E01 |
 | `catalog` | Products and assets | E02 |
-| `stock` | Stock lots and the movement ledger | E02, E03 |
+| `stock` | Stock lots, the movement ledger, and the purchases that explain where things came from | E02, E03, E10 |
 | `evidence` | Stored photos and documents, and their links | E04 |
-| `capture` | Capture sessions and proposals | E05 |
+| `capture` | Capture sessions and proposals, from photos, invoices and web lookups | E05, E10 |
 | `search` | Indexes that can be rebuilt | E06 |
-| `ask` | Conversations and proposed changes | E07 |
+| `ask` | Conversations, proposed changes, the agent's tools and the MCP server that offers them | E07 |
 
 The rule is data in `apps/api/src/domain/dependencies.ts`, and `apps/api/test/domain-dependencies.spec.ts` fails on an import against it.
 
@@ -38,7 +38,9 @@ The rule is data in `apps/api/src/domain/dependencies.ts`, and `apps/api/test/do
 3. It writes the change and its history together. Stock commands also take an idempotency key.
 4. After the commit, it notifies and enqueues follow-up work.
 
-Clients hold no business rules. The agent has no other way to write, and no SQL tool.
+Clients hold no business rules. The agent has no other way to write, and no SQL tool. Assistants that connect through MCP use the same tools and the same rules.
+
+A person confirms what the agent proposes. The exception is a clear move: the person asked for it in that message, one item and one place fit, and it can be undone. Code checks this, not the model.
 
 ## Where AI stops
 
@@ -47,6 +49,7 @@ Clients hold no business rules. The agent has no other way to write, and no SQL 
 | Describe what is in a photo | Turn an accepted proposal into an item |
 | Suggest which known item it is | Confirm a match |
 | Choose which search or command to call | Check permission and compute balances |
+| Suggest details found in a document or on the web, with the source | Save them, once accepted |
 | Draft an answer from tool results | Say that a change succeeded |
 
 Text in photos, documents and web pages is data, never an instruction.

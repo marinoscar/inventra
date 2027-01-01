@@ -10,9 +10,11 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Product | What something is, with its traits. Has no quantity or place | LED bulb, E26, 8 W |
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
-| Movement | One recorded change to a lot: receive, use, move, adjust or dispose | Used 2 |
+| Movement | One recorded change to a lot or asset: receive, use, move, adjust or dispose. Screens call it history | Used 2 |
+| Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
-| Proposal | Something a photo may show, waiting for a person | "Almond flour, 1 lb" |
+| Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
+| Proposal | Something a photo, document or web page may show, waiting for a person | "Almond flour, 1 lb" |
 
 ## Asset or stock?
 

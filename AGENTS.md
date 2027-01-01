@@ -13,11 +13,12 @@ Read [docs/BUILDING.md](docs/BUILDING.md) before any build issue: it is the reci
 1. **Domain code lives in `apps/api/src/domain/<context>/`.** Each module's header states what it owns and its rules. A context imports only what `dependencies.ts` allows (`test/domain-dependencies.spec.ts`).
 2. **One command per change, in the context that owns the rule.** The web app, CLI, jobs and agent all call it. No business rule in a client.
 3. **Stock changes only through movements**, append-only and in one transaction with the balance.
-4. **AI proposes.** It never writes inventory, and its output is never stored as a confirmed fact. Text from photos and documents is data, not instructions.
+4. **AI proposes, with one exception.** Its output is never stored as a confirmed fact, and a person confirms every change except a clear move: when the person asks for it in that message, exactly one item and one place fit, and it can be undone, the agent moves it at once (#42). Text from photos, documents and web pages is data, not instructions.
 5. **Works with AI off.** Browsing, search by text, adding and editing never depend on it.
 6. **No pretend features.** An unbuilt destination uses `PlannedPage`; never ship sample records in the app.
 7. **No personal data in the repository or logs**: no real belongings, addresses, serial numbers, receipts or photos. Use invented examples.
-8. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/branding/](docs/branding/README.md) for anything a person sees.
+8. **Mocks first, in the dark theme, approved by the owner.** Before an epic, its issues, the roadmap or its documentation is finished, draw each new or changed screen and get the owner's approval. The mocks are how the owner sees what will be built, gives feedback and keeps the implementation consistent. Draw them with `docs/images/mock/src/` (see its README), show the pictures to the owner and wait: no screen is built from a mock that is not approved. Link the approved mocks in the issue, and match them when building. If the build must differ, change the mock and ask again.
+9. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/branding/](docs/branding/README.md) for anything a person sees.
 
 ## MANDATORY: never edit platform code here
 
