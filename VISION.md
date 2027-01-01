@@ -6,8 +6,8 @@
 | | |
 |---|---|
 | Product | Inventra |
-| Vision version | 0.1 |
-| Status | Proposed product vision; implementation has not started |
+| Vision version | 0.2 |
+| Status | Foundation in place; the MVP is planned and its screens are approved as mocks ([roadmap](docs/ROADMAP.md)) |
 | Date | January 1, 2027 |
 | Repository | [marinoscar/inventra](https://github.com/marinoscar/inventra) |
 | Application foundation | [EnterpriseAppBase](https://github.com/marinoscar/enterpriseappbase) |
@@ -22,6 +22,17 @@ The starting problem is simple: people buy items they forget they own, store ite
 Inventra unifies these experiences without turning daily life into an administrative job. A person should be able to photograph a product, ask a question, upload a bill or describe an incident in ordinary language. AI understands the request, captures and organizes evidence, resolves relevant entities and invokes validated business operations. The user supplies only the context that cannot safely be inferred.
 
 Inventra brings together the useful principles of inventory management, enterprise asset management (EAM), computerized maintenance management (CMMS), property management, project management, document management and knowledge management into a personal-scale platform.
+
+### What comes first
+
+The first release is about **things and where they are**:
+
+1. **Add with almost no effort.** A photo of a thing, a photo of a room, or an invoice becomes a filled-in record to approve or edit. Saying "I'll keep it in the garage" is enough to place it.
+2. **Find anything.** Describe it in your own words, or show a picture of it.
+3. **Know how many there are and where each came from:** seller, date, price, order and invoice number, and the last day to return it.
+4. **Just say what changed.** "I moved the drill to the attic" gets it done.
+
+AI infers as much as it can and the person corrects it. History is recorded behind the scenes; nobody has to think in transactions. Everything after this, from maintenance to money, builds on it.
 
 It is not merely a chatbot over documents, a grocery list, a home inventory spreadsheet or a home maintenance calendar. Its differentiator is the combination of a **structured semantic model, multimodal AI, temporal history, evidence, extensible integrations and dependable application services**.
 
@@ -49,7 +60,9 @@ Inventra should help users answer:
 2. Ask in plain language; answer using the household's actual data.
 3. Make the next useful action obvious without pretending uncertain information is certain.
 4. Retain evidence and history even when the physical item is sold, consumed, relocated or replaced.
-5. Make the system useful for one person, one household or a portfolio of properties.
+5. Finding is as important as storing: a thing that cannot be found again was not worth recording.
+6. Records improve with time. Any photo or document added later can fill in what is missing.
+7. Make the system useful for one person, one household or a portfolio of properties.
 
 ## 3. Product scope
 
@@ -66,7 +79,7 @@ The model should accommodate several owners and authorized occupants, multiple c
 | Domain | Examples and requirements |
 |---|---|
 | Durable possessions | Tools, electronics, kitchen equipment, furniture, clothing, sports equipment, collectibles and valuables |
-| Food and ingredients | Pantry, spices, specialty flours, condiments, refrigerated and frozen products; expiration, opened date, quantity, unit, package and storage conditions |
+| Food and ingredients (after the MVP) | Pantry, spices, specialty flours, condiments, refrigerated and frozen products; expiration, opened date, quantity, unit, package and storage conditions |
 | Household supplies | Cleaning products, hygiene items, paper goods, batteries and emergency stock |
 | Spare parts | Fasteners, filters, cables, light bulbs, plumbing fittings and equipment-specific replacement parts |
 | Specialty supplies | Automotive, gardening, pool, school, office and pet supplies |
@@ -74,9 +87,19 @@ The model should accommodate several owners and authorized occupants, multiple c
 
 A product describes **what something is**. An asset instance describes an individually tracked physical object. A stock lot describes **how much of a product is held**, in a unit, location and optionally with a lot or expiration date. Different packages of the same food may have different opened dates, quantities and expiration dates. A kit can contain components, some individually tracked.
 
-Support receipt, consumption, adjustment, reservation where useful, transfer, disposal, return, lending, replenishment and stock verification. Quantities can be exact or approximate and must show when last confirmed. AI may propose changes, but inventory changes must be recorded as validated transactions with consistent units and correction history. The user can scan a barcode, photograph a label, capture a shelf or drawer, import a receipt or scan a location QR code. Bulk identification is a reviewable proposal, not an assertion that every object was identified correctly.
+Support receipt, consumption, adjustment, reservation where useful, transfer, disposal, return, lending, replenishment and stock verification. Quantities can be exact or approximate and must show when last confirmed. AI may propose changes, but inventory changes must be recorded as validated transactions with consistent units and correction history. These transactions are plumbing: a person says or taps what happened, and the history writes itself. The user can scan a barcode, photograph a label, capture a shelf or drawer, import a receipt or scan a location QR code. Bulk identification is a reviewable proposal, not an assertion that every object was identified correctly.
+
+**Describing a thing.** From a photo, AI proposes a name, category, typed attributes and any extra details the category does not define. It also writes what the thing looks like, what it is used for and what else people call it, so that it can be found later. The person approves or edits all of it.
+
+**Pictures.** A thing can have many pictures and documents, and a person chooses which one is its **main picture**, shown in lists, in search and at the top of the item. Photos of any shape, light or background are shown in calm, consistent frames around the thing itself, without changing the original.
+
+**Places.** A photo of a room, shelf or cabinet proposes a storage place, its name and the places inside it.
 
 Capabilities include product identification, specifications, image similarity, text and semantic search, compatibility, duplicate-purchase prevention, shopping lists, expiry reminders and ingredient availability. Recipes and substitution suggestions can use available inventory but must not claim allergen safety or food freshness without evidence.
+
+**Purchases.** An invoice or receipt, as a PDF, a screenshot or a photo, registers the things on it together with seller, purchase date, price, order and invoice number. One purchase can cover several things, and opens from each. The last day to return something comes from the document or the person; an estimate says that it is one.
+
+**Filling the gaps.** Each item shows what is still missing. A photo or document added at any time, or a web search, can propose it. Each proposed detail shows its source, and nothing a person entered is silently replaced: when two sources disagree, Inventra asks.
 
 ### 3.3 Physical asset lifecycle
 
@@ -143,12 +166,14 @@ Inventra should be designed around intent rather than requiring a user to naviga
 
 ### 4.1 Interaction patterns
 
+- **One agent:** Everything the screens can do, a conversation can do too, with photos and documents attached. People choose a form or a sentence; the result is the same.
 - **Chat:** Ask questions, describe purchases, discuss problems, log events, initiate workflows and refine previous answers in a persistent conversation.
 - **Camera:** Capture items, food packages, labels, serial numbers, equipment, barcodes, receipts and property damage. Permit multiple photos and bulk review.
 - **Voice:** Dictate an event, search or update while hands are occupied; confirm uncertain or consequential actions.
 - **Documents and imports:** Drop a file, share it from a phone or ingest from an authorized connector; extract and review domain records.
 - **Intent actions:** Open the generated asset, stock record, document or timeline directly from an answer. Edit structured fields and undo reversible mistakes.
-- **Search:** Combine keyword, structured filters, semantic meaning and visual similarity. Explain which records matched and why.
+- **Search:** One of the most important features. Free text finds things by name, by meaning ("the thing I use to hang pictures") and by facts ("bought in December", "in the garage"). A picture finds the same thing or similar ones, and words can be added to it. Every result says why it matched and where the thing is. If it is not there, the same photo can add it.
+- **Direct moves:** A clear move that the person asks for, with exactly one thing and one place that fit, happens at once with Undo. Adding, editing and removing wait for confirmation.
 - **Clarification:** Ask only for missing context or unresolved identity; distinguish between a draft, proposed change, committed transaction and failed operation.
 
 ### 4.2 Cross-surface product experience (Hexactra reference)
@@ -201,7 +226,8 @@ Inventra needs a stable, ontology-inspired vocabulary that can be queried by hum
 | Product | Reusable product identity with classification and specifications |
 | Location | Hierarchical physical or geographical placement |
 | Stock lot / inventory entry | Quantity of a product at a location, with lot, condition and date attributes |
-| Inventory movement | Receipt, consumption, relocation, adjustment or disposal |
+| Inventory movement | Receipt, consumption, relocation, adjustment or disposal; shown to people as history |
+| Purchase | Where things came from: seller, date, price, order and invoice number, return date |
 | Component / relationship | Effective-dated relationship between assets, products or parts |
 | Event / observation | Occurrence or evidence-bearing measurement/report |
 | Maintenance plan / work order | Recurring service requirement or specific work activity |
@@ -255,7 +281,7 @@ This should allow queries like:
 - Keep reusable identity/specifications separate from physical instances and stock lots.
 - Use explicit relations and domain constraints for cross-entity reasoning; do not reduce the system to free-form tags or arbitrary JSON.
 - Allow domain-specific attributes through versioned, type-checked extensions when a universal schema is inappropriate.
-- Use PostgreSQL and Prisma as the first system of record, consistent with EAB. Consider pgvector or another compatible vector index for retrieval and image embeddings, subject to evaluation.
+- Use PostgreSQL and Prisma as the first system of record, consistent with EAB. Consider pgvector or another compatible vector index for retrieval by meaning, subject to evaluation. The platform embeds text, not images, so picture search first describes the photo to shortlist candidates, then compares it with their actual photos. Add image embeddings only if measured results fall short.
 - JSON-LD and RDF/OWL mappings are possible interoperability options, not mandatory runtime dependencies. Introduce graph infrastructure or formal reasoning only when demonstrated needs justify it.
 - Consider Knecta's semantic query patterns where useful; do not require a separate Knecta deployment for the core product.
 
@@ -336,7 +362,7 @@ flowchart TD
 
 ### 7.1 Agent behavior
 
-The agent interprets intent, retrieves permitted context, resolves entities, plans bounded work, invokes tools and verifies the result. It should use the EAB AI provider gateway and allow model/provider choice, with cost budgets and model capability checks. Use lower-cost models for routine extraction when evaluation supports that choice.
+The agent interprets intent, retrieves permitted context, resolves entities, plans bounded work, invokes tools and verifies the result. It should use the EAB AI provider gateway and allow model/provider choice, with cost budgets and model capability checks. Web search uses the AI provider's own search, starting with OpenAI; results are suggestions with a link to their source. Use lower-cost models for routine extraction when evaluation supports that choice.
 
 Prefer deterministic retrieval for exact facts (inventory balances, dates, costs, identifiers) and hybrid retrieval for descriptions, images, fuzzy terms and documents. Ask clarifying questions when ambiguity matters. Avoid answering a question about confirmed ownership solely from a semantic similarity score.
 
@@ -349,7 +375,7 @@ Keep operational context, working memory, conversation history and durable domai
 | Intent recognition and language interaction | Authentication, tenancy and authorization |
 | Multimodal extraction and classification | Schema validation and entity constraints |
 | Candidate entity resolution | Confirmed identity and deduplication rules |
-| Proposed actions and analysis | Inventory ledger and financial calculations |
+| Proposed actions and analysis | Inventory ledger, financial calculations, and whether a move is clear enough to do at once |
 | Semantic reasoning and suggestions | Idempotency, atomicity and audit |
 | Source-grounded summaries | Approved state transitions and reliable jobs |
 
@@ -392,6 +418,8 @@ Implement an authenticated, scoped MCP resource using EAB's OAuth 2.1 authorizat
 | attach_document / search_evidence | Document association and retrieval |
 | transfer_inventory | Location changes with retained history |
 
+The inbound server is part of the MVP and shares one set of tools with Inventra's own agent. An outside assistant can find things and make a clear move; any other change becomes a proposal the person confirms inside Inventra.
+
 The MCP layer, SDK, CLI and web UI must call the same application services. Access grants narrow existing user permissions; they must not expand them. Support read and write scopes separately, external-client audit, revocable connections, rate limits and explicit consent for sensitive actions.
 
 ### 8.3 Automation and integrations
@@ -406,7 +434,7 @@ Examples: propose a reconciliation when a receipt and card charge match; flag a 
 - Protect locations, property photos, documents, serial numbers, financial history and credentials. Use encryption in transit/at rest as appropriate, EAB credential storage, least privilege and redacted telemetry.
 - Treat uploaded documents, website content, tool results and imported instructions as untrusted data. Enforce tool permissions and destination restrictions outside the model; guard against prompt injection and cross-tenant retrieval.
 - Record action intent, approvals, execution outcome, evidence and actor. Use stable idempotency keys, deduplication, transactions, retry backoff and job recovery. External writes with unknown outcomes need reconciliation, not blind retries.
-- Apply risk-based confirmation: ordinary reads can be immediate; uncertain or sensitive writes require review; external payments, purchases, data sharing and destructive changes require explicit approval and independent authorization.
+- Apply risk-based confirmation: ordinary reads can be immediate, and so can a clear, reversible move the person asked for; uncertain or sensitive writes require review; external payments, purchases, data sharing and destructive changes require explicit approval and independent authorization.
 - Allow users to inspect, correct, export and delete their data according to policy; revoke integrations and configure retention. Preserve source relationships for authorized records and protect backups.
 - Keep the platform usable when AI or an external connector is unavailable: core browsing, manual entry, search, editing and structured inventory operations must continue.
 - Implement EAB-aligned CI, migration validation, backup/restore testing, deployment health and a supported administrative update/recovery workflow.
@@ -417,6 +445,14 @@ Examples: propose a reconciliation when a receipt and card charge match; flag a 
 |---|---|
 | “I bought this specialty flour.” + photo | Identify product/size, ask only about missing location or quantity, create stock lot and show evidence |
 | “Do I already have a bulb like this?” + image | Compare visual and specification attributes, filter available stock, show quantities, locations and confidence |
+| “Record this as a storage place.” + photo of a room | Propose a name, details and the shelves in it, and save once approved |
+| “I'll keep it in the garage.” + photo of a drill | Identify the drill, fill in its details, place it in the garage, and save once approved |
+| “I moved the drill from the garage to the attic.” | One drill and one attic fit: move it at once, keep the history, offer Undo |
+| “Where is the thing I use to hang pictures?” | Find the stud finder and the hammer by what they are for, say where each is and why it matched |
+| “Do I have one of these?” + photo | Compare with the pictures on record, tell the same thing from a similar one, show how many and where |
+| “Add this.” + invoice as PDF or screenshot | Propose the things, seller, date, price, order number and return date; look up missing details online with their source |
+| “Can I still return it?” | Answer from the purchase, show the invoice, and say if the date is an estimate |
+| “This is the warranty for the drill.” + PDF | Link it to the drill, and propose the details it adds |
 | “I used two bulbs and moved the rest to the utility room.” | Resolve product and lot, validate available quantities, record consumption and transfer, show resulting balance |
 | “The furnace stopped heating again, here are photos.” | Resolve asset, create incident/observation, find previous service records and manuals, propose safe next steps |
 | “We had hail last night.” | Log reported event, link selected property, retrieve authorized weather evidence, request inspection/photographs before declaring damage |
@@ -434,11 +470,13 @@ Scope is intentionally broad, but delivery must be incremental. The architectura
 | Phase | Deliverables and exit criteria |
 |---|---|
 | 0 — Platform foundation | Bootstrap EAB starter, identity/household model, Inventra branding, app composition, CI, settings/admin, storage, AI configuration, notifications, deployment, backup and update path; establish web/PWA, CLI and Android build strategy |
-| 1 — Intelligent inventory (MVP) | Multi-property/location model, product/asset/stock identity, photo/barcode capture, reviewable identification, inventory movements, text and visual search, evidence and manual corrections, items from invoices with their purchase, web lookup, a conversational agent and an inbound MCP server; demonstrate an end-to-end camera-to-retrieval flow |
+| 1 — Intelligent inventory (MVP) | Multi-property/location model, product/asset/stock identity, things and places from photos, reviewable identification, many pictures per item with a chosen main one, search by description and by picture, quantities and moves with history and undo, manual entry and corrections, items from invoices with their purchase, details completed from later files and web lookup, a conversational agent and an inbound MCP server; demonstrate an end-to-end camera-to-retrieval flow. Food, expiry and low-stock alerts, barcodes and QR labels follow the MVP |
 | 2 — Asset and property history | Vehicles and equipment, components, events, observations, maintenance plans, work orders, projects and document linking; demonstrate evidence-backed troubleshooting and timelines |
 | 3 — Obligations and expenses | Recurring obligations, due dates, cost attribution, payment matching, reports and reminders; demonstrate multi-property obligation tracking and transparent reconciliation |
 | 4 — MCP and proactive workflows | Outbound registry, Hexactra and selected authorized integrations, visible tasks/runs, handoffs, schedules and alerts; test authorization, failure modes and cross-surface parity |
 | 5 — Advanced intelligence | Compatibility graph, richer visual retrieval, lifecycle analytics, insurance and property exports, resilience workflows and further connectors, based on demonstrated value |
+
+**Mocks come first.** Every new or changed screen is drawn in the dark theme and approved by the owner before its epic, issues or documentation are finished, and is built to match ([mocks](docs/images/mock/src/README.md)).
 
 MCP-friendly domain contracts, security, evidence capture, mobile usability and semantic identity must be established early. Minimal MCP connectivity may be delivered sooner if it accelerates real workflows; the full ecosystem need not block the inventory MVP.
 
@@ -450,7 +488,7 @@ Establish baselines and evaluate against real household tasks, not chatbot fluen
 
 - Time and number of interactions to catalog a typical item.
 - Identification/specification accuracy and rate of user corrections.
-- Search task success, including natural language and visually similar objects.
+- Search task success: the right item in the first three results for at least 95% of searches by words and 90% by picture.
 - Inventory freshness, duplicate records and reconciliation errors.
 - Traceability of answers and actions to underlying facts or evidence.
 - User effort to log an incident, repair or expense.
@@ -467,8 +505,7 @@ Inventra is not designed to replace general personal finance, clinical record sy
 Decisions to validate through subsequent architecture records and implementation specs:
 
 - Exact EAB package versions and enabled slices at bootstrap.
-- Domain ownership/access strategy and mapping between EAB organizations and households.
-- Model/provider choices, image embeddings and exact vector-index implementation.
+- Model/provider choices and exact vector-index implementation.
 - Semantic vocabulary versioning and potential JSON-LD/RDF interoperability.
 - MCP protocol/SDK configuration, transport, external connector priority and hosted-assistant compatibility.
 - Android camera/barcode/offline support and any native extensions beyond the TWA shell.
@@ -490,7 +527,7 @@ Primary project references:
 - [Hexactra Android runbook](https://github.com/marinoscar/hexactra/blob/main/console/docs/runbooks/android-app.md) — mobile delivery reference.
 - [Hexactra MCP documentation](https://github.com/marinoscar/hexactra/blob/main/console/docs/mcp.md) — delegated agent integration reference.
 
-This document defines the product intent, not a completed implementation or a final technical specification. The next artifacts should be a product README, architecture decision records, canonical domain model and vocabulary specification, technical architecture, UX and capability-parity specification, MCP and security contracts, and an MVP backlog with testable acceptance criteria.
+This document defines the product intent, not a completed implementation or a final technical specification. The details live in the [roadmap](docs/ROADMAP.md) and its issues, the [domain model](docs/DOMAIN-MODEL.md), the [architecture](docs/ARCHITECTURE.md), the [decision records](docs/adr/README.md) and the approved [mocks](docs/images/mock/src/README.md).
 
 ---
 
