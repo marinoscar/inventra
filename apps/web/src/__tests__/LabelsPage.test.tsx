@@ -112,6 +112,13 @@ describe('LabelsPage', () => {
     expect([...printed().querySelectorAll('.label-sheet')].map((sheet) => sheet.querySelectorAll('.label').length)).toEqual([24, 6]);
   });
 
+  it('falls back to the first size for a size it does not have', async () => {
+    renderAt('/properties/h/labels?size=toString');
+
+    await preview();
+    expect(printed().querySelector('.label')).toHaveStyle({ width: '62mm' });
+  });
+
   it('prints from the Print button', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     renderAt('/properties/h/labels');

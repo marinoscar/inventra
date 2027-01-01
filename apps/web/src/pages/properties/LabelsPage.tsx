@@ -49,7 +49,7 @@ export function LabelsPage() {
   const rootId = search.get('place');
   const only = search.get('only') === '1';
   const requested = search.get('size') ?? '';
-  const sizeId: LabelSizeId = requested in LABEL_SIZES ? (requested as LabelSizeId) : '62x29';
+  const sizeId: LabelSizeId = Object.hasOwn(LABEL_SIZES, requested) ? (requested as LabelSizeId) : '62x29';
   const size = LABEL_SIZES[sizeId];
 
   const property = data?.property;
