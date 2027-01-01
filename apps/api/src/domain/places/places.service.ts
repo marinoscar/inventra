@@ -249,6 +249,13 @@ export class PlacesService implements OnModuleInit {
     );
   }
 
+  /** The time zone of the property a place is in; UTC when there is no such place. */
+  async timeZoneOf(tx: Prisma.TransactionClient, placeId: string | null): Promise<string> {
+    if (!placeId) return 'UTC';
+    const property = await tx.property.findFirst({ where: { places: { some: { id: placeId } } }, select: { timeZone: true } });
+    return property?.timeZone ?? 'UTC';
+  }
+
   private run<R>(principal: Principal, fn: (tx: Prisma.TransactionClient, orgId: string) => Promise<R>): Promise<R> {
     const orgId = householdOf(principal);
     return this.prisma.runInOrg(orgId, (tx) => fn(tx, orgId), { userId: principal.userId });

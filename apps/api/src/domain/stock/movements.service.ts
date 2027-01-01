@@ -395,7 +395,7 @@ export class MovementsService {
     throw stockError(
       'UNDO_NOT_POSSIBLE',
       { needed: needed.toNumber(), available: available.toNumber(), laterMovementIds: [...new Set(later.map((each) => each.id))] },
-      sentence ?? undoRefusal(later, line.assetId !== null),
+      sentence ?? undoRefusal(later, line.assetId !== null, await this.places.timeZoneOf(undoing.tx, line.toPlaceId ?? line.fromPlaceId)),
     );
   }
 
