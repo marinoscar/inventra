@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { CatalogModule } from '../catalog/catalog.module';
 import { PlacesModule } from '../places/places.module';
+import { InventoryController } from './inventory.controller';
+import { InventoryService } from './inventory.service';
 import { LotsController } from './lots.controller';
 import { LotsService } from './lots.service';
 import { StockHoldings } from './stock.holdings';
@@ -19,12 +21,14 @@ import { StockHoldings } from './stock.holdings';
  * - A balance changes only in the same transaction as its movement, and never goes below zero.
  * - Every command takes an idempotency key.
  *
- * Status: lots built (E02, issue #20). Movements: E03, issue #4. Purchases: E10, issue #58.
+ * - `GET /api/inventory` lists everything held: a row per product's stock and per asset.
+ *
+ * Status: lots built (E02, issue #20). Inventory list built (E02, issue #22). Movements: E03, issue #4. Purchases: E10, issue #58.
  */
 @Module({
   imports: [PlacesModule, CatalogModule],
-  controllers: [LotsController],
-  providers: [LotsService, StockHoldings],
+  controllers: [LotsController, InventoryController],
+  providers: [LotsService, StockHoldings, InventoryService],
   exports: [LotsService],
 })
 export class StockModule {}
