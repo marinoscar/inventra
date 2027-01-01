@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A scanned page in a PDF (JPEG 2000 or JBIG2 pictures) is no longer blank in the viewer or in its preview: the web app now ships the pdf.js decoders for them. A PDF preview made before this stays blank until the file is added again.
 - A crafted photo can no longer hold the API for seconds: location removal works within bounds and refuses a file past them; pictures over 80 megapixels get no small versions ([#98](https://github.com/marinoscar/inventra/issues/98)).
 - Location removal only reads and rewrites JPEG, PNG, WebP and HEIC files of at most 25 MB, so other uploads (an archive, a large file) no longer fail or change; it also empties a location block that holds an odd entry ([#98](https://github.com/marinoscar/inventra/issues/98)).
 - Retrying an upload whose answer was lost works, leaving the uploader removes files that were never recorded, and a place shows its first photo as the main one without a reload ([#98](https://github.com/marinoscar/inventra/issues/98)).
