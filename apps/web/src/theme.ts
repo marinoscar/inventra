@@ -3,14 +3,14 @@ import { createTheme, type Theme } from '@mui/material/styles';
 import { createShellTheme } from '@marinoscar/platform-web/shell/headless';
 import { withTelemetryTokens } from '@marinoscar/platform-web/telemetry/headless';
 
-/** The brand colour: the mark's lit cell and every main action (docs/BRAND.md). */
+/** The brand colour: the mark's lit cell and every main action (docs/branding/README.md). */
 export const BRAND_YELLOW = '#ffd02e';
 
 /** Text and icons on BRAND_YELLOW. */
 const ON_YELLOW = '#211a00';
 
 /**
- * Inventra's brand tokens (docs/BRAND.md). The light primary and background
+ * Inventra's brand tokens (docs/branding/README.md). The light primary and background
  * come from identity.json, so `npm run rename` still recolours the app; the
  * rest lives here, never in the platform packages.
  *

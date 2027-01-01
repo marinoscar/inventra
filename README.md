@@ -1,5 +1,7 @@
 # Inventra
 
+![Inventra: a shelf of household things with one lit up](docs/branding/banner.svg)
+
 Know what you own. Know what happened. Know what needs attention.
 
 [![CI](https://github.com/marinoscar/inventra/actions/workflows/ci.yml/badge.svg)](https://github.com/marinoscar/inventra/actions/workflows/ci.yml)
@@ -8,7 +10,7 @@ Inventra is a second memory for the things a household owns. Photograph a shelf,
 
 It runs on your own server, and everyday lookups and edits work with AI switched off.
 
-![Design mock of the Ask screen: a question about a spare bulb, the answer with its source, and two changes waiting for confirmation](docs/images/mock-ask.png)
+![Design mock of the Ask screen: a question about a spare bulb, the answer with its source, and two changes waiting for confirmation](docs/branding/screens/ask.png)
 
 *This is the design mock. The screens are not built yet.*
 
@@ -75,7 +77,7 @@ npm run test:db --workspace=api   # against a migrated, seeded PostgreSQL
 | [docs/ROADMAP.md](docs/ROADMAP.md) | MVP epics, their order and what comes later |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Contexts, the rules between them and how a change is written |
 | [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) | The vocabulary: what each word means here |
-| [docs/BRAND.md](docs/BRAND.md) | Mark, colours, type and voice |
+| [docs/branding/](docs/branding/README.md) | Logo files, colours, type and voice |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | Adding a feature, platform slices and upgrades |
 | [docs/adr/](docs/adr/README.md) | Decisions and their reasons |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents |

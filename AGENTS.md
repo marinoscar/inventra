@@ -17,7 +17,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DOMAIN-MODEL.md](doc
 5. **Works with AI off.** Browsing, search by text, adding and editing never depend on it.
 6. **No pretend features.** An unbuilt destination uses `PlannedPage`; never ship sample records in the app.
 7. **No personal data in the repository or logs**: no real belongings, addresses, serial numbers, receipts or photos. Use invented examples.
-8. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/BRAND.md](docs/BRAND.md) for anything a person sees.
+8. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/branding/](docs/branding/README.md) for anything a person sees.
 
 ## MANDATORY: never edit platform code here
 

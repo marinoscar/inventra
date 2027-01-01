@@ -6,7 +6,7 @@ import { BRAND_YELLOW } from '../theme';
 /**
  * The mark: a cubby of four places with one lit, the thing you were looking
  * for. The same drawing as `public/favicon.svg`; change both together
- * (docs/BRAND.md).
+ * (docs/branding/README.md).
  */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
