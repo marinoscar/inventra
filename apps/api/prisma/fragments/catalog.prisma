@@ -30,6 +30,8 @@ model Product {
   assets    Asset[]
   lots      StockLot[]
   facts     Fact[]
+  /// Photos and documents (evidence context).
+  evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
   @@index([orgId, name])
@@ -73,6 +75,7 @@ model Asset {
   facts   Fact[]
   /// The asset's history (stock context).
   lines   MovementLine[]
+  evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])
