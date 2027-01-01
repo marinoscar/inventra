@@ -56,7 +56,7 @@ Four places, one lit: the thing you were looking for.
 
 The app's tokens are in `apps/web/src/theme.ts`; the light primary and background come from `packages/shared/identity.json`. Change them and this table together.
 
-Dark is the theme for mocks, screenshots and marketing images. The app ships both.
+Dark is the theme for mocks, screenshots and marketing images. Mocks are drawn from [`docs/images/mock/src/`](../images/mock/src/README.md). The app ships both.
 
 ## Type
 

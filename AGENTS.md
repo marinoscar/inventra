@@ -17,7 +17,8 @@ Read [docs/BUILDING.md](docs/BUILDING.md) before any build issue: it is the reci
 5. **Works with AI off.** Browsing, search by text, adding and editing never depend on it.
 6. **No pretend features.** An unbuilt destination uses `PlannedPage`; never ship sample records in the app.
 7. **No personal data in the repository or logs**: no real belongings, addresses, serial numbers, receipts or photos. Use invented examples.
-8. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/branding/](docs/branding/README.md) for anything a person sees.
+8. **Mocks first, in the dark theme, approved by the owner.** Before an epic, its issues, the roadmap or its documentation is finished, draw each new or changed screen and get the owner's approval. The mocks are how the owner sees what will be built, gives feedback and keeps the implementation consistent. Draw them with `docs/images/mock/src/` (see its README), show the pictures to the owner and wait: no screen is built from a mock that is not approved. Link the approved mocks in the issue, and match them when building. If the build must differ, change the mock and ask again.
+9. **Issue first.** Work follows an issue from [docs/ROADMAP.md](docs/ROADMAP.md); one issue, one pull request, with tests and docs. Follow [docs/branding/](docs/branding/README.md) for anything a person sees.
 
 ## MANDATORY: never edit platform code here
 
