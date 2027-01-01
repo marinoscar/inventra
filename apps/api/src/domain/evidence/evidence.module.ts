@@ -38,7 +38,8 @@ const enabled = isSliceEnabled('storage');
  *   `DELETE /api/evidence/links/:id`, `DELETE /api/evidence/:id[?confirm=true]`.
  *
  * Status: storing and linking built (E04, issue #28). Small versions, framing
- * and choosing the main picture: #66.
+ * and choosing the main picture: #66. Screens: the
+ * card and `/evidence/:id` (#30).
  */
 @Module({
   imports: enabled ? storageModules() : [],

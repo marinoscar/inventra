@@ -36,6 +36,11 @@ export class LotsService {
     return this.movements.receive(principal, input, { key: `lot:${randomUUID()}` }, tx).then((done) => done.lots[0]!);
   }
 
+  /** One lot with its place, for a screen that only has its id (a file linked to it). */
+  detail(principal: Principal, lotId: string): Promise<LotView> {
+    return inHousehold(this.prisma, principal, (tx) => this.find(tx, lotId));
+  }
+
   /** Dates and state only. */
   update(principal: Principal, lotId: string, input: UpdateLotInput): Promise<LotView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {

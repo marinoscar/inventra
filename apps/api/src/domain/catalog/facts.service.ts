@@ -21,9 +21,13 @@ const SELECT = {
   source: true,
   recordedByUserId: true,
   recordedAt: true,
+  recordedBy: { select: { id: true, displayName: true, providerDisplayName: true } },
 } satisfies Prisma.FactSelect;
 
-export type FactView = Prisma.FactGetPayload<{ select: typeof SELECT }>;
+type FactRow = Prisma.FactGetPayload<{ select: typeof SELECT }>;
+
+/** A fact, with the name of the person who recorded it (null once they are gone). */
+export type FactView = Omit<FactRow, 'recordedBy'> & { recordedBy: { id: string; name: string | null } | null };
 
 /** How each field of a record is known. Always called in the transaction that writes the value. */
 @Injectable()
@@ -63,11 +67,15 @@ export class FactsService {
   }
 
   /** The facts of a product and of the lots and assets named. */
-  list(tx: Prisma.TransactionClient, productId: string, assetIds: string[], lotIds: string[]): Promise<FactView[]> {
-    return tx.fact.findMany({
+  async list(tx: Prisma.TransactionClient, productId: string, assetIds: string[], lotIds: string[]): Promise<FactView[]> {
+    const rows = await tx.fact.findMany({
       where: { OR: [{ productId }, { assetId: { in: assetIds } }, { lotId: { in: lotIds } }] },
       select: SELECT,
       orderBy: [{ field: 'asc' }, { id: 'asc' }],
     });
+    return rows.map(({ recordedBy, ...fact }) => ({
+      ...fact,
+      recordedBy: recordedBy && { id: recordedBy.id, name: recordedBy.displayName ?? recordedBy.providerDisplayName },
+    }));
   }
 }
