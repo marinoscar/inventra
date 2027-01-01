@@ -73,3 +73,14 @@ exports.resolveSliceIds = resolveSliceIds;
 
 /** The ids in `slices.json` `enabled`, validated, in mount order. */
 exports.ENABLED_SLICES = Object.freeze(resolveSliceIds(manifest.enabled));
+
+// The domain data both runtimes share. Assigned one by one so that bundlers see
+// the named exports.
+const categories = require('./categories.js');
+exports.CATEGORIES = categories.CATEGORIES;
+exports.ATTRIBUTE_TEXT_MAX = categories.ATTRIBUTE_TEXT_MAX;
+exports.EXTRA_DETAIL_LIMITS = categories.EXTRA_DETAIL_LIMITS;
+const units = require('./units.js');
+exports.UNITS = units.UNITS;
+exports.unitsOf = units.unitsOf;
+exports.convert = units.convert;
