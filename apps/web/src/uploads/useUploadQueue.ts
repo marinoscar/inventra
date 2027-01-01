@@ -7,6 +7,7 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 import { StorageObjectNotReadyError, createStorageObjectsClient } from '@marinoscar/platform-web/storage/headless';
 import { UNSAFE_NavigationContext as NavigationContext } from 'react-router-dom';
 
+import { sendPdfPreview } from './pdfPreview';
 import { fileType, preparePhoto, type PreparedFile } from './preparePhoto';
 import { uploadObject, type PutPart } from './uploadObject';
 
@@ -18,6 +19,7 @@ export interface Evidence {
   id: string;
   kind: EvidenceKind;
   mimeType: string;
+  previewState?: 'pending' | 'ready' | 'failed' | 'none';
   duplicate?: boolean;
 }
 
@@ -179,6 +181,12 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
         if (linkTo) {
           patch(id, { recording: true });
           await api.post(`/evidence/${job.evidence!.id}/links`, linkTo);
+        }
+        const recorded = job.evidence!;
+        // Only a PDF chosen here has a page this browser can draw.
+        if (recorded.mimeType === 'application/pdf' && recorded.previewState === 'none') {
+          patch(id, { recording: true });
+          await sendPdfPreview(api, storage, recorded.id, job.file, { signal, putPart, readyTimeoutMs });
         }
         if (signal.aborted) return;
         patch(id, { status: 'saved', recording: false, evidence: job.evidence });

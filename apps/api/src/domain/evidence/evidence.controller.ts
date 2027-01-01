@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
-import { CreateEvidenceDto, CreateLinkDto, DeleteEvidenceQueryDto, FocusDto, ListEvidenceQueryDto, MainPictureDto } from './evidence.schemas';
+import { CreateEvidenceDto, CreateLinkDto, DeleteEvidenceQueryDto, FocusDto, ListEvidenceQueryDto, MainPictureDto, PdfPreviewDto } from './evidence.schemas';
 import { EvidenceService } from './evidence.service';
 
 /** `/api/evidence`: photos and documents, their links, and the expiring addresses of the files. */
@@ -34,6 +34,13 @@ export class EvidenceController {
   @Auth({ permissions: ['inventory:write'] })
   focus(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: FocusDto) {
     return this.evidence.setFocus(principal, id, body.focus);
+  }
+
+  /** Page 1 of a PDF, drawn by the browser and uploaded through the objects API. */
+  @Put(':id/preview')
+  @Auth({ permissions: ['inventory:write'] })
+  preview(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: PdfPreviewDto) {
+    return this.evidence.setPdfPreview(principal, id, body.storageObjectId);
   }
 
   @Post()
