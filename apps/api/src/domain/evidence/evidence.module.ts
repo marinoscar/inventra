@@ -37,7 +37,11 @@ const enabled = isSliceEnabled('storage');
  *   A person may choose another of its photos, never a document.
  * - No stored photo says where it was taken: location data is removed from the
  *   bytes on upload and again before the file is kept, without re-encoding.
- *   Otherwise the original is never changed.
+ *   Otherwise the original is never changed. Only JPEG, PNG, WebP and HEIC of
+ *   at most 25 MB are touched; other uploads pass as they are.
+ * - That work is bounded (`LOCATION_LIMITS`): a file past a bound is refused,
+ *   never kept unchecked; compressed PNG text past its bound is dropped. A
+ *   picture of more than 80 megapixels is kept without small versions.
  * - Small versions (WebP, 320/960/1920) are storage objects of the household
  *   under `evidence-previews/`, made by a job and deleted with the original.
  * - A person's frame is never replaced by an automatic one or by AI.
@@ -54,7 +58,7 @@ const enabled = isSliceEnabled('storage');
  *   `PUT /api/inventory/{products,assets,places}/:id/main-picture`.
  *
  * Status: storing and linking (E04, issue #28), location removal (#29), small
- * versions, framing and the main picture (#66) built. Screens: the card and
+ * versions, framing and the main picture (#66) built; bounded after review (#98). Screens: the card and
  * `/evidence/:id` (#30). A PDF has no small version, and HEIC cannot be
  * decoded here (`previewState: failed`).
  */

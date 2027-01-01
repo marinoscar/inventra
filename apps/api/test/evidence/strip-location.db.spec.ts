@@ -6,7 +6,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
 import { removeLocation } from '../../src/domain/evidence/evidence.location';
-import { keep, made, picture, rowOf, store, storedOf, upload, uploadInParts, world, type Evidence } from './harness';
+import { call, keep, made, picture, rowOf, store, storedOf, upload, uploadInParts, world, type Evidence } from './harness';
 
 const w = world();
 
@@ -109,6 +109,35 @@ describe('location data', () => {
     const stripped = removeLocation(Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]))!;
     expect(stripped.includes('Raw profile')).toBe(false);
     expect((await pixels(stripped)).equals(await pixels(png))).toBe(true);
+  });
+
+  it('leaves other files alone, whatever is inside them', async () => {
+    // An archive that happens to hold a photo's metadata is another feature's file.
+    const archive = Buffer.concat([Buffer.from('PK\x03\x04'), await located()]);
+    const id = await upload(w, w.home, archive, 'application/octet-stream', 'invented.zip');
+    const row = (await rowOf(w, id))!;
+    expect(row.status).toBe('ready');
+    expect(store.get(row.storageKey)!.equals(archive)).toBe(true);
+  });
+
+  it('passes a file larger than evidence can be, which is then refused as evidence', async () => {
+    const big = Buffer.concat([await located(), Buffer.alloc(26 * 1024 * 1024)]);
+    const storageObjectId = await uploadInParts(w, w.home, big);
+    // The declared size is the row's; the fake store holds the same bytes.
+    expect((await rowOf(w, storageObjectId))!.status).toBe('ready');
+    const res = await call(w, w.home, 'POST', '/evidence', { storageObjectId, kind: 'photo' });
+    expect([res.statusCode, res.json().code]).toEqual([400, 'EVIDENCE_TOO_LARGE']);
+  });
+
+  it('refuses a photo whose metadata cannot be checked', async () => {
+    const crafted = Buffer.concat([await picture(100, 100), Buffer.alloc(8000, Buffer.from('II*\0', 'latin1'))]);
+    const id = await upload(w, w.home, crafted);
+    expect((await rowOf(w, id))!.status).toBe('failed');
+
+    // Declared as something else, it reaches the register command unprocessed.
+    const other = await upload(w, w.home, crafted, 'application/pdf');
+    const res = await call(w, w.home, 'POST', '/evidence', { storageObjectId: other, kind: 'photo' });
+    expect([res.statusCode, res.json().code]).toEqual([400, 'EVIDENCE_NOT_CHECKABLE']);
   });
 
   it('leaves a file without any exactly as it was', async () => {

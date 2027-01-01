@@ -7,7 +7,7 @@ import { ObjectsService, StorageProviderRouter, type StorageProvider } from '@ma
 import { Prisma } from '@prisma/client';
 
 import { evidenceError } from './evidence.errors';
-import { removeLocation } from './evidence.location';
+import { LocationCheckError, removeLocation } from './evidence.location';
 import { EVIDENCE_MIME_TYPES, SNIFF_BYTES, sniffMimeType, type EvidenceMimeType } from './evidence.sniff';
 
 export const EVIDENCE_MAX_BYTES = 25 * 1024 * 1024;
@@ -20,8 +20,6 @@ export const EVIDENCE_OBJECT_REMOVE_JOB = 'evidence.object.remove';
 export const EVIDENCE_PREVIEW_JOB = 'evidence.preview.render';
 /** The registered storage prefix of the small versions (`src/platform/storage/storage-prefixes.ts`). */
 export const EVIDENCE_PREVIEWS_PREFIX_ID = 'evidence-previews';
-/** The most a photo is read into memory to remove its location. The platform's own simple-upload ceiling. */
-const LOCATION_MAX_BYTES = 100 * 1024 * 1024;
 
 /** What a storage row says about where its bytes are. */
 export interface StoredFile {
@@ -29,6 +27,16 @@ export interface StoredFile {
   storageProvider: string;
   bucket: string | null;
   mimeType: string;
+}
+
+/** A photo whose metadata is past the work budgets is refused, not kept unchecked. */
+function withoutLocation(bytes: Buffer): Buffer | null {
+  try {
+    return removeLocation(bytes);
+  } catch (error) {
+    if (error instanceof LocationCheckError) throw evidenceError('EVIDENCE_NOT_CHECKABLE');
+    throw error;
+  }
 }
 
 /** What goes with the file, for the platform's own delete (which also audits it). */
@@ -49,8 +57,8 @@ export class EvidenceFiles {
     private readonly jobs: JobsService,
   ) {}
 
-  /** The whole file, refused past `limit`. */
-  async read(file: StoredFile, limit = EVIDENCE_MAX_BYTES): Promise<Buffer> {
+  /** The whole file, refused past the evidence limit. */
+  async read(file: StoredFile): Promise<Buffer> {
     const provider = await this.router.forObject(file);
     const stream = await provider.download(file.storageKey);
     const chunks: Buffer[] = [];
@@ -59,10 +67,25 @@ export class EvidenceFiles {
     for await (const chunk of stream) {
       const bytes = Buffer.from(chunk as Uint8Array);
       size += bytes.length;
-      if (size > limit) throw evidenceError('EVIDENCE_TOO_LARGE');
+      if (size > EVIDENCE_MAX_BYTES) throw evidenceError('EVIDENCE_TOO_LARGE');
       chunks.push(bytes);
     }
     return Buffer.concat(chunks);
+  }
+
+  /** The first `length` bytes, or all of a shorter file. */
+  async head(file: StoredFile, length: number): Promise<Buffer> {
+    const provider = await this.router.forObject(file);
+    const stream = await provider.download(file.storageKey);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of stream) {
+      const bytes = Buffer.from(chunk as Uint8Array);
+      chunks.push(bytes);
+      size += bytes.length;
+      if (size >= length) break;
+    }
+    return Buffer.concat(chunks).subarray(0, length);
   }
 
   /** The store that new files go to. */
@@ -76,7 +99,7 @@ export class EvidenceFiles {
 
   /** Rewrites a file without its location data. True when there was some. */
   async stripLocation(file: StoredFile): Promise<boolean> {
-    const cleaned = removeLocation(await this.read(file, LOCATION_MAX_BYTES));
+    const cleaned = removeLocation(await this.read(file));
     if (!cleaned) return false;
     await this.write(await this.router.forObject(file), file.storageKey, cleaned, file.mimeType);
     return true;
@@ -91,7 +114,7 @@ export class EvidenceFiles {
     let bytes = await this.read(file);
     const mimeType = sniffMimeType(bytes.subarray(0, SNIFF_BYTES));
     if (!mimeType) throw evidenceError('EVIDENCE_TYPE_NOT_ALLOWED');
-    const cleaned = mimeType.startsWith('image/') ? removeLocation(bytes) : null;
+    const cleaned = mimeType.startsWith('image/') ? withoutLocation(bytes) : null;
     if (cleaned) {
       bytes = cleaned;
       await this.write(await this.router.forObject(file), file.storageKey, bytes, mimeType);

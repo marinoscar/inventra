@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A crafted photo can no longer hold the API for seconds: location removal works within bounds and refuses a file past them; pictures over 80 megapixels get no small versions ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- Location removal only reads and rewrites JPEG, PNG, WebP and HEIC files of at most 25 MB, so other uploads (an archive, a large file) no longer fail or change; it also empties a location block that holds an odd entry ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- Retrying an upload whose answer was lost works, leaving the uploader removes files that were never recorded, and a place shows its first photo as the main one without a reload ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- The inventory export no longer lists the storage id of a file, only its evidence id ([#98](https://github.com/marinoscar/inventra/issues/98)).
+
 ### Changed
 
 - CI runs only the checks a change affects, in parallel, with cached dependencies.

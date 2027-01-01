@@ -11,6 +11,12 @@ export type PreviewSize = (typeof PREVIEW_SIZES)[number];
  * larger than this, whatever is in the photo.
  */
 export const THUMBNAIL_BUDGET_BYTES = 28_000;
+/**
+ * The largest picture that is decoded: above the 48 to 64 megapixel photos of
+ * phones, far below what a small crafted file could claim. A larger one is kept
+ * without small versions.
+ */
+export const MAX_INPUT_PIXELS = 80_000_000;
 const QUALITIES = [72, 60, 48, 36, 24, 12];
 
 /** An automatic frame is this much of each side: wide enough that no screen zooms in (`framing.ts`, CONTEXT). */
@@ -42,7 +48,7 @@ export function autoFocus(x: number, y: number): Region {
 /** Throws when the bytes cannot be decoded (a broken file, or HEIC, which this build does not read). */
 export async function renderPicture(bytes: Buffer): Promise<Rendered> {
   // `rotate()` with no angle applies the EXIF orientation. WebP output carries no metadata.
-  const decoded = await sharp(bytes, { failOn: 'error' })
+  const decoded = await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .resize({ width: PREVIEW_SIZES[2], height: PREVIEW_SIZES[2], fit: 'inside', withoutEnlargement: true })
     .toColourspace('srgb')
@@ -50,7 +56,7 @@ export async function renderPicture(bytes: Buffer): Promise<Rendered> {
     .toBuffer({ resolveWithObject: true });
   const source = () => sharp(decoded.data, { raw: decoded.info });
 
-  const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes).metadata();
+  const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
   const sideways = orientation >= 5;
   const width = sideways ? storedHeight! : storedWidth!;
   const height = sideways ? storedWidth! : storedHeight!;
