@@ -23,6 +23,9 @@ const NOTHING = { message: 'Nothing to update' };
 /** `?archived=true|false`; anything else is refused. */
 const archived = z.enum(['true', 'false']).default('false').transform((value) => value === 'true');
 
+/** What `newLabelCode` makes. Anything else cannot be a label, and is not looked up. */
+export const labelCodeSchema = z.string().regex(/^[23456789a-hjkmnp-z]{16}$/);
+
 export const createPropertySchema = z.object({ name, kind: z.enum(PROPERTY_KINDS), timeZone: timeZone.default('UTC') });
 export const updatePropertySchema = z
   .object({ name: name.optional(), kind: z.enum(PROPERTY_KINDS).optional(), timeZone: timeZone.optional(), sortOrder: sortOrder.optional() })

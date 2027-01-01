@@ -22,7 +22,7 @@ In build order. Each issue has approved pictures, the files to write, the tests 
 
 E01 to E03 use no AI: they give capture and the agent correct rules to call, and a useful app if AI is off. E09 can run beside them, but backups must work before the server holds anything you cannot lose.
 
-**Moved out of the MVP:** place QR labels ([#19](https://github.com/marinoscar/inventra/issues/19)), expiry and low-stock alerts ([#27](https://github.com/marinoscar/inventra/issues/27)), barcode scan ([#36](https://github.com/marinoscar/inventra/issues/36)), and food as a category.
+**Moved out of the MVP** (place QR labels, [#19](https://github.com/marinoscar/inventra/issues/19), were built with E01 after all): expiry and low-stock alerts ([#27](https://github.com/marinoscar/inventra/issues/27)), barcode scan ([#36](https://github.com/marinoscar/inventra/issues/36)), and food as a category.
 
 **Web search** uses the AI provider's own. The platform offers it with OpenAI models today; other providers need a change in EnterpriseAppBase first ([#61](https://github.com/marinoscar/inventra/issues/61)).
 

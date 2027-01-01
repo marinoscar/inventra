@@ -24,13 +24,13 @@ It runs on your own server, and everyday lookups and edits work with AI switched
 <img src="docs/images/mock/phone-picture-main.png" alt="Design mock: choosing the main picture of a thing" width="270">
 </p>
 
-*These are approved design mocks. The screens are not built yet. [See them all](docs/images/mock/src/README.md).*
+*These are approved design mocks. The screens shown are not built yet. [See them all](docs/images/mock/src/README.md).*
 
 ## Status
 
-**Foundation only.** Sign-in, user management, settings, jobs, storage, AI configuration, backups and the admin console come from the platform and work today. Ask, Inventory and Properties are marked "Not built yet" in the app.
+**Foundation and places.** Sign-in, user management, settings, jobs, storage, AI configuration, backups and the admin console come from the platform and work today. So do Properties: your homes, the places inside them, and printed QR labels that open a place. Ask and Inventory are marked "Not built yet" in the app.
 
-The first release covers adding, finding and talking. Food, expiry and low-stock alerts, barcodes and QR labels come later. Progress is in the [roadmap](docs/ROADMAP.md) and the [MVP issues](https://github.com/marinoscar/inventra/issues?q=is%3Aissue+label%3Amvp).
+The first release covers adding, finding and talking. Food, expiry and low-stock alerts and barcodes come later. Progress is in the [roadmap](docs/ROADMAP.md) and the [MVP issues](https://github.com/marinoscar/inventra/issues?q=is%3Aissue+label%3Amvp).
 
 ## What makes it different
 

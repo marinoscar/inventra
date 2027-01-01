@@ -59,6 +59,12 @@ describe('place labels', () => {
     expect((await open(households.home, box.labelCode)).statusCode).toBe(200);
   });
 
+  it('answers 404 to anything that cannot be a code', async () => {
+    for (const bad of ['short', 'x'.repeat(40), '%00'.repeat(16)]) {
+      expect((await open(households.home, bad)).statusCode).toBe(404);
+    }
+  });
+
   it('replaces a label: the old code stops working and the new one opens the place', async () => {
     const box = await place('Crate');
     const replaced = await call(app, households.home, 'POST', `/places/${box.id}/label`);
