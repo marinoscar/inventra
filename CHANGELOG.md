@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs only the checks a change affects, in parallel, with cached dependencies.
+
 ### Added
 
 - Inventra brand: mark, yellow-on-black light and dark themes, self-hosted type.

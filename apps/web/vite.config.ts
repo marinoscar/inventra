@@ -130,6 +130,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Faster than the default `forks`; each file still gets its own environment.
+    pool: 'threads',
     setupFiles: ['./src/__tests__/setup.ts'],
   },
 });

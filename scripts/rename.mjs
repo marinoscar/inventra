@@ -12,7 +12,7 @@
 //   README.md                  prose: title, tagline, CI badge, clone path
 //   install.sh                 fetched by `curl | bash` before the repo exists
 //   the two SVG fills          static vectors
-//   the test database name     .github/workflows/ci.yml (a service container)
+//   the test database name     .github/workflows/ci.yml (the workflow's env)
 //   apps/cli/package.json bin  read by npm (only with --cli-name)
 //
 // then re-renders infra/ with `platform-infra sync`.
@@ -120,7 +120,7 @@ export function buildStarterPlan(old, next) {
   add('apps/web/public/favicon.svg', `fill="${old.themeColor}"`, `fill="${next.themeColor}"`, 1, 'the favicon plate');
   add('apps/web/public/icons/source.svg', `fill="${old.themeColor}"`, `fill="${next.themeColor}"`, 1, 'the icon master plate');
 
-  add('.github/workflows/ci.yml', `POSTGRES_DB: ${old.testDb}`, `POSTGRES_DB: ${next.testDb}`, 2, 'the CI test database (service and job)');
+  add('.github/workflows/ci.yml', `POSTGRES_DB: ${old.testDb}`, `POSTGRES_DB: ${next.testDb}`, 1, 'the CI test database');
 
   if (next.cliName !== old.cliName) {
     add('apps/cli/package.json', `"${old.cliName}": "./dist/cli.js"`, `"${next.cliName}": "./dist/cli.js"`, 1, 'the bin key (a test pins it to identity.json cliName)');
