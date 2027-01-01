@@ -434,10 +434,10 @@ Scope is intentionally broad, but delivery must be incremental. The architectura
 | Phase | Deliverables and exit criteria |
 |---|---|
 | 0 — Platform foundation | Bootstrap EAB starter, identity/household model, Inventra branding, app composition, CI, settings/admin, storage, AI configuration, notifications, deployment, backup and update path; establish web/PWA, CLI and Android build strategy |
-| 1 — Intelligent inventory (MVP) | Multi-property/location model, product/asset/stock identity, photo/barcode capture, reviewable identification, inventory movements, text and visual search, evidence and manual corrections; demonstrate an end-to-end camera-to-retrieval flow |
+| 1 — Intelligent inventory (MVP) | Multi-property/location model, product/asset/stock identity, photo/barcode capture, reviewable identification, inventory movements, text and visual search, evidence and manual corrections, items from invoices with their purchase, web lookup, a conversational agent and an inbound MCP server; demonstrate an end-to-end camera-to-retrieval flow |
 | 2 — Asset and property history | Vehicles and equipment, components, events, observations, maintenance plans, work orders, projects and document linking; demonstrate evidence-backed troubleshooting and timelines |
-| 3 — Obligations and expenses | Recurring obligations, due dates, invoice/receipt ingestion, cost attribution, payment matching, reports and reminders; demonstrate multi-property obligation tracking and transparent reconciliation |
-| 4 — MCP and proactive workflows | Inbound scoped MCP, outbound registry, Hexactra and selected authorized integrations, visible tasks/runs, handoffs, schedules and alerts; test authorization, failure modes and cross-surface parity |
+| 3 — Obligations and expenses | Recurring obligations, due dates, cost attribution, payment matching, reports and reminders; demonstrate multi-property obligation tracking and transparent reconciliation |
+| 4 — MCP and proactive workflows | Outbound registry, Hexactra and selected authorized integrations, visible tasks/runs, handoffs, schedules and alerts; test authorization, failure modes and cross-surface parity |
 | 5 — Advanced intelligence | Compatibility graph, richer visual retrieval, lifecycle analytics, insurance and property exports, resilience workflows and further connectors, based on demonstrated value |
 
 MCP-friendly domain contracts, security, evidence capture, mobile usability and semantic identity must be established early. Minimal MCP connectivity may be delivered sooner if it accelerates real workflows; the full ecosystem need not block the inventory MVP.

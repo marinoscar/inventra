@@ -24,7 +24,7 @@ The first release is the path from a photo to an answer. Progress is in the [roa
 
 - **A thing, a kind of thing and an amount are separate.** One drill is an asset, a bulb model is a product, and the four bulbs on shelf B are a stock lot.
 - **Nothing is overwritten.** Every use, move and correction is a recorded movement, so any count can be explained and undone.
-- **AI proposes, you confirm.** A guess from a photo stays a proposal until a person accepts it. The AI never writes to the database directly.
+- **AI proposes, you confirm.** A guess from a photo stays a proposal until a person accepts it. Only a clear move you ask for, such as "the drill is in the attic now", happens at once, and you can undo it.
 - **Every fact has a source.** You can see whether it was seen, stated, read from a document or inferred.
 
 ## Put it on a server
