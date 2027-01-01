@@ -28,7 +28,9 @@ export async function hasMain(tx: Prisma.TransactionClient, { key, id }: ItemTar
   return (await tx.evidenceLink.count({ where: { [key]: id, isMain: true } })) > 0;
 }
 
-export const canBeMain = (evidence: { kind: string; mimeType: string }) => evidence.kind === 'photo' && isDrawable(evidence.mimeType);
+/** An HEIC cannot be drawn itself: only its small versions can, so not once those are given up. */
+export const canBeMain = (evidence: { kind: string; mimeType: string; previewState: string }) =>
+  evidence.kind === 'photo' && (isDrawable(evidence.mimeType) || (evidence.mimeType === 'image/heic' && evidence.previewState !== 'failed'));
 
 /** Gives an item that lost its main picture the oldest photo it still has, if any. */
 export async function promoteMain(tx: Prisma.TransactionClient, item: ItemTarget): Promise<void> {
@@ -36,7 +38,7 @@ export async function promoteMain(tx: Prisma.TransactionClient, item: ItemTarget
   const next = (
     await tx.evidenceLink.findMany({
       where: { [item.key]: item.id, evidence: { kind: 'photo' } },
-      select: { id: true, evidence: { select: { kind: true, mimeType: true } } },
+      select: { id: true, evidence: { select: { kind: true, mimeType: true, previewState: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
   ).find((link) => canBeMain(link.evidence));

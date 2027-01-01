@@ -9,6 +9,10 @@ export const EVIDENCE_RAW_SQL = [
     why: 'SELECT ... FOR UPDATE on one evidence row while its preview files are recorded, so a delete cannot miss them. Runs inside runInOrg.',
   },
   {
+    file: 'domain/evidence/evidence-preview.job.ts',
+    why: 'SELECT ... FOR UPDATE on one evidence row while the main pictures of its items are settled. Runs inside runInOrg.',
+  },
+  {
     file: 'domain/evidence/evidence.main.ts',
     why: "An advisory lock on one item's pictures, which Prisma cannot express. It reads no table; the key carries the household.",
   },

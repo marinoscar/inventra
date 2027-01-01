@@ -61,7 +61,7 @@ describe('small versions', () => {
     expect((await storedOf(w, evidence.id)).focusSource).toBe('auto');
   });
 
-  it('are given up for a broken or HEIC file, which is kept and can be downloaded', async () => {
+  it('are given up for a broken file, JPEG or HEIC, which is kept and can be downloaded', async () => {
     const broken = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('invented nonsense, not a picture')]);
     const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic\0\0\0\0mif1heic invented')]);
     for (const [bytes, type] of [[broken, 'image/jpeg'], [heic, 'image/heic']] as const) {

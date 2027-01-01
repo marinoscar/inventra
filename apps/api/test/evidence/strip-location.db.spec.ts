@@ -73,7 +73,7 @@ describe('location data', () => {
     await expectClean(await keep(w, w.home, sent, 'photo', 'application/pdf'), sent);
   });
 
-  it('is removed from a HEIC original, which cannot be decoded here', async () => {
+  it('is removed from a HEIC-shaped original that cannot be decoded', async () => {
     // The container's shape: a file type box, then the Exif item with its TIFF structure.
     const exif = (await sharp(await located()).metadata()).exif!;
     const sent = Buffer.concat([
