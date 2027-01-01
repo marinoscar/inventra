@@ -1,24 +1,26 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { AVATAR_PURPOSE, AVATARS_KEY_PREFIX, UPLOADS_KEY_PREFIX } from '@marinoscar/platform-api/storage';
+import { JobsService } from '@marinoscar/platform-api/jobs';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { evidenceError, evidenceNotFound, fileNotFound, linkNotFound } from './evidence.errors';
-import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EvidenceFiles, type StoredFile } from './evidence.files';
+import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, type StoredFile } from './evidence.files';
 import { canBeMain, hasMain, itemTarget, lockItems, promoteMain, type ItemTarget } from './evidence.main';
+import { EvidencePictures, isDrawable, previewIds } from './evidence.pictures';
 import { LINK_TARGETS, LINK_TARGET_KEYS, type CreateEvidenceInput, type CreateLinkInput, type ListEvidenceQuery } from './evidence.schemas';
 import {
   EVIDENCE_SELECT,
   LINK_SELECT,
   evidenceView,
-  isDrawable,
   linkView,
   targetOf,
   type EvidenceLinkView,
   type EvidenceRow,
   type EvidenceView,
 } from './evidence.view';
+import type { Region } from '../picture-source';
 
 interface Household {
   orgId: string;
@@ -44,11 +46,11 @@ function isOrdinaryUpload(object: { storageKey: string; metadata: Prisma.JsonVal
 
 @Injectable()
 export class EvidenceService {
-  private readonly logger = new Logger(EvidenceService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: EvidenceFiles,
+    private readonly pictures: EvidencePictures,
+    private readonly jobs: JobsService,
   ) {}
 
   private run<T>({ orgId, userId }: Household, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -70,7 +72,7 @@ export class EvidenceService {
       return { evidence: null, object: await tx.storageObject.findUnique({ where: { id: objectId } }) };
     });
     // Sent twice: the file is already this household's evidence.
-    if (found.evidence) return { ...(await this.view(found.evidence)), duplicate: true };
+    if (found.evidence) return { ...(await this.view(household, found.evidence)), duplicate: true };
     const { object } = found;
     if (!object || object.uploadedById !== userId || !isOrdinaryUpload(object)) throw fileNotFound();
     if (object.status !== 'ready') throw evidenceError('EVIDENCE_NOT_READY');
@@ -83,9 +85,14 @@ export class EvidenceService {
       try {
         created = await this.run(household, async (tx) => {
           // Taken over only if it is still this person's.
-          const { count } = await tx.storageObject.updateMany({ where: { id: objectId, uploadedById: userId, status: 'ready' }, data: { uploadedById: null } });
+          const { count } = await tx.storageObject.updateMany({
+            where: { id: objectId, uploadedById: userId, status: 'ready' },
+            data: { uploadedById: null, size: BigInt(sizeBytes) },
+          });
           if (count === 0) return null;
-          return tx.evidence.create({
+          // A PDF has no small version: nothing here draws its pages.
+          const preview = mimeType !== 'application/pdf';
+          const evidence = await tx.evidence.create({
             data: {
               orgId,
               storageObjectId: objectId,
@@ -96,28 +103,42 @@ export class EvidenceService {
               title: input.title,
               takenOn: input.takenOn ? new Date(`${input.takenOn}T00:00:00Z`) : null,
               createdByUserId: userId,
+              previewState: preview ? 'pending' : 'none',
             },
             select: EVIDENCE_SELECT,
           });
+          if (preview) {
+            // In the same transaction: a kept photo always has its job.
+            await this.jobs.enqueueWithin(tx, {
+              type: EVIDENCE_PREVIEW_JOB,
+              reason: 'upload',
+              subjectType: 'evidence',
+              subjectId: evidence.id,
+              payload: { evidenceId: evidence.id, orgId },
+              orgId,
+            });
+          }
+          return evidence;
         });
       } catch (error) {
         // Another request stored the same bytes first.
         if (prismaCode(error) !== 'P2002') throw error;
       }
     }
-    if (created) return { ...(await this.view(created)), duplicate: false };
+    if (created) return { ...(await this.view(household, created)), duplicate: false };
 
     const existing = await bySha();
     if (!existing) throw fileNotFound();
     if (existing.storageObjectId !== objectId) await this.files.remove({ objectId, orgId, userId });
-    return { ...(await this.view(existing)), duplicate: true };
+    return { ...(await this.view(household, existing)), duplicate: true };
   }
 
   async list(principal: Principal, query: ListEvidenceQuery) {
     const { page, pageSize } = query;
     const key = LINK_TARGET_KEYS.find((candidate) => query[candidate]);
     const where: Prisma.EvidenceWhereInput = key ? { links: { some: { [key]: query[key] } } } : {};
-    const { rows, total } = await this.run(householdOf(principal), async (tx) => ({
+    const household = householdOf(principal);
+    const { rows, total } = await this.run(household, async (tx) => ({
       rows: await tx.evidence.findMany({
         where,
         select: EVIDENCE_SELECT,
@@ -127,12 +148,59 @@ export class EvidenceService {
       }),
       total: await tx.evidence.count({ where }),
     }));
-    const items = await Promise.all(rows.map((row) => this.view(row)));
+    const pictures = await this.pictures.of(household.orgId, rows);
+    const items = rows.map((row) => evidenceView(row, pictures.get(row.id) ?? null));
     return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
   }
 
   async detail(principal: Principal, id: string): Promise<EvidenceView> {
-    return this.view(await this.run(householdOf(principal), (tx) => this.find(tx, id)));
+    const household = householdOf(principal);
+    return this.view(household, await this.run(household, (tx) => this.find(tx, id)));
+  }
+
+  /**
+   * Where the thing is in a photo, as a person framed it. `null` gives the
+   * automatic frame back.
+   */
+  async setFocus(principal: Principal, id: string, focus: Region | null): Promise<EvidenceView> {
+    const household = householdOf(principal);
+    const row = await this.run(household, async (tx) => {
+      const evidence = await this.find(tx, id);
+      if (!isDrawable(evidence.mimeType) && evidence.previewState !== 'ready') throw evidenceError('EVIDENCE_NOT_A_PHOTO');
+      if (focus) {
+        await tx.evidence.update({ where: { id: evidence.id }, data: { focus: { ...focus }, focusSource: 'person' } });
+      } else {
+        const { autoFocus } = await tx.evidence.findUniqueOrThrow({ where: { id: evidence.id }, select: { autoFocus: true } });
+        await tx.evidence.update({
+          where: { id: evidence.id },
+          data: { focus: autoFocus ?? Prisma.DbNull, focusSource: autoFocus ? 'auto' : null },
+        });
+      }
+      return this.find(tx, id);
+    });
+    return this.view(household, row);
+  }
+
+  /**
+   * Makes one of a record's photos its main picture. In one transaction, under
+   * the record's lock, so there are never two.
+   */
+  async setMainPicture(principal: Principal, target: ItemTarget, evidenceId: string): Promise<void> {
+    const household = householdOf(principal);
+    const item = { key: target.key, id: target.id.toLowerCase() };
+    await this.run(household, async (tx) => {
+      const held = await tx.$queryRaw<unknown[]>`SELECT 1 FROM evidence WHERE id = ${evidenceId}::uuid FOR SHARE`;
+      if (held.length === 0) throw evidenceNotFound();
+      await lockItems(tx, household.orgId, [item]);
+      const evidence = await this.find(tx, evidenceId);
+      const links = evidence.links.filter((link) => link[item.key] === item.id);
+      // Not this record's photo, or not this household's record.
+      if (links.length === 0) throw linkNotFound();
+      if (!canBeMain(evidence)) throw evidenceError('EVIDENCE_NOT_A_PHOTO');
+      if (links.some((link) => link.isMain)) return;
+      await tx.evidenceLink.updateMany({ where: { [item.key]: item.id, isMain: true }, data: { isMain: false } });
+      await tx.evidenceLink.update({ where: { id: links[0]!.id }, data: { isMain: true } });
+    });
   }
 
   /** A link to the original that works for a few minutes. */
@@ -207,12 +275,12 @@ export class EvidenceService {
   }
 
   /**
-   * Deletes a file and its bytes. While it supports anything, only when the
+   * Deletes a file, its small versions and their bytes. While it supports anything, only when the
    * caller has seen what and confirms.
    */
   async remove(principal: Principal, id: string, confirm: boolean): Promise<void> {
     const household = householdOf(principal);
-    const objectId = await this.run(household, async (tx) => {
+    const objectIds = await this.run(household, async (tx) => {
       // No link can be added while this decides.
       const held = await tx.$queryRaw<unknown[]>`SELECT 1 FROM evidence WHERE id = ${id}::uuid FOR UPDATE`;
       if (held.length === 0) throw evidenceNotFound();
@@ -235,9 +303,10 @@ export class EvidenceService {
         const item = link.isMain ? itemTarget(targetOf(link)) : null;
         if (item) await promoteMain(tx, item);
       }
-      return evidence.storageObjectId;
+      // Read under the row lock, which the preview job also takes.
+      return [evidence.storageObjectId, ...previewIds(evidence.previews)];
     });
-    await this.files.remove({ objectId, ...household });
+    for (const objectId of objectIds) await this.files.remove({ objectId, ...household });
   }
 
   private async find(tx: Prisma.TransactionClient, id: string): Promise<EvidenceRow> {
@@ -246,17 +315,9 @@ export class EvidenceService {
     return row;
   }
 
-  /** Storage that cannot sign leaves a picture without an address; the record is still read. */
-  private async view(row: EvidenceRow): Promise<EvidenceView> {
-    let url: string | null = null;
-    if (isDrawable(row.mimeType)) {
-      try {
-        url = await this.files.signedUrl(row.object as StoredFile);
-      } catch (error) {
-        this.logger.warn(`Could not sign evidence ${row.id}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }
-    return evidenceView(row, url);
+  private async view({ orgId }: Household, row: EvidenceRow): Promise<EvidenceView> {
+    const pictures = await this.pictures.of(orgId, [row]);
+    return evidenceView(row, pictures.get(row.id) ?? null);
   }
 }
 

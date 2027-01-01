@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
+import type { Picture, Region } from '../picture-source';
+import { PICTURE_SELECT } from './evidence.pictures';
 import { LINK_TARGET_KEYS, type EvidenceKind } from './evidence.schemas';
 
 export const LINK_SELECT = {
@@ -16,28 +18,19 @@ export const LINK_SELECT = {
 } satisfies Prisma.EvidenceLinkSelect;
 
 export const EVIDENCE_SELECT = {
-  id: true,
+  ...PICTURE_SELECT,
   kind: true,
   title: true,
-  mimeType: true,
   sizeBytes: true,
   takenOn: true,
   createdAt: true,
   storageObjectId: true,
   createdBy: { select: { id: true, displayName: true, providerDisplayName: true } },
-  object: { select: { storageKey: true, storageProvider: true, bucket: true, mimeType: true } },
   links: { select: LINK_SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.EvidenceSelect;
 
 export type EvidenceRow = Prisma.EvidenceGetPayload<{ select: typeof EVIDENCE_SELECT }>;
 type LinkRow = Prisma.EvidenceLinkGetPayload<{ select: typeof LINK_SELECT }>;
-
-export interface Region {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
 export interface EvidenceLinkView {
   id: string;
@@ -50,21 +43,6 @@ export interface EvidenceLinkView {
   region: Region | null;
   field: string | null;
   isMain: boolean;
-}
-
-/**
- * How a picture is shown. Sizes, colour and framing arrive with the previews
- * (#66); until then the one address is the original, and only for images a
- * browser can draw.
- */
-export interface Picture {
-  evidenceId: string;
-  width: number | null;
-  height: number | null;
-  color: string | null;
-  backdrop: 'photo' | 'white' | null;
-  focus: Region | null;
-  urls: { '320': string | null; '960': string | null; '1920': string | null };
 }
 
 export interface EvidenceView {
@@ -81,14 +59,11 @@ export interface EvidenceView {
   links: EvidenceLinkView[];
 }
 
-const DRAWABLE = new Set(['image/jpeg', 'image/png', 'image/webp']);
-export const isDrawable = (mimeType: string) => DRAWABLE.has(mimeType);
-
 export function linkView(row: LinkRow): EvidenceLinkView {
   return { ...row, region: row.region as Region | null };
 }
 
-export function evidenceView(row: EvidenceRow, originalUrl: string | null): EvidenceView {
+export function evidenceView(row: EvidenceRow, picture: Picture | null): EvidenceView {
   return {
     id: row.id,
     kind: row.kind as EvidenceKind,
@@ -98,18 +73,8 @@ export function evidenceView(row: EvidenceRow, originalUrl: string | null): Evid
     takenOn: row.takenOn?.toISOString().slice(0, 10) ?? null,
     createdAt: row.createdAt,
     createdBy: row.createdBy && { id: row.createdBy.id, name: row.createdBy.displayName ?? row.createdBy.providerDisplayName },
-    previewState: 'none',
-    picture: isDrawable(row.mimeType)
-      ? {
-          evidenceId: row.id,
-          width: null,
-          height: null,
-          color: null,
-          backdrop: null,
-          focus: null,
-          urls: { '320': null, '960': null, '1920': originalUrl },
-        }
-      : null,
+    previewState: row.previewState as EvidenceView['previewState'],
+    picture,
     links: row.links.map(linkView),
   };
 }

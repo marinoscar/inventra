@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
+import { PictureRegistry } from '../picture-source';
 import { CreateAssetDto, UpdateAssetDto } from './assets.schemas';
 import { AssetsService } from './assets.service';
 
@@ -10,12 +11,19 @@ import { AssetsService } from './assets.service';
 @ApiTags('Assets')
 @Controller('assets')
 export class AssetsController {
-  constructor(private readonly assets: AssetsService) {}
+  constructor(
+    private readonly assets: AssetsService,
+    private readonly pictures: PictureRegistry,
+  ) {}
 
   @Get(':id')
   @Auth({ permissions: ['inventory:read'] })
-  detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.assets.get(principal, id);
+  async detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    const asset = await this.assets.get(principal, id);
+    return this.pictures.attachOne(principal, asset, [
+      { key: 'assetId', id: asset.id },
+      { key: 'productId', id: asset.productId },
+    ]);
   }
 
   @Post()

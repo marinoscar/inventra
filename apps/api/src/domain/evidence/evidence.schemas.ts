@@ -46,6 +46,9 @@ export const createLinkSchema = z
   })
   .refine((value) => targetsGiven(value) === 1, { message: 'Give exactly one of productId, assetId, lotId, placeId or movementId' });
 
+export const focusSchema = z.strictObject({ focus: regionSchema.nullable() });
+export const mainPictureSchema = z.strictObject({ evidenceId: z.uuid() });
+
 export const listEvidenceQuerySchema = z
   .object({
     ...target,
@@ -64,5 +67,7 @@ export type ListEvidenceQuery = z.infer<typeof listEvidenceQuerySchema>;
 
 export class CreateEvidenceDto extends createZodDto(createEvidenceSchema) {}
 export class CreateLinkDto extends createZodDto(createLinkSchema) {}
+export class FocusDto extends createZodDto(focusSchema) {}
+export class MainPictureDto extends createZodDto(mainPictureSchema) {}
 export class ListEvidenceQueryDto extends createZodDto(listEvidenceQuerySchema) {}
 export class DeleteEvidenceQueryDto extends createZodDto(deleteEvidenceQuerySchema) {}

@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { JobsService } from '@marinoscar/platform-api/jobs';
-import { ObjectsService, StorageProviderRouter } from '@marinoscar/platform-api/storage';
+import { ObjectsService, StorageProviderRouter, type StorageProvider } from '@marinoscar/platform-api/storage';
 import { Prisma } from '@prisma/client';
 
 import { evidenceError } from './evidence.errors';
+import { removeLocation } from './evidence.location';
 import { EVIDENCE_MIME_TYPES, SNIFF_BYTES, sniffMimeType, type EvidenceMimeType } from './evidence.sniff';
 
 export const EVIDENCE_MAX_BYTES = 25 * 1024 * 1024;
@@ -14,6 +16,12 @@ export const EVIDENCE_LINK_SECONDS = 5 * 60;
 
 /** The job type. Permanent once jobs of this type exist: never rename it. */
 export const EVIDENCE_OBJECT_REMOVE_JOB = 'evidence.object.remove';
+
+export const EVIDENCE_PREVIEW_JOB = 'evidence.preview.render';
+/** The registered storage prefix of the small versions (`src/platform/storage/storage-prefixes.ts`). */
+export const EVIDENCE_PREVIEWS_PREFIX_ID = 'evidence-previews';
+/** The most a photo is read into memory to remove its location. The platform's own simple-upload ceiling. */
+const LOCATION_MAX_BYTES = 100 * 1024 * 1024;
 
 /** What a storage row says about where its bytes are. */
 export interface StoredFile {
@@ -41,24 +49,54 @@ export class EvidenceFiles {
     private readonly jobs: JobsService,
   ) {}
 
-  /** Reads the bytes as a stream to hash them and to see what they really are. */
-  async inspect(file: StoredFile): Promise<{ sha256: string; sizeBytes: number; mimeType: EvidenceMimeType }> {
+  /** The whole file, refused past `limit`. */
+  async read(file: StoredFile, limit = EVIDENCE_MAX_BYTES): Promise<Buffer> {
     const provider = await this.router.forObject(file);
     const stream = await provider.download(file.storageKey);
-    const hash = createHash('sha256');
-    let head = Buffer.alloc(0);
-    let sizeBytes = 0;
+    const chunks: Buffer[] = [];
+    let size = 0;
     // Leaving the loop early destroys the stream.
     for await (const chunk of stream) {
       const bytes = Buffer.from(chunk as Uint8Array);
-      sizeBytes += bytes.length;
-      if (sizeBytes > EVIDENCE_MAX_BYTES) throw evidenceError('EVIDENCE_TOO_LARGE');
-      hash.update(bytes);
-      if (head.length < SNIFF_BYTES) head = Buffer.concat([head, bytes.subarray(0, SNIFF_BYTES - head.length)]);
+      size += bytes.length;
+      if (size > limit) throw evidenceError('EVIDENCE_TOO_LARGE');
+      chunks.push(bytes);
     }
-    const mimeType = sniffMimeType(head);
+    return Buffer.concat(chunks);
+  }
+
+  /** The store that new files go to. */
+  async activeStore(): Promise<{ provider: StorageProvider }> {
+    return { provider: await this.router.forLocation(null) };
+  }
+
+  async write(provider: StorageProvider, key: string, bytes: Buffer, mimeType: string): Promise<void> {
+    await provider.upload(key, Readable.from([bytes]), { mimeType });
+  }
+
+  /** Rewrites a file without its location data. True when there was some. */
+  async stripLocation(file: StoredFile): Promise<boolean> {
+    const cleaned = removeLocation(await this.read(file, LOCATION_MAX_BYTES));
+    if (!cleaned) return false;
+    await this.write(await this.router.forObject(file), file.storageKey, cleaned, file.mimeType);
+    return true;
+  }
+
+  /**
+   * Reads the bytes to see what they really are and to hash them. A photo that
+   * still says where it was taken is rewritten first, whatever it was declared
+   * as, so the stored file and its hash are without it.
+   */
+  async inspect(file: StoredFile): Promise<{ sha256: string; sizeBytes: number; mimeType: EvidenceMimeType }> {
+    let bytes = await this.read(file);
+    const mimeType = sniffMimeType(bytes.subarray(0, SNIFF_BYTES));
     if (!mimeType) throw evidenceError('EVIDENCE_TYPE_NOT_ALLOWED');
-    return { sha256: hash.digest('hex'), sizeBytes, mimeType };
+    const cleaned = mimeType.startsWith('image/') ? removeLocation(bytes) : null;
+    if (cleaned) {
+      bytes = cleaned;
+      await this.write(await this.router.forObject(file), file.storageKey, bytes, mimeType);
+    }
+    return { sha256: createHash('sha256').update(bytes).digest('hex'), sizeBytes: bytes.length, mimeType };
   }
 
   /**

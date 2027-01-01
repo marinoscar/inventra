@@ -1,0 +1,115 @@
+/** The small versions of a picture and what is known from looking at it. Pure: bytes in, bytes out. */
+import sharp from 'sharp';
+
+import type { Region } from '../picture-source';
+
+export const PREVIEW_SIZES = [320, 960, 1920] as const;
+export type PreviewSize = (typeof PREVIEW_SIZES)[number];
+
+/**
+ * A list shows 50 thumbnails and must load under 1.5 MB: a thumbnail is never
+ * larger than this, whatever is in the photo.
+ */
+export const THUMBNAIL_BUDGET_BYTES = 28_000;
+const QUALITIES = [72, 60, 48, 36, 24, 12];
+
+/** An automatic frame is this much of each side: wide enough that no screen zooms in (`framing.ts`, CONTEXT). */
+export const AUTO_FOCUS_SIDE = 0.6;
+/** Nearly all of the edge is close to white. */
+const WHITE_LEVEL = 238;
+const WHITE_SHARE = 0.9;
+
+export interface Rendered {
+  /** The right way up. */
+  width: number;
+  height: number;
+  color: string;
+  backdrop: 'photo' | 'white';
+  focus: Region;
+  /** One file per distinct size: a picture is never enlarged, so several sizes may share one. */
+  files: { sizes: PreviewSize[]; bytes: Buffer }[];
+}
+
+const hex = (value: number) => Math.round(value).toString(16).padStart(2, '0');
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
+
+/** A frame around the point the eye goes to, inside the picture. */
+export function autoFocus(x: number, y: number): Region {
+  const at = (centre: number) => round(Math.min(Math.max(centre - AUTO_FOCUS_SIDE / 2, 0), 1 - AUTO_FOCUS_SIDE));
+  return { x: at(x), y: at(y), w: AUTO_FOCUS_SIDE, h: AUTO_FOCUS_SIDE };
+}
+
+/** Throws when the bytes cannot be decoded (a broken file, or HEIC, which this build does not read). */
+export async function renderPicture(bytes: Buffer): Promise<Rendered> {
+  // `rotate()` with no angle applies the EXIF orientation. WebP output carries no metadata.
+  const decoded = await sharp(bytes, { failOn: 'error' })
+    .rotate()
+    .resize({ width: PREVIEW_SIZES[2], height: PREVIEW_SIZES[2], fit: 'inside', withoutEnlargement: true })
+    .toColourspace('srgb')
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const source = () => sharp(decoded.data, { raw: decoded.info });
+
+  const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes).metadata();
+  const sideways = orientation >= 5;
+  const width = sideways ? storedHeight! : storedWidth!;
+  const height = sideways ? storedWidth! : storedHeight!;
+
+  const files: Rendered['files'] = [];
+  const long = Math.max(decoded.info.width, decoded.info.height);
+  for (const size of PREVIEW_SIZES) {
+    const previous = files.at(-1);
+    // The size before already holds the whole picture.
+    if (previous && previous.sizes.at(-1)! >= long) {
+      previous.sizes.push(size);
+      continue;
+    }
+    const resized = source().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true });
+    let encoded: Buffer = Buffer.alloc(0);
+    for (const quality of QUALITIES) {
+      encoded = await resized.clone().webp({ quality }).toBuffer();
+      if (size !== PREVIEW_SIZES[0] || encoded.length <= THUMBNAIL_BUDGET_BYTES) break;
+    }
+    files.push({ sizes: [size], bytes: encoded });
+  }
+
+  // Colour, backdrop and attention are read from a small flat copy.
+  const small = await source()
+    .flatten({ background: '#ffffff' })
+    .resize({ width: 128, height: 128, fit: 'inside', withoutEnlargement: true })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { data, info } = small;
+  const sum = [0, 0, 0];
+  let edge = 0;
+  let white = 0;
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const at = (y * info.width + x) * info.channels;
+      const pixel = [data[at]!, data[at + 1] ?? data[at]!, data[at + 2] ?? data[at]!];
+      pixel.forEach((channel, i) => (sum[i]! += channel));
+      if (x === 0 || y === 0 || x === info.width - 1 || y === info.height - 1) {
+        edge += 1;
+        if (Math.min(...pixel) >= WHITE_LEVEL) white += 1;
+      }
+    }
+  }
+  const pixels = info.width * info.height;
+
+  // The attention strategy says where it looked, in the coordinates of the copy it resized.
+  const side = Math.min(info.width, info.height);
+  const attention = await sharp(data, { raw: info })
+    .resize(side, side, { fit: 'cover', position: sharp.strategy.attention })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { attentionX = info.width / 2, attentionY = info.height / 2 } = attention.info;
+
+  return {
+    width,
+    height,
+    color: `#${sum.map((total) => hex(total / pixels)).join('')}`,
+    backdrop: white / edge >= WHITE_SHARE ? 'white' : 'photo',
+    focus: autoFocus(attentionX / info.width, attentionY / info.height),
+    files,
+  };
+}

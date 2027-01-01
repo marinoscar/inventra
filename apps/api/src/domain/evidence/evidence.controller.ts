@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
-import { CreateEvidenceDto, CreateLinkDto, DeleteEvidenceQueryDto, ListEvidenceQueryDto } from './evidence.schemas';
+import { CreateEvidenceDto, CreateLinkDto, DeleteEvidenceQueryDto, FocusDto, ListEvidenceQueryDto, MainPictureDto } from './evidence.schemas';
 import { EvidenceService } from './evidence.service';
 
 /** `/api/evidence`: photos and documents, their links, and the expiring addresses of the files. */
@@ -28,6 +28,12 @@ export class EvidenceController {
   @Auth({ permissions: ['inventory:read'] })
   url(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
     return this.evidence.url(principal, id);
+  }
+
+  @Patch(':id/focus')
+  @Auth({ permissions: ['inventory:write'] })
+  focus(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: FocusDto) {
+    return this.evidence.setFocus(principal, id, body.focus);
   }
 
   @Post()
@@ -58,5 +64,33 @@ export class EvidenceController {
     @Query() query: DeleteEvidenceQueryDto,
   ): Promise<void> {
     await this.evidence.remove(principal, id, query.confirm);
+  }
+}
+
+/** `/api/inventory/{products,assets,places}/:id/main-picture`: which photo stands for a record. */
+@ApiTags('Evidence')
+@Controller('inventory')
+export class MainPictureController {
+  constructor(private readonly evidence: EvidenceService) {}
+
+  @Put('products/:id/main-picture')
+  @HttpCode(204)
+  @Auth({ permissions: ['inventory:write'] })
+  product(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: MainPictureDto) {
+    return this.evidence.setMainPicture(principal, { key: 'productId', id }, body.evidenceId);
+  }
+
+  @Put('assets/:id/main-picture')
+  @HttpCode(204)
+  @Auth({ permissions: ['inventory:write'] })
+  asset(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: MainPictureDto) {
+    return this.evidence.setMainPicture(principal, { key: 'assetId', id }, body.evidenceId);
+  }
+
+  @Put('places/:id/main-picture')
+  @HttpCode(204)
+  @Auth({ permissions: ['inventory:write'] })
+  place(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: MainPictureDto) {
+    return this.evidence.setMainPicture(principal, { key: 'placeId', id }, body.evidenceId);
   }
 }
