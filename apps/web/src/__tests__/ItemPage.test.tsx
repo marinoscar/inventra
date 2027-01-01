@@ -5,12 +5,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { AssetPage } from '../pages/inventory/AssetPage';
 import { ItemPage } from '../pages/inventory/ItemPage';
-import { asset, bulb, drill, lot } from './itemFixtures';
+import { asset, bulb, closet, drill, lot, shelfB } from './itemFixtures';
 
 const WRITER = ['inventory:read', 'inventory:write'];
 
 function renderAt(path: string, answers: Record<string, unknown>, permissions = WRITER) {
-  const host = createTestPlatformHost({ permissions, responses: answers });
+  const responses = { 'GET /movements': { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }, ...answers };
+  const host = createTestPlatformHost({ permissions, responses });
   render(
     <PlatformHostProvider host={host}>
       <MemoryRouter initialEntries={[path]}>
@@ -58,6 +59,14 @@ describe('ItemPage', () => {
     expect(within(details).getByText('You said')).toBeInTheDocument();
     expect(within(details).getByText('Suggested, needs checking')).toBeInTheDocument();
     expect(within(details).getByText('Keep at least')).toBeInTheDocument();
+  });
+
+  it('does not list a used-up lot as somewhere they are', async () => {
+    open(bulb({ lots: [lot({ id: 'l1', quantity: 0, place: shelfB }), lot({ id: 'l2', quantity: 2, place: closet })], totalQuantity: 2 }));
+
+    const where = await screen.findByRole('region', { name: 'Where they are' });
+    expect(within(where).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(where).queryByText('Utility room, Shelf B')).not.toBeInTheDocument();
   });
 
   it('says when a lot has no place yet', async () => {

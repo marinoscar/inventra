@@ -4,8 +4,10 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
-import { Card, Details, ItemHeader, PlaceRow, RecordState, productRows, useRecord, type DetailRow } from './ItemPage';
+import { HistoryCard } from './HistoryCard';
+import { Details, ItemHeader, PlaceRow, RecordState, heldLots, productRows, useRecord, type DetailRow } from './ItemPage';
 import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
 
 const list = { listStyle: 'none', m: 0, p: 0 } as const;
@@ -70,11 +72,12 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
               <PlaceRow place={place} extra={checked ? [checked] : []} />
             </Box>
           </Card>
-          {(product.lots.length > 0 || product.assets.length > 1) && (
+          {(heldLots(product).length > 0 || product.assets.length > 1) && (
             <Link component={RouterLink} to={`/inventory/products/${product.id}`} sx={{ minHeight: 44 }}>
               Everything of this kind you have
             </Link>
           )}
+          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} />
         </Stack>
         <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
       </Box>

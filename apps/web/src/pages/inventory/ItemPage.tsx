@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Box,
@@ -6,12 +6,10 @@ import {
   Chip,
   CircularProgress,
   Container,
-  Divider,
   IconButton,
   Link,
   Menu,
   MenuItem,
-  Paper,
   Stack,
   Typography,
 } from '@mui/material';
@@ -34,7 +32,9 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { HistoryCard } from './HistoryCard';
 import {
   SOURCES,
   amount,
@@ -55,7 +55,6 @@ import {
 // The product screen, and the parts the screen of one tracked thing shares with it.
 
 const action = { minHeight: 44 } as const;
-const card = { p: { xs: 2, sm: 3 }, borderRadius: 3 } as const;
 
 const ICONS: Record<string, typeof CategoryOutlinedIcon> = {
   lightbulb: LightbulbOutlinedIcon,
@@ -120,18 +119,6 @@ export function RecordState({ missing, error, onRetry }: { missing?: boolean; er
     <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}>
       <CircularProgress aria-label="Loading" />
     </Box>
-  );
-}
-
-export function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Paper variant="outlined" sx={card} component="section" aria-label={title}>
-      <Typography variant="h6" component="h2" sx={{ mb: 1.5 }}>
-        {title}
-      </Typography>
-      <Divider />
-      {children}
-    </Paper>
   );
 }
 
@@ -318,10 +305,13 @@ const lotNotes = (lot: Lot) => [
 
 const list = { listStyle: 'none', m: 0, p: 0 } as const;
 
+/** A lot that has been used up is kept for its history, and is not something held. */
+export const heldLots = (product: ProductDetail) => product.lots.filter((lot) => lot.quantity > 0);
+
 function headline(product: ProductDetail) {
   const things = product.assets.filter((asset) => !asset.archivedAt).length;
   const counted = product.lots.flatMap((lot) => lot.lastConfirmedAt ?? []).sort().at(-1);
-  if (product.lots.length === 0 && things > 0) return { label: 'You have', value: `${things}`, note: 'tracked one by one' };
+  if (heldLots(product).length === 0 && things > 0) return { label: 'You have', value: `${things}`, note: 'tracked one by one' };
   return {
     label: 'You have',
     value: amount(product.totalQuantity, product.unit),
@@ -334,6 +324,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const [dialog, setDialog] = useState<'edit' | 'archive' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const held = product.totalQuantity;
+  const lots = heldLots(product);
 
   const restore = async () => {
     setFailure(null);
@@ -364,15 +355,15 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
       )}
       <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 2fr) minmax(0, 1fr)' } }}>
         <Stack spacing={3}>
-          {(product.lots.length > 0 || product.assets.length === 0) && (
+          {(lots.length > 0 || product.assets.length === 0) && (
             <Card title="Where they are">
-              {product.lots.length === 0 && (
+              {lots.length === 0 && (
                 <Typography color="text.secondary" sx={{ pt: 2 }}>
                   None in stock.
                 </Typography>
               )}
               <Box component="ul" sx={list}>
-                {product.lots.map((lot) => (
+                {lots.map((lot) => (
                   <PlaceRow key={lot.id} place={lot.place} extra={lotNotes(lot)} right={amount(lot.quantity, product.unit)} />
                 ))}
               </Box>
@@ -394,6 +385,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
+          <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} />
         </Stack>
         <Details rows={productRows(product, product.facts)} />
       </Box>

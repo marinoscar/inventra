@@ -1,4 +1,5 @@
 import type { Asset, Lot, PlaceRef, ProductDetail } from '../pages/inventory/itemApi';
+import type { Movement, MovementLine, MovementPage } from '../pages/inventory/movementApi';
 
 // Invented items for the item screens' tests.
 
@@ -70,3 +71,40 @@ export const drill = (over: Partial<ProductDetail> = {}): ProductDetail =>
     facts: [],
     ...over,
   });
+
+export const line = (over: Partial<MovementLine> = {}): MovementLine => ({
+  lotId: 'l1',
+  assetId: null,
+  productId: 'bulb',
+  productName: 'LED bulb, E26, warm white',
+  delta: 4,
+  fromPlace: null,
+  toPlace: shelfB,
+  balanceAfter: 4,
+  ...over,
+});
+
+export const movement = (over: Partial<Movement> = {}): Movement => ({
+  id: 'm1',
+  kind: 'receive',
+  quantity: 4,
+  note: null,
+  via: 'web',
+  occurredAt: '2026-12-12T12:00:00.000Z',
+  createdAt: '2026-12-12T12:00:00.000Z',
+  actor: { id: 'u1', name: 'Person A' },
+  lines: [line()],
+  undoesId: null,
+  undoneById: null,
+  undoable: true,
+  ...over,
+});
+
+export const history = (items: Movement[], over: Partial<MovementPage> = {}): MovementPage => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 10,
+  totalPages: items.length ? 1 : 0,
+  ...over,
+});
