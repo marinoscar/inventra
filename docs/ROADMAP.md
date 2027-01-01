@@ -4,19 +4,22 @@ The MVP proves one path: photograph something, confirm what it is, find it later
 
 ## MVP (phases 0 and 1)
 
+In build order. Each issue has pictures, the files to write, the tests and what "done" means; the shared recipe is [BUILDING.md](BUILDING.md).
+
 | Epic | Outcome | Needs |
 |---|---|---|
-| [E00 Platform foundation](https://github.com/marinoscar/inventra/issues/1) | Deployed, branded, configurable, backed up | |
-| [E01 Household, properties and places](https://github.com/marinoscar/inventra/issues/2) | Everything has somewhere to be | The skeleton, [#11](https://github.com/marinoscar/inventra/issues/11) |
+| [E00 First deployment](https://github.com/marinoscar/inventra/issues/1) | On your server, signed in, able to update itself |  |
+| [E09 Storage, AI, backup and phone](https://github.com/marinoscar/inventra/issues/53) | The services later epics use, and a proven restore | E00 |
+| [E01 Household, properties and places](https://github.com/marinoscar/inventra/issues/2) | Everything has somewhere to be | E00 merged |
 | [E02 Products, assets and stock lots](https://github.com/marinoscar/inventra/issues/3) | What a thing is, apart from how much is held | E01 |
 | [E03 Movement ledger](https://github.com/marinoscar/inventra/issues/4) | Every count can be explained | E02 |
-| [E04 Evidence](https://github.com/marinoscar/inventra/issues/5) | Photos and documents linked to facts | E01 |
+| [E04 Evidence](https://github.com/marinoscar/inventra/issues/5) | Photos and documents linked to facts | E02, E09 |
 | [E05 Capture and reviewable identification](https://github.com/marinoscar/inventra/issues/6) | A photo becomes proposals | E03, E04 |
-| [E06 Search](https://github.com/marinoscar/inventra/issues/7) | Find by name, trait, meaning or photo | E02 |
+| [E06 Search](https://github.com/marinoscar/inventra/issues/7) | Find by name, trait, meaning or photo | E03; photo search needs E05 |
 | [E07 Ask](https://github.com/marinoscar/inventra/issues/8) | Answers from your records, changes to confirm | E03, E06 |
 | [E08 MVP proof and release](https://github.com/marinoscar/inventra/issues/9) | The whole path, used for real | E05, E07 |
 
-E01 to E03 come first and use no AI. They give capture and Ask correct rules to call, and a useful app if AI is off. E04 can run beside E02. Deploying ([#12](https://github.com/marinoscar/inventra/issues/12)) should happen early, but does not block E01.
+E00 is only what the first deployment needs. E01 to E03 use no AI: they give capture and Ask correct rules to call, and a useful app if AI is off. E09 can run beside them, but backups must work before the server holds anything you cannot lose.
 
 ## Later phases
 
