@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, Container, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, Container, InputAdornment, Paper, Stack, TablePagination, TextField, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/Check';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import SearchIcon from '@mui/icons-material/Search';
-import { CATEGORIES } from '@app/shared';
+import { APP_SLUG, CATEGORIES } from '@app/shared';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import type { DataTableColumn, DataTableSortState } from '@marinoscar/platform-web/datatable/headless';
 import { DataTable } from '@marinoscar/platform-web/datatable/ui';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { Picture } from '../../pictures/Picture';
+import { PictureGrid } from '../../pictures/PictureGrid';
 import { listProperties, type Property } from '../properties/api';
 import { errorMessage } from '../properties/errors';
 import { listInventory, type InventoryList, type InventoryRow } from './api';
@@ -21,6 +24,29 @@ const SEARCH_DEBOUNCE_MS = 300;
 const ALL_COLUMNS_FROM_PX = 900;
 /** The address parameters that narrow the list; the same names the API takes. */
 const FILTERS = ['q', 'kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'archived'] as const;
+
+/** List or Pictures, remembered on this device. */
+const VIEW_KEY = `${APP_SLUG}.inventory.view`;
+type View = 'list' | 'pictures';
+
+function useView(): [View, (view: View) => void] {
+  const [view, setView] = useState<View>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'pictures' ? 'pictures' : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const choose = (next: View) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Storage is blocked: the choice holds until the page is left.
+    }
+  };
+  return [view, choose];
+}
 
 const rowKey = (row: InventoryRow) => `${row.productId}:${row.assetId ?? ''}`;
 const itemUrl = (row: InventoryRow) => (row.assetId ? `/inventory/assets/${row.assetId}` : `/inventory/products/${row.productId}`);
@@ -50,10 +76,16 @@ function Name({ row }: { row: InventoryRow }) {
   const category = CATEGORIES.find((each) => each.id === row.category)?.label;
   const Icon = row.kind === 'asset' ? CategoryOutlinedIcon : Inventory2OutlinedIcon;
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, height: '100%', py: 0.5, lineHeight: 1.43, whiteSpace: 'normal' }}>
-      <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', width: 40, height: 40, flexShrink: 0, borderRadius: 2, bgcolor: 'action.hover' }}>
-        <Icon fontSize="small" />
-      </Box>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, height: '100%', lineHeight: 1.43, whiteSpace: 'normal' }}>
+      {/* A compact row is lower than the picture: it shrinks with the row. */}
+      <Picture
+        picture={row.picture}
+        alt={row.name}
+        use="list"
+        categoryId={row.category}
+        icon={row.category ? undefined : <Icon fontSize="small" aria-hidden />}
+        sx={{ maxHeight: '100%' }}
+      />
       <Box sx={{ minWidth: 0 }}>
         <Box
           component={RouterLink}
@@ -118,6 +150,19 @@ function columns(firstProperty: string | undefined): DataTableColumn<InventoryRo
       value: (row) => (row.lastConfirmedAt ? shortDate(row.lastConfirmedAt) : 'Not confirmed'),
     },
   ];
+}
+
+/** A card's second line: one place by name, several by their number. */
+function cardPlace(row: InventoryRow, firstProperty: string | undefined) {
+  if (row.places.length === 0) {
+    if (row.totalQuantity === 0) return 'None on hand';
+    return (
+      <Box component="span" sx={{ color: 'warning.main' }}>
+        No place yet
+      </Box>
+    );
+  }
+  return row.places.length > 1 && row.unplacedQuantity === 0 ? `${row.places.length} places` : where(row, firstProperty);
 }
 
 function FilterChip({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
@@ -185,6 +230,7 @@ export function InventoryPage() {
   const canWrite = viewer.hasPermission('inventory:write');
   const navigate = useNavigate();
   const [address, setAddress] = useSearchParams();
+  const [view, setView] = useView();
 
   const [list, setList] = useState<(InventoryList & { query: string }) | null>(null);
   const [loading, setLoading] = useState(true);
@@ -359,6 +405,35 @@ export function InventoryPage() {
         </Paper>
       );
     }
+    if (view === 'pictures') {
+      return (
+        <Box aria-busy={loading}>
+          <PictureGrid
+            label="Inventory"
+            cards={list.items.map((row) => ({
+              id: rowKey(row),
+              href: itemUrl(row),
+              title: row.name,
+              subtitle: cardPlace(row, firstProperty),
+              side: <Quantity row={row} />,
+              picture: row.picture,
+              categoryId: row.category,
+            }))}
+          />
+          {list.total > PAGE_SIZES[0]! && (
+            <TablePagination
+              component="div"
+              page={page - 1}
+              count={list.total}
+              rowsPerPage={pageSize}
+              rowsPerPageOptions={PAGE_SIZES}
+              onPageChange={(_, next) => change({ page: next > 0 ? String(next + 1) : null })}
+              onRowsPerPageChange={(event) => change({ pageSize: Number(event.target.value) === PAGE_SIZES[0] ? null : event.target.value })}
+            />
+          )}
+        </Box>
+      );
+    }
     return (
       <Box onClick={openRow} sx={{ '& .MuiDataGrid-row, & [data-row-id]': { cursor: 'pointer' } }}>
         <DataTable<InventoryRow>
@@ -404,7 +479,26 @@ export function InventoryPage() {
               </Typography>
             )}
           </Box>
-          {!nothingYet && addByHand}
+          {!nothingYet && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25 }}>
+              <Box role="group" aria-label="Show as" sx={{ display: 'flex', gap: 1.25 }}>
+                {(['list', 'pictures'] as const).map((each) => (
+                  <Button
+                    key={each}
+                    variant="outlined"
+                    color="inherit"
+                    aria-pressed={view === each}
+                    startIcon={view === each ? <CheckIcon /> : undefined}
+                    onClick={() => setView(each)}
+                    sx={{ minHeight: 44 }}
+                  >
+                    {each === 'list' ? 'List' : 'Pictures'}
+                  </Button>
+                ))}
+              </Box>
+              {addByHand}
+            </Box>
+          )}
         </Box>
 
         {nothingYet ? (

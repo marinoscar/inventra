@@ -131,6 +131,7 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
 
 - `usePlatformHost()` gives `api` and `viewer` (`NotesPage.tsx`). Show a write control only when `viewer.hasPermission(...)`.
 - Route in `apps/web/src/App.tsx` inside `<Gate permission="...">`; destinations in `config/navigation.ts`. Remove the page's entry from `config/plannedPages.ts` when it ships.
+- A stored photo or document is shown with `<Picture>` (`apps/web/src/pictures/`), never an `<img>` of your own: it frames, loads, fails and renews expired links the same way everywhere. A test checks this.
 - Lists use `DataTable` from `@marinoscar/platform-web/datatable/ui`, which turns into cards on a phone.
 - Every page has four states: loading, empty (says what to do first), error (says what failed, with Retry) and filled.
 - Check at 360, 768 and 1440 px, light and dark: no sideways scroll, touch targets of 44 px, everything reachable by keyboard, a visible label on every input.

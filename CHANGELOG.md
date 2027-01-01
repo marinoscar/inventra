@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pictures: Inventory has List and Pictures (remembered on the device), items show their main picture, and a viewer turns through photos and documents with zoom, "Use as main picture" with Undo, and "Adjust frame". Every stored picture is drawn by one component (`apps/web/src/pictures/`) ([#67](https://github.com/marinoscar/inventra/issues/67)).
 - Undo for any recorded change, as a new entry that reverses it, with a plain reason when it no longer can be (`POST /api/movements/:id/undo`) ([#25](https://github.com/marinoscar/inventra/issues/25)).
 - Movement ledger: every change in quantity or place is recorded and cannot be rewritten (`POST /api/movements/{receive,use,move,move-all,adjust,dispose}` with an `Idempotency-Key` header, `GET /api/movements`). Lots that existed before get an "Opening balance" entry ([#24](https://github.com/marinoscar/inventra/issues/24)).
 - Use, Add, Move and Fix count on a product, Move and Get rid of on a tracked thing, and the same on what is in a place, with Move everything: forms that become bottom sheets on a phone, and a message with the server's new balance and Undo for ten seconds ([#26](https://github.com/marinoscar/inventra/issues/26)).
