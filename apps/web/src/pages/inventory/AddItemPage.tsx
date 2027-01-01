@@ -21,6 +21,7 @@ import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { PlacePicker, type PlaceSelection } from '../properties/PlacePicker';
+import type { InventoryRow } from './api';
 import { CategoryFields } from './CategoryFields';
 import {
   amount,
@@ -31,7 +32,6 @@ import {
   similarItems,
   toAttributes,
   type FieldErrors,
-  type InventoryRow,
   type ItemKind,
 } from './itemApi';
 
@@ -46,7 +46,8 @@ const summary = (row: InventoryRow) => {
   const total = amount(row.totalQuantity, row.unit);
   const [first, ...more] = row.places;
   if (!first) return `${total}, no place yet`;
-  return more.length ? `${total} in ${row.places.length} places` : `${total} in ${placeName(first.path)}`;
+  // The list's path starts with the property; the place alone says enough here.
+  return more.length ? `${total} in ${row.places.length} places` : `${total} in ${placeName(first.path.slice(1))}`;
 };
 
 const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -120,7 +121,7 @@ export function AddItemPage() {
   const join = (row: InventoryRow) => {
     setJoining(row);
     setName(row.name);
-    setCategoryId(CATEGORIES.find((c) => c.id === row.category || c.label === row.category)?.id ?? '');
+    setCategoryId(row.category ?? '');
     setAttributes({});
     setKeepAtLeast('');
     setKind(row.kind);

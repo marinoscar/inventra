@@ -142,6 +142,7 @@ describe('InventoryPage', () => {
       'No place yet',
       'Hillside house',
       'Lake cabin',
+      'Archived',
     ]);
     expect(chip('Everything')).toHaveAttribute('aria-pressed', 'true');
     // The first property goes without saying; another is named.
@@ -211,6 +212,26 @@ describe('InventoryPage', () => {
     // The search replaced the entry it was typed on, so Back leaves the last filter.
     await waitFor(() => expect(address()).toBe('/inventory?kind=stock'));
     await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+  });
+
+  it('reaches archived items with a chip, also when everything is archived', async () => {
+    renderPage({
+      answers: {
+        'GET /inventory': listOf([]),
+        'GET /inventory?pageSize=1': listOf([]),
+        'GET /inventory?archived=true&pageSize=1': listOf(rows.slice(2, 3)),
+        'GET /inventory?archived=true': listOf(rows.slice(2, 3)),
+      },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'See archived items' }));
+
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('/inventory?archived=true'));
+    expect(await screen.findByRole('link', { name: 'Brass screws' })).toBeInTheDocument();
+    const chip = screen.getByRole('button', { name: 'Archived' });
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chip);
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('/inventory'));
   });
 
   it('says what to do first when there is nothing', async () => {

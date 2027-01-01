@@ -154,6 +154,18 @@ describe('AssetPage', () => {
     expect(screen.getAllByText('No place yet').length).toBeGreaterThan(0);
   });
 
+  it('shows one thing of an archived product as archived, and restores the product', async () => {
+    const { calls } = renderAt('/inventory/assets/a1', {
+      'GET /assets/a1': asset(),
+      'GET /products/drill': drill({ archivedAt: '2027-01-01T12:00:00.000Z' }),
+      'POST /products/drill/restore': {},
+    });
+    expect(await screen.findByText(/Archived Jan 1, 2027/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(calls().map((c) => c.call)).toEqual(['POST /products/drill/restore']));
+  });
+
   it('edits its own fields and archives it', async () => {
     const { calls } = renderAt('/inventory/assets/a1', {
       ...answers(),

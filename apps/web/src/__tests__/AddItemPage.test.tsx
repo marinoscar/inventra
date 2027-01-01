@@ -19,12 +19,12 @@ const here = {
       kind: 'stock',
       totalQuantity: 2,
       unit: 'each',
-      places: [{ id: 'closet', path: 'Hall closet', quantity: 2 }],
+      places: [{ id: 'closet', path: ['Hillside house', 'Hall closet'], quantity: 2 }],
     },
   ],
   total: 1,
 };
-const search = (q: string) => `GET /inventory?q=${encodeURIComponent(q)}&page=1&pageSize=10`;
+const search = (q: string) => `GET /inventory?${new URLSearchParams({ q, pageSize: '10' })}`;
 const made = { productId: 'p1', lotId: 'l1', assetId: null };
 
 function Address() {

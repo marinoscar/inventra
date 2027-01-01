@@ -1,6 +1,8 @@
 import { CATEGORIES, UNITS, type Attributes, type CategoryDefinition } from '@app/shared';
 import { isPlatformApiError, type PlatformApiClient } from '@marinoscar/platform-web/core';
 
+import { listInventory, type InventoryRow } from './api';
+
 // The item routes as the add and item screens call them. The API decides every
 // rule; this file only names the routes, the shapes and how they read.
 
@@ -70,18 +72,6 @@ export interface ProductDetail extends Product {
   facts: Fact[];
 }
 
-/** A row of `GET /api/inventory`, as far as adding needs it. */
-export interface InventoryRow {
-  productId: string;
-  assetId: string | null;
-  name: string;
-  category: string | null;
-  kind: ItemKind;
-  totalQuantity: number;
-  unit: string;
-  places: Array<{ id: string; path: string | string[]; quantity: number }>;
-}
-
 export interface NewItem {
   kind: ItemKind;
   productId?: string;
@@ -105,7 +95,7 @@ export const createItem = (api: PlatformApiClient, item: NewItem) => api.post<It
 
 /** Things already here whose name contains `q`, one row per product. */
 export async function similarItems(api: PlatformApiClient, q: string): Promise<InventoryRow[]> {
-  const page = await api.get<{ items: InventoryRow[] }>(`/inventory?q=${encodeURIComponent(q)}&page=1&pageSize=10`);
+  const page = await listInventory(api, new URLSearchParams({ q, pageSize: '10' }));
   return [...new Map(page.items.map((row) => [row.productId, row])).values()];
 }
 
@@ -141,7 +131,7 @@ export function saveErrors(error: unknown): { fields: FieldErrors; message: stri
 export const categoryOf = (id: string | null): CategoryDefinition | undefined => CATEGORIES.find((category) => category.id === id);
 
 /** A place inside its property, as an item screen names it. */
-export const placeName = (path: string | string[]) => (Array.isArray(path) ? path.join(', ') : path);
+export const placeName = (path: string[]) => path.join(', ');
 
 export const amount = (quantity: number, unit: string) => (unit === 'each' ? `${quantity}` : `${quantity} ${unit}`);
 

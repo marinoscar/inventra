@@ -6,7 +6,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../properties/ConfirmDialog';
 import { EditItemDialog } from './EditItemDialog';
 import { Card, Details, ItemHeader, PlaceRow, RecordState, productRows, useRecord, type DetailRow } from './ItemPage';
-import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
+import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
 
 const list = { listStyle: 'none', m: 0, p: 0 } as const;
 
@@ -28,10 +28,14 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
   const checked = asset.lastConfirmedAt ? `Checked ${timeLabel(asset.lastConfirmedAt)}` : undefined;
   const { place } = asset;
 
+  // Archiving the product hides its things too, so either date means "archived".
+  const archivedAt = asset.archivedAt ?? product.archivedAt;
+
   const restore = async () => {
     setFailure(null);
     try {
-      await setAssetArchived(api, asset.id, false);
+      if (product.archivedAt) await setProductArchived(api, product.id, false);
+      if (asset.archivedAt) await setAssetArchived(api, asset.id, false);
       await reload();
     } catch (e) {
       setFailure(isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
@@ -48,7 +52,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
             ? { label: 'It is in', value: place.path.at(-1) ?? placeName(place.path), note: place.propertyName }
             : { label: 'It is in', value: 'No place yet', warn: true }
         }
-        archivedAt={asset.archivedAt}
+        archivedAt={archivedAt}
         canWrite={viewer.hasPermission('inventory:write')}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}

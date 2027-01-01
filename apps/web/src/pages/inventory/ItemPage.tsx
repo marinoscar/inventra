@@ -402,7 +402,9 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         <ConfirmDialog
           title={`Archive ${product.name}?`}
           text={
-            held > 0
+            product.assets.some((asset) => !asset.archivedAt)
+              ? `It is hidden from your inventory with the things you track under it${held > 0 ? ` and the ${amount(held, product.unit)} in stock` : ''}. Restore brings them back.`
+              : held > 0
               ? `You still have ${amount(held, product.unit)}. They are hidden with it and the count is kept. Restore brings them back.`
               : 'It is hidden from your inventory. Its history is kept, and you can restore it.'
           }

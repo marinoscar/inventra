@@ -291,6 +291,7 @@ export function InventoryPage() {
   const kind = address.get('kind');
   const propertyId = address.get('propertyId');
   const noPlace = address.get('noPlace') === 'true';
+  const archived = address.get('archived') === 'true';
   const narrowed = ['kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'archived'].some((name) => address.has(name));
   const category = address.get('category');
   const days = address.get('expiringWithinDays');
@@ -300,13 +301,25 @@ export function InventoryPage() {
     address.has('placeId') && { name: 'placeId', label: 'In one place' },
     address.get('low') === 'true' && { name: 'low', label: 'Low' },
     days && { name: 'expiringWithinDays', label: `Expiring within ${count(Number(days), 'day', 'days')}` },
-    address.get('archived') === 'true' && { name: 'archived', label: 'Archived' },
   ].filter((each): each is { name: string; label: string } => Boolean(each));
 
   // Empty is only said about the list for this address, never about the one before it.
   const empty = !error && !loading && list?.query === query && list.total === 0;
   const nothingYet = empty && !filtered;
   const noMatch = empty && filtered;
+
+  // With everything archived the list looks empty and has no chips: offer the way back.
+  const [hasArchived, setHasArchived] = useState(false);
+  useEffect(() => {
+    if (!nothingYet) return;
+    let current = true;
+    listInventory(api, new URLSearchParams({ archived: 'true', pageSize: '1' }))
+      .then((result) => current && setHasArchived(result.total > 0))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api, nothingYet, attempt]);
 
   const body = () => {
     if (error) {
@@ -395,6 +408,11 @@ export function InventoryPage() {
             <Stack spacing={2} sx={{ alignItems: 'center' }}>
               <Typography>Nothing here yet. Add your first item.</Typography>
               {addByHand}
+              {hasArchived && (
+                <Button onClick={() => change({ archived: 'true' })} sx={{ minHeight: 44 }}>
+                  See archived items
+                </Button>
+              )}
             </Stack>
           </Paper>
         ) : (
@@ -417,6 +435,7 @@ export function InventoryPage() {
                   onClick={() => change({ propertyId: propertyId === property.id ? null : property.id, placeId: null, noPlace: null })}
                 />
               ))}
+              <FilterChip label="Archived" selected={archived} onClick={() => change({ archived: archived ? null : 'true' })} />
               {others.map((other) => (
                 <Chip key={other.name} label={other.label} onDelete={() => change({ [other.name]: null })} sx={{ height: 44, borderRadius: 22 }} />
               ))}
