@@ -1,0 +1,36 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { registerErrorCode } from '@marinoscar/platform-api/core';
+
+import { nextStatus, type ProposalAction, type ProposalStatus } from './proposal-state';
+
+const CODES = {
+  PROPOSAL_STATE: { status: 409, message: 'This was already decided, or still needs an answer.' },
+  CAPTURE_STATE: { status: 409, message: 'This capture is not in a state that allows that.' },
+  CAPTURE_NOT_A_PHOTO: { status: 400, message: 'Only photos can be captured.' },
+  CAPTURE_UNKNOWN_ANSWER: { status: 400, message: 'That is not one of the choices.' },
+  CAPTURE_ASSET_QUANTITY: { status: 400, message: 'Things tracked one by one need a whole number from 1 to 40.' },
+} as const;
+
+export type CaptureErrorCode = keyof typeof CODES;
+
+for (const [code, { status, message }] of Object.entries(CODES)) {
+  registerErrorCode({ code, status, description: message });
+}
+
+export function captureError(code: CaptureErrorCode, details?: Record<string, unknown>) {
+  const { status, message } = CODES[code];
+  const body = { code, message, ...(details ? { details } : {}) };
+  return status === 400 ? new BadRequestException(body) : new ConflictException(body);
+}
+
+/** Another household's record answers the same as a missing one. */
+export const captureNotFound = () => new NotFoundException('Capture not found');
+export const proposalNotFound = () => new NotFoundException('Proposal not found');
+export const acceptNotFound = () => new NotFoundException('Accept not found');
+
+/** The state after `action`, or 409 `PROPOSAL_STATE`. */
+export function transition(proposal: { id: string; status: string }, action: ProposalAction): ProposalStatus {
+  const next = nextStatus(proposal.status as ProposalStatus, action);
+  if (!next) throw captureError('PROPOSAL_STATE', { proposalId: proposal.id, status: proposal.status, action });
+  return next;
+}

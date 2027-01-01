@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AssetsService, type AssetView } from '../catalog/assets.service';
 import { catalogConflict } from '../catalog/catalog.errors';
 import { inHousehold, lockActiveProduct, lockProduct, nextStamp, toDate } from '../catalog/catalog.scope';
-import { FactsService } from '../catalog/facts.service';
+import { FactsService, suggesting } from '../catalog/facts.service';
 import { given } from '../catalog/fields';
 import type { LotView } from '../catalog/holdings';
 import { placeNotFound } from '../places/places.errors';
@@ -34,6 +34,8 @@ export interface CommandOptions {
   key: string;
   /** Where the command came from, when the caller knows better than the credential does. */
   via?: MovementVia;
+  /** Fields of a `receive` that nobody confirmed (an accepted proposal's untouched ones). */
+  suggested?: ReadonlySet<string>;
 }
 
 export interface MovementResult {
@@ -160,7 +162,7 @@ export class MovementsService {
         },
         select: { id: true },
       });
-      await this.facts.record(own, by, { lotId: id }, given(input, RECEIVED_FIELDS), checked ? 'observed' : 'stated');
+      await this.facts.record(own, by, { lotId: id }, suggesting(given(input, RECEIVED_FIELDS), options.suggested), checked ? 'observed' : 'stated');
       return { note, productId, lines: [{ lotId: id, delta: amount, toPlaceId: placeId, balanceAfter: amount }] };
     }, tx);
   }
@@ -271,7 +273,7 @@ export class MovementsService {
    * Reverses a movement with a new one of the same kind and the opposite lines.
    * The original stays. An undo is final, and nothing is undone twice.
    */
-  undo(principal: Principal, movementId: string, options: CommandOptions) {
+  undo(principal: Principal, movementId: string, options: CommandOptions, outer?: Prisma.TransactionClient) {
     return this.run(principal, 'undo', { movementId }, options, async (scope) => {
       const { tx } = scope;
       // The second of two undos waits here, then finds the first one's reversal.
@@ -311,7 +313,7 @@ export class MovementsService {
       const products = new Set(holding.map((row) => row.productId));
       const single = products.size === 1 && (original.result as { total?: number | null }).total !== null;
       return { reversal: { kind, undoesId: original.id }, productId: single ? [...products][0] : undefined, lines };
-    });
+    }, outer);
   }
 
   /** The opposite difference on the same lot, if that much is still there. */
@@ -442,6 +444,15 @@ export class MovementsService {
       { needed: needed.toNumber(), available: available.toNumber(), laterMovementIds: [...new Set(later.map((each) => each.id))] },
       sentence ?? undoRefusal(later, line.assetId !== null, await this.places.timeZoneOf(undoing.tx, line.toPlaceId ?? line.fromPlaceId)),
     );
+  }
+
+  /** Whether anything has happened to this asset that has not been undone. */
+  async hasStandingMovements(tx: Prisma.TransactionClient, assetId: string): Promise<boolean> {
+    const line = await tx.movementLine.findFirst({
+      where: { assetId, movement: { undoesId: null, undoneBy: { is: null } } },
+      select: { id: true },
+    });
+    return line !== null;
   }
 
   /** Whether a disposal of this asset still stands. */

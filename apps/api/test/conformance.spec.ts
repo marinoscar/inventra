@@ -35,6 +35,7 @@ import { Prisma } from '@prisma/client';
 // Fills the registries: the platform's entries, then the app's.
 import '../src/platform/registrations';
 import { AppModule } from '../src/app.module';
+import { CAPTURE_RAW_SQL } from '../src/domain/capture/capture.raw-sql';
 import { CATALOG_RAW_SQL } from '../src/domain/catalog/catalog.raw-sql';
 import { EVIDENCE_RAW_SQL } from '../src/domain/evidence/evidence.raw-sql';
 import { PLACES_RAW_SQL } from '../src/domain/places/places.raw-sql';
@@ -122,7 +123,7 @@ runPlatformConformance({
       policies: userOwnedModelRegistry.list(),
       // The raw SQL of every slice's code that is in the tree, enabled or not
       // (the scan reads every file under src/), each argued (`ApiSlice.rawSql`).
-      rawSqlAllowlist: [...Object.values(ALL_SLICES).flatMap((slice) => slice.rawSql ?? []), ...PLACES_RAW_SQL, ...CATALOG_RAW_SQL, ...STOCK_RAW_SQL, ...EVIDENCE_RAW_SQL],
+      rawSqlAllowlist: [...Object.values(ALL_SLICES).flatMap((slice) => slice.rawSql ?? []), ...PLACES_RAW_SQL, ...CATALOG_RAW_SQL, ...STOCK_RAW_SQL, ...EVIDENCE_RAW_SQL, ...CAPTURE_RAW_SQL],
       registerIn: 'src/notes/notes.ownership.ts (or your module\'s own *.ownership.ts)',
     },
     // Every route reachable from AppModule declares @Auth() or @Public(), and

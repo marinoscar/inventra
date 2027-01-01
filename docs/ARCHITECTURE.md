@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo). The other contexts are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo), `evidence`, and `capture`'s sessions and proposals with accept and undo (identification is not built yet). The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 
@@ -43,6 +43,14 @@ When a lower context needs an answer from a higher one, it declares a port and t
 Clients hold no business rules. The agent has no other way to write, and no SQL tool. Assistants that connect through MCP use the same tools and the same rules.
 
 A person confirms what the agent proposes. The exception is a clear move: the person asked for it in that message, one item and one place fit, and it can be undone. Code checks this, not the model.
+
+## From a photo to an item
+
+`capture` keeps what a photo may show apart from inventory. `POST /api/captures` records the photos and enqueues `capture.identify` in one transaction; the job hands proposals to `CaptureResults`, which writes them only while the capture is `processing`. A person corrects, answers or rejects them; the allowed changes of state are one table (`proposal-state.ts`).
+
+Accepting is one transaction with an `Idempotency-Key`: `capture` creates products, assets and stock and links the photo only through the catalog, stock and evidence commands, which join its transaction. Fields the person did not change are recorded `inferred`. Undoing an accept reverses its movements and archives the assets and products it created (nothing is deleted), and is refused once an asset has moved.
+
+Deleting a photo deletes the capture's rows for it, and what was read from it with them.
 
 ## Where AI stops
 

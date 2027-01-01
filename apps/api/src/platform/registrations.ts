@@ -12,6 +12,7 @@ import {
 } from '@marinoscar/platform-api/manifest';
 
 import { DOCUMENT_MODEL_OWNERSHIP, DOCUMENT_USER_OWNED_MODELS } from '../documents/documents.ownership';
+import { CAPTURE_MODEL_OWNERSHIP, CAPTURE_USER_OWNED_MODELS } from '../domain/capture/capture.ownership';
 import { CATALOG_MODEL_OWNERSHIP, CATALOG_USER_OWNED_MODELS } from '../domain/catalog/catalog.ownership';
 import { EVIDENCE_MODEL_OWNERSHIP, EVIDENCE_USER_OWNED_MODELS } from '../domain/evidence/evidence.ownership';
 import { PLACES_MODEL_OWNERSHIP, PLACES_USER_OWNED_MODELS } from '../domain/places/places.ownership';
@@ -27,6 +28,7 @@ registerPlatformUserOwnedModels([
   ...CATALOG_USER_OWNED_MODELS,
   ...STOCK_USER_OWNED_MODELS,
   ...EVIDENCE_USER_OWNED_MODELS,
+  ...CAPTURE_USER_OWNED_MODELS,
 ]);
 registerPlatformModelOwnership([
   ...APP_MODEL_OWNERSHIP,
@@ -35,4 +37,5 @@ registerPlatformModelOwnership([
   ...CATALOG_MODEL_OWNERSHIP,
   ...STOCK_MODEL_OWNERSHIP,
   ...EVIDENCE_MODEL_OWNERSHIP,
+  ...CAPTURE_MODEL_OWNERSHIP,
 ]);

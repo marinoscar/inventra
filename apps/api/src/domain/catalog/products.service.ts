@@ -8,7 +8,7 @@ import { AssetsService } from './assets.service';
 import { catalogConflict, productNotFound } from './catalog.errors';
 import { productAttributes, readAttributes } from './categories';
 import { inHousehold, lockProduct, nextStamp } from './catalog.scope';
-import { FactsService, type FactWrite } from './facts.service';
+import { FactsService, suggesting, type FactWrite } from './facts.service';
 import { given, written } from './fields';
 import { HoldingsRegistry } from './holdings';
 import type { CreateProductInput, ListProductsQueryDto, UpdateProductInput } from './products.schemas';
@@ -119,7 +119,13 @@ export class ProductsService {
     });
   }
 
-  create(principal: Principal, input: CreateProductInput, tx?: Prisma.TransactionClient): Promise<ProductView> {
+  /** `suggested`: the fields nobody confirmed, such as an accepted proposal's untouched ones. */
+  create(
+    principal: Principal,
+    input: CreateProductInput,
+    tx?: Prisma.TransactionClient,
+    { suggested }: { suggested?: ReadonlySet<string> } = {},
+  ): Promise<ProductView> {
     return this.coded(() =>
       inHousehold(
         this.prisma,
@@ -138,7 +144,7 @@ export class ProductsService {
             ...given(input, FACT_FIELDS),
             ...given(attributeFields(attributes), Object.keys(attributeFields(attributes))),
           ];
-          await this.facts.record(own, { orgId, userId: principal.userId }, { productId: id }, writes, 'stated');
+          await this.facts.record(own, { orgId, userId: principal.userId }, { productId: id }, suggesting(writes, suggested), 'stated');
           return this.find(own, id);
         },
         tx,
@@ -192,6 +198,7 @@ export class ProductsService {
     productId: string,
     archived: boolean,
     { keepStock = false }: { keepStock?: boolean } = {},
+    outer?: Prisma.TransactionClient,
   ): Promise<ProductView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       await lockProduct(tx, productId, 'update');
@@ -206,7 +213,12 @@ export class ProductsService {
         data: { archivedAt: archived ? new Date() : null, updatedAt: nextStamp(product.updatedAt) },
       });
       return this.find(tx, product.id);
-    });
+    }, outer);
+  }
+
+  /** Id, name and archive state of these products, for another context's screens. */
+  brief(tx: Prisma.TransactionClient, ids: readonly string[]) {
+    return tx.product.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, archivedAt: true } });
   }
 
   private async find(tx: Prisma.TransactionClient, id: string): Promise<ProductView> {
