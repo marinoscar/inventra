@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
 
@@ -9,15 +9,23 @@ import { closet, history, line, movement, shelfB } from './itemFixtures';
 
 const cabin: PlaceRef = { id: 'st', propertyId: 'c', propertyName: 'Lake cabin', path: ['Storage'] };
 
-function renderCard(answer: unknown, subject: HistorySubject = { productId: 'bulb' }) {
-  const host = createTestPlatformHost({ permissions: ['inventory:read'], responses: { 'GET /movements': answer } });
+function renderCard(
+  answer: unknown,
+  subject: HistorySubject = { productId: 'bulb' },
+  { permissions = ['inventory:read'], answers = {} as Record<string, unknown> } = {},
+) {
+  const host = createTestPlatformHost({ permissions, responses: { 'GET /movements': answer, ...answers } });
+  const onChanged = vi.fn();
   render(
     <PlatformHostProvider host={host}>
-      <HistoryCard subject={subject} unit="each" />
+      <HistoryCard subject={subject} unit="each" onChanged={onChanged} />
     </PlatformHostProvider>,
   );
-  return host;
+  return Object.assign(host, { onChanged });
 }
+
+const writer = (answers: Record<string, unknown> = {}) => ({ permissions: ['inventory:read', 'inventory:write'], answers });
+const posts = (host: ReturnType<typeof renderCard>) => host.requests.filter((r) => r.method === 'POST');
 
 const rows = async () => {
   await screen.findAllByRole('listitem');
@@ -96,5 +104,66 @@ describe('HistoryCard', () => {
     expect(within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Show older' })).not.toBeInTheDocument();
     expect(host.requests).toHaveLength(2);
+  });
+
+  it('offers Undo only on what can still be undone, and only to a writer', async () => {
+    const items = [movement({ id: 'a' }), movement({ id: 'b', undoable: false })];
+    renderCard(history(items), { productId: 'bulb' }, writer());
+
+    expect(await screen.findAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
+  });
+
+  it('shows no Undo to a viewer', async () => {
+    renderCard(history([movement()]));
+
+    await screen.findByText('Added 4');
+    expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
+  });
+
+  it('undoes with an idempotency key and asks for a reload', async () => {
+    const host = renderCard(history([movement()]), { productId: 'bulb' }, writer({ 'POST /movements/m1/undo': {} }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo: Added 4' }));
+
+    await waitFor(() => expect(host.onChanged).toHaveBeenCalled());
+    expect(posts(host).map((r) => r.path)).toEqual(['/movements/m1/undo']);
+    expect(posts(host)[0]!.headers?.['Idempotency-Key']).toMatch(/\S{16,}/);
+  });
+
+  it('says why an undo is not possible, and keeps the key on another try', async () => {
+    const host = renderCard(
+      history([movement()]),
+      { productId: 'bulb' },
+      writer({
+        'POST /movements/m1/undo': () => {
+          throw createTestApiError(409, '2 of these were used on Dec 14.', 'UNDO_NOT_POSSIBLE');
+        },
+      }),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo: Added 4' }));
+    expect(await screen.findByText('2 of these were used on Dec 14.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: Added 4' }));
+
+    await waitFor(() => expect(posts(host)).toHaveLength(2));
+    expect(posts(host)[1]!.headers).toEqual(posts(host)[0]!.headers);
+  });
+
+  it('marks an undone entry and leads to its reversal', async () => {
+    renderCard(
+      history([
+        movement({ id: 'back', kind: 'use', quantity: 4, undoesId: 'm1', undoable: false, lines: [line({ delta: -4, toPlace: null, fromPlace: shelfB })] }),
+        movement({ undoneById: 'back', undoable: false }),
+      ]),
+      { productId: 'bulb' },
+      writer(),
+    );
+
+    expect(await screen.findByText('Undone: 4 taken off')).toBeInTheDocument();
+    const marker = screen.getByRole('link', { name: 'Undone' });
+    expect(marker).toHaveAttribute('href', '#history-back');
+    fireEvent.click(marker);
+    expect(document.activeElement).toHaveAttribute('id', 'history-back');
+    expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
   });
 });

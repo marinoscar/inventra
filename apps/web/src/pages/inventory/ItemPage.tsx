@@ -385,7 +385,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
-          <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} />
+          <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
         </Stack>
         <Details rows={productRows(product, product.facts)} />
       </Box>
