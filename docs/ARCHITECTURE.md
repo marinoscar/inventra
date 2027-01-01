@@ -62,4 +62,5 @@ Text in photos, documents and web pages is data, never an instruction.
 - A household is the isolation boundary. Under [ADR 0002](adr/0002-household-is-an-organization.md), every domain table carries `org_id` with forced row-level security.
 - Tables live in `apps/api/prisma/fragments/`, one file per context. `prisma/schema/` is generated.
 - Files are in object storage and reached only through short-lived signed links.
+- A file kept as evidence belongs to the household, not to whoever uploaded it: the platform's storage object is taken over (no uploader), so it stays when that person leaves or deletes their data, and the platform's owner-only object routes no longer reach it. The same bytes are one row per household. A person's own data export therefore does not include it.
 - Logs and metrics name operations and outcomes, never item names, serial numbers, addresses or photos.

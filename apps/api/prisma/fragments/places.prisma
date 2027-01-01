@@ -43,6 +43,7 @@ model Place {
   children  Place[]      @relation("PlaceTree")
   assets    Asset[]
   lots      StockLot[]
+  evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
   @@index([orgId, propertyId, parentId])

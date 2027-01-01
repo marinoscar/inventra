@@ -14,6 +14,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Movement | One recorded change to lots or assets: receive, use, move, adjust or dispose, with a line for each one it changed. Screens call it history | Used 2 |
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
+| Evidence link | What one file supports: a product, asset, stock lot, place or movement, with the page, region and field | Page 1 supports the drill's serial number |
 | Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |
 | Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
 | Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
