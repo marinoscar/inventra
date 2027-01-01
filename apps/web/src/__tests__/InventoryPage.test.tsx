@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 
 import { InventoryPage } from '../pages/inventory/InventoryPage';
 import type { InventoryList, InventoryRow } from '../pages/inventory/api';
+import { picture } from './pictureFixtures';
 
 // jsdom lays nothing out, and the table picks its layout from its own width.
 // (The platform's stubs come with its conformance suite and that suite's extra packages.)
@@ -30,7 +31,10 @@ beforeAll(() => {
     },
   );
 });
-beforeEach(() => setContainerWidth(1400));
+beforeEach(() => {
+  setContainerWidth(1400);
+  localStorage.clear();
+});
 
 const row = (extra: Partial<InventoryRow> & Pick<InventoryRow, 'productId' | 'name'>): InventoryRow => ({
   assetId: null,
@@ -289,6 +293,36 @@ describe('InventoryPage', () => {
 
     await screen.findByRole('link', { name: 'AA batteries' });
     expect(address()).toBe('/inventory');
+  });
+
+  it('shows the things as pictures, and remembers the choice', async () => {
+    const drill = row({ productId: 'd', name: 'Cordless drill', picture: picture('drill'), places: [{ id: 'a', path: ['Hillside house', 'Attic'], quantity: 1 }] });
+    const two = row({
+      productId: 'g',
+      name: 'Work gloves',
+      totalQuantity: 2,
+      places: ['Garage', 'Shed'].map((name) => ({ id: name, path: ['Hillside house', name], quantity: 1 })),
+    });
+    renderPage({ answers: { 'GET /inventory': listOf([drill, two]) } });
+    await screen.findByRole('link', { name: 'Cordless drill' });
+    expect(chip('List')).toHaveAttribute('aria-pressed', 'true');
+    // A list thumbnail is the picture itself.
+    expect(screen.getByRole('img', { name: 'Cordless drill' })).toHaveAttribute('srcset', expect.stringContaining('drill-320'));
+
+    fireEvent.click(chip('Pictures'));
+
+    const cards = within(screen.getByRole('list', { name: 'Inventory' })).getAllByRole('listitem');
+    expect(cards.map((each) => each.textContent)).toEqual(['Cordless drillAttic1', 'Work gloves2 places2']);
+    expect(within(cards[0]!).getByRole('link', { name: 'Cordless drill' })).toHaveAttribute('href', '/inventory/products/d');
+    expect(chip('Pictures')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens as pictures again on this device', async () => {
+    localStorage.setItem('inventra.inventory.view', 'pictures');
+    renderPage();
+
+    expect(await screen.findByRole('list', { name: 'Inventory' })).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 
   it('offers no adding to a reader', async () => {
