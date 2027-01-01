@@ -1,0 +1,88 @@
+import { Alert, Box, Breadcrumbs, Button, Link, Paper, Stack, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+
+import { PLACE_KINDS, type Place, type Property } from './api';
+import { placesLabel, propertyUrl } from './tree';
+
+export interface PlaceActions {
+  addInside: (place: Place) => void;
+  rename: (place: Place) => void;
+  move: (place: Place) => void;
+  archive: (place: Place) => void;
+  restore: (place: Place) => void;
+  remove: (place: Place) => void;
+}
+
+export interface PlaceDetailProps {
+  property: Property;
+  place: Place;
+  /** The place's ancestors, top first. */
+  ancestors: Place[];
+  /** Archived itself or inside something archived (or the property is). */
+  archived: boolean;
+  canWrite: boolean;
+  actions: PlaceActions;
+  /** The page's heading level for the name: 1 on a phone, 2 beside the tree. */
+  headingLevel: 1 | 2;
+}
+
+const action = { minHeight: 44 } as const;
+
+/** One place: name, path, counts and actions. */
+export function PlaceDetail({ property, place, ancestors, archived, canWrite, actions, headingLevel }: PlaceDetailProps) {
+  return (
+    <Paper component="section" variant="outlined" aria-label={place.name} sx={{ p: 2, borderRadius: 3 }}>
+      <Stack spacing={1.5}>
+        <Box>
+          <Typography variant={headingLevel === 1 ? 'h4' : 'h5'} component={headingLevel === 1 ? 'h1' : 'h2'} sx={{ overflowWrap: 'anywhere' }}>
+            {place.name}
+          </Typography>
+          <Breadcrumbs aria-label="Path" separator="›" sx={{ overflowWrap: 'anywhere' }}>
+            <Link component={RouterLink} to={propertyUrl(property.id)}>
+              {property.name}
+            </Link>
+            {ancestors.map((ancestor) => (
+              <Link key={ancestor.id} component={RouterLink} to={propertyUrl(property.id, ancestor.id)}>
+                {ancestor.name}
+              </Link>
+            ))}
+            <Typography aria-current="page">{place.name}</Typography>
+          </Breadcrumbs>
+          <Typography color="text.secondary">
+            {PLACE_KINDS[place.kind]}. {placesLabel(place.contents.places)} inside.
+          </Typography>
+        </Box>
+        {archived && (
+          <Alert severity="info">{place.archivedAt ? 'This place is archived.' : 'This place is inside something archived.'}</Alert>
+        )}
+        {canWrite && (
+          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }} role="group" aria-label="Place actions">
+            {!archived && (
+              <Button variant="contained" sx={action} onClick={() => actions.addInside(place)}>
+                Add place inside
+              </Button>
+            )}
+            <Button variant="outlined" sx={action} onClick={() => actions.rename(place)}>
+              Rename
+            </Button>
+            <Button variant="outlined" sx={action} onClick={() => actions.move(place)}>
+              Move
+            </Button>
+            {place.archivedAt ? (
+              <Button variant="outlined" sx={action} onClick={() => actions.restore(place)}>
+                Restore
+              </Button>
+            ) : (
+              <Button variant="outlined" sx={action} onClick={() => actions.archive(place)}>
+                Archive
+              </Button>
+            )}
+            <Button variant="text" color="error" sx={action} onClick={() => actions.remove(place)}>
+              Delete
+            </Button>
+          </Stack>
+        )}
+      </Stack>
+    </Paper>
+  );
+}

@@ -23,7 +23,7 @@ export const NAVIGATION: ShellNavigation<'ask' | 'inventory' | 'properties' | 's
     // Money, Projects, Documents, Inbox) only when its epic ships something real.
     { key: 'ask', label: 'Ask', compactLabel: 'Ask', Icon: ChatBubbleOutlineIcon, path: '/' },
     { key: 'inventory', label: 'Inventory', compactLabel: 'Inventory', Icon: Inventory2OutlinedIcon, path: '/inventory' },
-    { key: 'properties', label: 'Properties', compactLabel: 'Properties', Icon: HomeWorkOutlinedIcon, path: '/properties' },
+    { key: 'properties', label: 'Properties', compactLabel: 'Properties', Icon: HomeWorkOutlinedIcon, path: '/properties', permission: 'places:read' },
     { key: 'settings', label: 'Settings', compactLabel: 'Settings', Icon: SettingsIcon, path: '/settings' },
     {
       key: 'console',
