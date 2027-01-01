@@ -200,6 +200,20 @@ export class PlacesService implements OnModuleInit {
     await this.destination(tx, place.propertyId, id);
   }
 
+  /**
+   * The ids of a property's places, or of a place and everything inside it (both:
+   * only the part in that property). Empty for ids the household does not have.
+   */
+  async within(tx: Prisma.TransactionClient, { propertyId, placeId }: { propertyId?: string; placeId?: string }): Promise<string[]> {
+    const start = placeId ? await tx.place.findUnique({ where: { id: canonical(placeId) }, select: { id: true, propertyId: true } }) : null;
+    if (placeId && (!start || (propertyId && start.propertyId !== canonical(propertyId)))) return [];
+    const rows = await tx.place.findMany({
+      where: { propertyId: start?.propertyId ?? propertyId },
+      select: { id: true, parentId: true },
+    });
+    return start ? branchIds(rows, start.id) : rows.map((row) => row.id);
+  }
+
   /** Where each of these places is, by name, for another context's screens. */
   async locate(tx: Prisma.TransactionClient, placeIds: readonly string[]) {
     const properties = await tx.property.findMany({
