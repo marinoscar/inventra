@@ -12,6 +12,8 @@ Update a running server from the web app, the terminal or the API. All three do 
 2. **Update…** asks for the version and options, then for the word `UPDATE`.
 3. The page follows every step. Around the restart it reconnects by itself.
 
+**The version number.** Leave it empty and Inventra picks the next one: the middle number goes up when the update brings a new feature, otherwise the last one. The first number changes only when you type it. A number you type must be above both the published version and the one the server runs. It is checked as soon as you enter it, here and in the terminal screens, and a wrong one shows the number to use.
+
 **Back up the database first** is on by default and needs file storage to be set up. Until it is, turn it off and make your own copy if there is data you care about.
 
 If an update fails, **Roll back** starts a new update to the previous commit. It brings back the code, not the database: migrations are not undone.
