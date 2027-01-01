@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 
 /** One CLI run in its own tmux server: `keys` are typed one by one, then the screen is read. */
-async function capture({ name, args = [], keys = [], columns = 84, rows = 32, loggedIn = false, wait = 1500 }) {
+async function capture({ name, args = [], keys = [], columns = 84, rows = 32, loggedIn = false, wait = 1500, lines }) {
   const home = mkdtempSync(join(tmpdir(), 'cli-screens-'));
   const socket = `cli-screens-${process.pid}-${name}`;
   const tmux = (...a) => execFileSync('tmux', ['-L', socket, ...a], { encoding: 'utf8' });
@@ -104,7 +104,7 @@ async function capture({ name, args = [], keys = [], columns = 84, rows = 32, lo
       tmux('send-keys', key);
       await sleep(400);
     }
-    return tmux('capture-pane', '-e', '-p');
+    return tmux('capture-pane', '-e', '-p').split('\n').slice(0, lines).join('\n');
   } finally {
     try {
       tmux('kill-server');
@@ -122,7 +122,7 @@ const SCREENS = [
   { name: 'deploy', title: `${cliName}, Deploy`, keys: ['1', '1'] },
   { name: 'narrow', title: cliName, columns: 44 },
   { name: 'help', title: `${cliName} --help`, args: ['--help'], rows: 44 },
-  { name: 'doctor', title: `${cliName} deploy doctor`, args: ['deploy', 'doctor'], columns: 100, rows: 80, wait: 8000 },
+  { name: 'doctor', title: `${cliName} deploy doctor`, args: ['deploy', 'doctor'], columns: 110, rows: 80, wait: 8000, lines: 33 },
 ];
 
 const browser = await chromium.launch();

@@ -40,7 +40,7 @@ describe('the source of an install', () => {
 });
 
 describe('the terminal UI folder', () => {
-  const folder = (...files: string[]) => uiFolder('app-a', '/cli', '/apps', (path) => files.includes(path));
+  const folder = (...files: string[]) => uiFolder('app-a', '/cli', '/apps', (path) => files.includes(String(path)));
   const template = '/cli/infra/compose/.env.example';
 
   it('is the CLI’s own checkout until this app is installed', () => {

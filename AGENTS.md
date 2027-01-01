@@ -71,7 +71,7 @@ npm run build
 cd apps/api && npm run db:compose      # after editing a fragment in apps/api/prisma/fragments/; then prisma:generate
 ```
 
-Run the dev stack with the Compose commands in README, "Run it". Use the `npm run prisma:*` scripts, never bare `npx prisma`.
+Run the dev stack with the Compose commands in README, "Run it on your machine". Use the `npm run prisma:*` scripts, never bare `npx prisma`.
 
 ## Commits
 
