@@ -77,6 +77,8 @@ Rules this shows:
 - Ids are UUIDs. Times are `Timestamptz`. A date without a time (expiry, purchase) is `@db.Date`. An amount is `Decimal @db.Decimal(12, 3)`, never a float.
 - Archive with `archived_at`. Deleting is a separate, explicit act.
 
+The ownership entry is also what puts a table in the household's export and in its removal; `test/architecture/domain-models-registered.spec.ts` names a table without one. Also add the table to what `test/evidence/household-data.ts` makes, so the export and removal tests cover its rows. A stored file, including a generated one such as a preview, needs a `storage_objects` row with the household's `org_id` and no uploader: removal finds files by that row.
+
 Then, from `apps/api`:
 
 ```bash
