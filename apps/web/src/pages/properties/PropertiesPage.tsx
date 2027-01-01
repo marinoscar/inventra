@@ -376,7 +376,12 @@ export function PropertiesPage() {
   const contents = place && viewer.hasPermission('inventory:read') && (
     <>
       <PlaceContents key={place.id} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
-      <PlaceEvidence key={`files-${place.id}`} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
+      <PlaceEvidence
+        key={`files-${place.id}`}
+        place={place}
+        archived={propertyArchived || archivedIds.has(place.id)}
+        onChanged={() => reload()}
+      />
     </>
   );
 

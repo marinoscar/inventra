@@ -111,6 +111,84 @@ describe('useUploadQueue', () => {
     expect(sent('POST', '/storage/objects/upload/init')).toHaveLength(1);
   });
 
+  it('asks again without reading the object when the answer to the record was lost', async () => {
+    let attempts = 0;
+    let reads = 0;
+    const { parts, queue, statuses, sent } = setup(
+      {},
+      {
+        // Once recorded, the object is no longer the uploader's to read.
+        'GET /storage/objects/o1': () => {
+          reads += 1;
+          if (attempts > 0) throw createTestApiError(403, 'Not yours');
+          return { id: 'o1', status: 'ready' };
+        },
+        'POST /evidence': () => {
+          attempts += 1;
+          if (attempts === 1) throw new Error('offline');
+          return { id: 'e1', kind: 'photo', mimeType: 'image/jpeg', duplicate: true };
+        },
+      },
+    );
+    act(() => queue().add(files(1)));
+    await waitFor(() => expect(parts.calls).toHaveLength(1));
+    await act(async () => parts.calls[0].finish());
+    await waitFor(() => expect(statuses()).toEqual(['failed']));
+    const readsBefore = reads;
+
+    act(() => queue().retry(queue().items[0].id));
+    await waitFor(() => expect(statuses()).toEqual(['saved']));
+    expect(reads).toBe(readsBefore);
+    expect(sent('POST', '/evidence')).toHaveLength(2);
+    expect(parts.calls).toHaveLength(1);
+  });
+
+  it('sends the file again when the object was removed as a copy', async () => {
+    let attempts = 0;
+    const { parts, queue, statuses, sent } = setup(
+      {},
+      {
+        'POST /evidence': () => {
+          attempts += 1;
+          if (attempts === 1) throw createTestApiError(502, 'Bad gateway');
+          if (attempts === 2) throw createTestApiError(404, 'File not found');
+          return { id: 'e1', kind: 'photo', mimeType: 'image/jpeg', duplicate: true };
+        },
+      },
+    );
+    act(() => queue().add(files(1)));
+    await waitFor(() => expect(parts.calls).toHaveLength(1));
+    await act(async () => parts.calls[0].finish());
+    await waitFor(() => expect(statuses()).toEqual(['failed']));
+
+    act(() => queue().retry(queue().items[0].id));
+    await waitFor(() => expect(parts.calls).toHaveLength(2));
+    await act(async () => parts.calls[1].finish());
+    await waitFor(() => expect(statuses()).toEqual(['saved']));
+    expect(sent('POST', '/evidence').map((r) => (r.body as { storageObjectId: string }).storageObjectId)).toEqual(['o1', 'o1', 'o2']);
+  });
+
+  it.each([
+    ['removes an uploaded file that was refused', () => createTestApiError(400, 'No', 'EVIDENCE_TYPE_NOT_ALLOWED'), 1],
+    ['keeps one that may be recorded', () => createTestApiError(500, 'Something went wrong'), 0],
+  ])('on leaving, %s', async (_name, failure, removals) => {
+    const { parts, queue, statuses, sent, hook } = setup(
+      {},
+      {
+        'POST /evidence': () => {
+          throw failure();
+        },
+      },
+    );
+    act(() => queue().add(files(1)));
+    await waitFor(() => expect(parts.calls).toHaveLength(1));
+    await act(async () => parts.calls[0].finish());
+    await waitFor(() => expect(statuses()).toEqual(['failed']));
+
+    hook.unmount();
+    expect(sent('DELETE', '/storage/objects/o1')).toHaveLength(removals);
+  });
+
   it('links what it saved, and is not saved until the link is made', async () => {
     let linked = false;
     const { parts, queue, statuses, sent } = setup(
