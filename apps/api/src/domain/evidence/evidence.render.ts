@@ -12,6 +12,12 @@ export type PreviewSize = (typeof PREVIEW_SIZES)[number];
  */
 export const THUMBNAIL_BUDGET_BYTES = 28_000;
 /**
+ * The largest picture that is decoded: above the 48 to 64 megapixel photos of
+ * phones, far below what a small crafted file could claim. A larger one is kept
+ * without small versions.
+ */
+export const MAX_INPUT_PIXELS = 80_000_000;
+/**
  * A card shows the 960: 50 of them stay under 10.5 MB, whatever is in the
  * photos (square noise is just under this at the lowest quality). An ordinary
  * photo is far below it and keeps the first quality.
@@ -53,7 +59,7 @@ export async function renderPicture(bytes: Buffer, maxSide = Infinity): Promise<
   if (Math.max(storedWidth!, storedHeight!) > maxSide) throw new Error(`Larger than ${maxSide} px a side`);
 
   // `rotate()` with no angle applies the EXIF orientation. WebP output carries no metadata.
-  const decoded = await sharp(bytes, { failOn: 'error' })
+  const decoded = await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .resize({ width: PREVIEW_SIZES[2], height: PREVIEW_SIZES[2], fit: 'inside', withoutEnlargement: true })
     .toColourspace('srgb')

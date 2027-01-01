@@ -7,15 +7,20 @@ import {
   type StorageObject,
 } from '@marinoscar/platform-api/storage';
 
-import { EvidenceFiles, type StoredFile } from './evidence.files';
+import { EVIDENCE_MAX_BYTES, EvidenceFiles, type StoredFile } from './evidence.files';
+import { SNIFF_BYTES, sniffMimeType } from './evidence.sniff';
 
-/** What an upload may be declared as and still be a photo. The register command reads the bytes whatever was declared. */
+/** What an upload may be declared as and still be a photo. The bytes decide. */
 const DECLARED_PHOTO = /^(image\/|application\/octet-stream$)/i;
 
 /**
  * Removes location data from every uploaded photo before the upload is `ready`,
  * so also when the browser did not redraw it. Required, not optional: an upload
  * whose location cannot be removed fails.
+ *
+ * Only what the bytes say is a JPEG, PNG, WebP or HEIC, and could be kept as
+ * evidence (25 MB), is read whole or rewritten. Anything else passes untouched:
+ * it is another feature's file.
  */
 @Injectable()
 export class EvidenceLocationProcessor implements ObjectProcessor, OnModuleInit {
@@ -36,7 +41,14 @@ export class EvidenceLocationProcessor implements ObjectProcessor, OnModuleInit 
   }
 
   async process(object: StorageObject): Promise<ObjectProcessorResult> {
-    const removed = await this.files.stripLocation(object as StoredFile);
-    return { success: true, metadata: { removed } };
+    return { success: true, metadata: { removed: await this.strip(object) } };
+  }
+
+  private async strip(object: StorageObject): Promise<boolean> {
+    // Too large to be evidence, which `register` refuses.
+    if (object.size > BigInt(EVIDENCE_MAX_BYTES)) return false;
+    const file = object as StoredFile;
+    const type = sniffMimeType(await this.files.head(file, SNIFF_BYTES));
+    return type?.startsWith('image/') ? this.files.stripLocation(file) : false;
   }
 }

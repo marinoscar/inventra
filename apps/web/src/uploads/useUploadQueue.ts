@@ -59,10 +59,16 @@ interface Job {
   file: File;
   prepared?: PreparedFile;
   objectId?: string;
-  /** The record may exist although no answer arrived: never delete the object then. */
+  /**
+   * The record may exist: asked for, and no answer that says otherwise. The
+   * object then belongs to the API, so it is neither read nor deleted.
+   */
   maybeRecorded?: boolean;
   evidence?: Evidence;
 }
+
+/** Whether the API cannot have taken over the uploaded object, so it is still ours to delete. */
+const unrecorded = (job: Job) => Boolean(job.objectId) && !job.evidence && !job.maybeRecorded;
 
 export const LEAVE_QUESTION = 'Some uploads are not saved. Leave and stop them?';
 
@@ -131,48 +137,60 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
       const job = jobs.current.get(id)!;
       const { kind = 'photo', documentKind = 'other', linkTo, prepare = preparePhoto, putPart, readyTimeoutMs = 60_000 } = optionsRef.current;
       const storage = createStorageObjectsClient(api);
-      const discard = () => void (job.objectId && !job.maybeRecorded && storage.remove(job.objectId).catch(() => undefined));
-      try {
-        if (!job.evidence) {
-          job.prepared ??= await prepare(job.file);
-          signal.throwIfAborted();
-          if (!job.objectId) {
-            const uploaded = await uploadObject(storage, job.prepared, {
-              signal,
-              putPart,
-              onProgress: (progress) => !signal.aborted && patch(id, { progress }),
-            });
-            job.objectId = uploaded.id;
-            if (signal.aborted) discard();
-          }
-          signal.throwIfAborted();
-          patch(id, { progress: 100 });
-          // Processing (which removes location data) finishes before the record is made.
-          await storage.waitForReady(await storage.get(job.objectId), { timeoutMs: readyTimeoutMs });
-          signal.throwIfAborted();
-          patch(id, { recording: true });
-          try {
-            job.evidence = await api.post<Evidence>('/evidence', {
-              storageObjectId: job.objectId,
-              kind: job.prepared.mimeType.startsWith('image/') ? kind : documentKind,
-            });
-          } catch (error) {
-            if (!isPlatformApiError(error)) job.maybeRecorded = true;
-            throw error;
-          }
+      const discard = () => void (unrecorded(job) && storage.remove(job.objectId!).catch(() => undefined));
+      const send = async () => {
+        job.prepared ??= await prepare(job.file);
+        signal.throwIfAborted();
+        if (!job.objectId) {
+          const uploaded = await uploadObject(storage, job.prepared, {
+            signal,
+            putPart,
+            onProgress: (progress) => !signal.aborted && patch(id, { progress }),
+          });
+          job.objectId = uploaded.id;
+          if (signal.aborted) discard();
         }
+        signal.throwIfAborted();
+        patch(id, { progress: 100 });
+        // Processing (which removes location data) finishes before the record is
+        // made. After a lost answer the object may no longer be ours to read.
+        if (!job.maybeRecorded) await storage.waitForReady(await storage.get(job.objectId), { timeoutMs: readyTimeoutMs });
+        signal.throwIfAborted();
+        patch(id, { recording: true });
+        const asked = job.maybeRecorded;
+        job.maybeRecorded = true;
+        try {
+          job.evidence = await api.post<Evidence>('/evidence', {
+            storageObjectId: job.objectId,
+            kind: job.prepared.mimeType.startsWith('image/') ? kind : documentKind,
+          });
+        } catch (error) {
+          // A refusal says nothing was recorded; a server or network failure does not.
+          if (isPlatformApiError(error) && error.status < 500) job.maybeRecorded = false;
+          // The object is gone: removed as a copy of a stored file. Send it again.
+          if (asked && isPlatformApiError(error) && error.status === 404) {
+            job.objectId = undefined;
+            patch(id, { recording: false, progress: 0 });
+            return send();
+          }
+          throw error;
+        }
+      };
+      try {
+        if (!job.evidence) await send();
         if (linkTo) {
           patch(id, { recording: true });
-          await api.post(`/evidence/${job.evidence.id}/links`, linkTo);
+          await api.post(`/evidence/${job.evidence!.id}/links`, linkTo);
         }
+        const recorded = job.evidence!;
         // Only a PDF chosen here has a page this browser can draw.
-        if (job.evidence.mimeType === 'application/pdf' && job.evidence.previewState === 'none') {
+        if (recorded.mimeType === 'application/pdf' && recorded.previewState === 'none') {
           patch(id, { recording: true });
-          await sendPdfPreview(api, storage, job.evidence.id, job.file, { signal, putPart, readyTimeoutMs });
+          await sendPdfPreview(api, storage, recorded.id, job.file, { signal, putPart, readyTimeoutMs });
         }
         if (signal.aborted) return;
         patch(id, { status: 'saved', recording: false, evidence: job.evidence });
-        optionsRef.current.onSaved?.(job.evidence, job.file);
+        optionsRef.current.onSaved?.(job.evidence!, job.file);
       } catch (error) {
         if (signal.aborted) return;
         // A file storage could not process is sent again on retry.
@@ -239,7 +257,7 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
         running.current.get(item.id)?.abort();
         running.current.delete(item.id);
         jobs.current.delete(item.id);
-        if (job?.objectId && !job.evidence && !job.maybeRecorded) void storage.remove(job.objectId).catch(() => undefined);
+        if (job && unrecorded(job)) void storage.remove(job.objectId!).catch(() => undefined);
         if (item.previewUrl) URL.revokeObjectURL?.(item.previewUrl);
       }
       commit(itemsRef.current.filter((item) => !ids.includes(item.id)));
@@ -256,11 +274,16 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
   const unsaved = useCallback(() => itemsRef.current.some((item) => item.status !== 'saved'), []);
   useLeaveGuard(unsaved);
 
-  // Leaving stops what is still being sent and frees the previews.
+  // Leaving stops what is still being sent, deletes what was uploaded and never
+  // recorded, and frees the previews.
+  const apiRef = useRef(api);
+  apiRef.current = api;
   useEffect(
     () => () => {
       for (const controller of running.current.values()) controller.abort();
       running.current.clear();
+      const storage = createStorageObjectsClient(apiRef.current);
+      for (const job of jobs.current.values()) if (unrecorded(job)) void storage.remove(job.objectId!).catch(() => undefined);
       for (const item of itemsRef.current) if (item.previewUrl) URL.revokeObjectURL?.(item.previewUrl);
     },
     [],

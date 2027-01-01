@@ -7,7 +7,16 @@ import { useEvidenceCard } from '../inventory/EvidenceCard';
 import type { Place } from './api';
 
 /** The photos and documents of one place. */
-export function PlaceEvidence({ place, archived }: { place: Place & { picture?: PictureData | null }; archived: boolean }) {
+export function PlaceEvidence({
+  place,
+  archived,
+  onChanged,
+}: {
+  place: Place & { picture?: PictureData | null };
+  archived: boolean;
+  /** Reloads the place: a new file or choice may have changed its main picture. */
+  onChanged: () => void | Promise<unknown>;
+}) {
   const { viewer } = usePlatformHost();
   const navigate = useNavigate();
   const canWrite = viewer.hasPermission('inventory:write') && !archived;
@@ -17,13 +26,13 @@ export function PlaceEvidence({ place, archived }: { place: Place & { picture?: 
     picture: place.picture,
     title: place.name,
     canWrite,
-    onChanged: () => {},
+    onChanged: async () => void (await onChanged()),
     onOpenFile: openFile,
   });
   const evidence = useEvidenceCard({
     subject: { key: 'placeId', id: place.id },
     canWrite,
-    onChanged: () => {},
+    onChanged,
     onOpen: (file) => (isDocument(file) ? openFile(file) : pictures.open(file.id)),
   });
   return (
