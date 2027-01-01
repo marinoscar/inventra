@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -29,14 +30,14 @@ import { PlaceDialog } from './PlaceDialog';
 import { PlaceList } from './PlaceList';
 import { PlaceTree } from './PlaceTree';
 import { PropertyDialog } from './PropertyDialog';
-import { childrenOf, isArchived, lineage, placeIndex, placesLabel, propertyUrl } from './tree';
+import { childrenOf, isArchived, labelsUrl, lineage, placeIndex, placesLabel, propertyUrl } from './tree';
 
 type DialogState =
   | { type: 'addProperty' }
   | { type: 'editProperty'; property: Property }
   | { type: 'archiveProperty'; property: Property }
   | { type: 'addPlace'; propertyId: string; parent: Place | null }
-  | { type: 'rename' | 'move' | 'archive' | 'delete'; place: Place };
+  | { type: 'rename' | 'move' | 'archive' | 'delete' | 'replaceLabel'; place: Place };
 
 type PlacesState = { propertyId: string; items?: Place[]; error?: string };
 
@@ -96,6 +97,8 @@ export function PropertiesPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** The place whose label was just replaced: its new one still has to be printed. */
+  const [relabelled, setRelabelled] = useState<Place | null>(null);
 
   const loadProperties = useCallback(async () => {
     setLoadError(null);
@@ -130,6 +133,7 @@ export function PropertiesPage() {
 
   useEffect(() => {
     setActionError(null);
+    setRelabelled(null);
     if (openId) void loadPlaces(openId);
   }, [openId, loadPlaces]);
 
@@ -189,6 +193,7 @@ export function PropertiesPage() {
     archive: (target) => setDialog({ type: 'archive', place: target }),
     restore: (target) => void restore(() => client.restorePlace(api, target.id)),
     remove: (target) => setDialog({ type: 'delete', place: target }),
+    replaceLabel: (target) => setDialog({ type: 'replaceLabel', place: target }),
   };
 
   const addProperty = canWrite && (
@@ -284,6 +289,19 @@ export function PropertiesPage() {
           }}
         />
       )}
+      {dialog?.type === 'replaceLabel' && (
+        <ConfirmDialog
+          title={`Replace the label for ${dialog.place.name}?`}
+          text="A new code is made and the printed label stops working. Print the new one and stick it on."
+          confirmLabel="Replace label"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await client.replaceLabel(api, dialog.place.id);
+            setRelabelled(dialog.place);
+            await closeAndReload();
+          }}
+        />
+      )}
       {dialog?.type === 'delete' && (
         <ConfirmDialog
           title={`Delete ${dialog.place.name}?`}
@@ -364,33 +382,34 @@ export function PropertiesPage() {
           {PROPERTY_KINDS[property.kind]}.{isPhone ? '' : ` ${placesLabel(property.placeCount)}.`}
         </Typography>
       </Box>
-      {/* The property's actions. A new one (printing labels, #19) goes before "Add place". */}
-      {canWrite && (
-        <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }} role="group" aria-label="Property actions">
+      {/* The property's actions. Printing needs reading only; the rest needs places:write. */}
+      <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }} role="group" aria-label="Property actions">
+        {canWrite && (
           <Button variant="outlined" sx={action} onClick={() => setDialog({ type: 'editProperty', property })}>
             Edit property
           </Button>
-          {propertyArchived ? (
+        )}
+        {canWrite &&
+          (propertyArchived ? (
             <Button variant="outlined" sx={action} onClick={() => void restore(() => client.restoreProperty(api, property.id))}>
               Restore property
             </Button>
           ) : (
-            <>
-              <Button variant="outlined" sx={action} onClick={() => setDialog({ type: 'archiveProperty', property })}>
-                Archive property
-              </Button>
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                sx={action}
-                onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}
-              >
-                Add place
-              </Button>
-            </>
-          )}
-        </Stack>
-      )}
+            <Button variant="outlined" sx={action} onClick={() => setDialog({ type: 'archiveProperty', property })}>
+              Archive property
+            </Button>
+          ))}
+        {all.length > 0 && (
+          <Button variant="outlined" startIcon={<PrintOutlinedIcon />} component={RouterLink} to={labelsUrl(property.id, place?.id)} sx={action}>
+            Print place labels
+          </Button>
+        )}
+        {canWrite && !propertyArchived && (
+          <Button variant="contained" startIcon={<AddIcon />} sx={action} onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}>
+            Add place
+          </Button>
+        )}
+      </Stack>
     </Box>
   );
 
@@ -432,6 +451,14 @@ export function PropertiesPage() {
         </Alert>
       )}
       {propertyArchived && <Alert severity="info">This property is archived.</Alert>}
+      {relabelled && (
+        <Alert severity="success" onClose={() => setRelabelled(null)}>
+          {relabelled.name} has a new label and the old one no longer works.{' '}
+          <Link component={RouterLink} to={labelsUrl(relabelled.propertyId, relabelled.id, true)}>
+            Print it
+          </Link>
+        </Alert>
+      )}
     </>
   );
 

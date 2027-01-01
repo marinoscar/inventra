@@ -2,7 +2,7 @@ import { Alert, Box, Breadcrumbs, Button, Link, Paper, Stack, Typography } from 
 import { Link as RouterLink } from 'react-router-dom';
 
 import { PLACE_KINDS, type Place, type Property } from './api';
-import { placesLabel, propertyUrl } from './tree';
+import { labelsUrl, placesLabel, propertyUrl } from './tree';
 
 export interface PlaceActions {
   addInside: (place: Place) => void;
@@ -11,6 +11,7 @@ export interface PlaceActions {
   archive: (place: Place) => void;
   restore: (place: Place) => void;
   remove: (place: Place) => void;
+  replaceLabel: (place: Place) => void;
 }
 
 export interface PlaceDetailProps {
@@ -55,6 +56,14 @@ export function PlaceDetail({ property, place, ancestors, archived, canWrite, ac
         {archived && (
           <Alert severity="info">{place.archivedAt ? 'This place is archived.' : 'This place is inside something archived.'}</Alert>
         )}
+        {/* A phone's place screen has no property header, so printing is offered here too (reading is enough). */}
+        {headingLevel === 1 && (
+          <Box>
+            <Button variant="outlined" component={RouterLink} to={labelsUrl(property.id, place.id)} sx={action}>
+              Print labels
+            </Button>
+          </Box>
+        )}
         {canWrite && (
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }} role="group" aria-label="Place actions">
             {!archived && (
@@ -77,6 +86,9 @@ export function PlaceDetail({ property, place, ancestors, archived, canWrite, ac
                 Archive
               </Button>
             )}
+            <Button variant="outlined" sx={action} onClick={() => actions.replaceLabel(place)}>
+              Replace this label
+            </Button>
             <Button variant="text" color="error" sx={action} onClick={() => actions.remove(place)}>
               Delete
             </Button>
