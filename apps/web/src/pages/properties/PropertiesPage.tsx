@@ -27,6 +27,7 @@ import { errorMessage } from './errors';
 import { MovePlaceDialog } from './MovePlaceDialog';
 import { PlaceContents } from './PlaceContents';
 import { PlaceDetail, type PlaceActions } from './PlaceDetail';
+import { PlaceEvidence } from './PlaceEvidence';
 import { PlaceDialog } from './PlaceDialog';
 import { PlaceList } from './PlaceList';
 import { PlaceTree } from './PlaceTree';
@@ -373,7 +374,10 @@ export function PropertiesPage() {
     />
   );
   const contents = place && viewer.hasPermission('inventory:read') && (
-    <PlaceContents key={place.id} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
+    <>
+      <PlaceContents key={place.id} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
+      <PlaceEvidence key={`files-${place.id}`} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
+    </>
   );
 
   const propertyHeader = (

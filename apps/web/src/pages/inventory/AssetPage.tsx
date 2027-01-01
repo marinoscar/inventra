@@ -1,21 +1,24 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Container, Link, Stack } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
+import { isDocument, type Evidence } from '../../pictures/api';
 import { useItemPictures } from '../../pictures/useItemPictures';
 import { ConfirmDialog } from '../properties/ConfirmDialog';
 import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { useEvidenceCard } from './EvidenceCard';
 import { HistoryCard } from './HistoryCard';
 import { Details, ItemHeader, PlaceRow, RecordState, heldLots, productRows, useRecord, type DetailRow } from './ItemPage';
 import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
 
 const list = { listStyle: 'none', m: 0, p: 0 } as const;
 
-function assetRows(asset: Asset, facts: Fact[]): DetailRow[] {
+export function assetRows(asset: Asset, facts: Fact[]): DetailRow[] {
   const known = new Map(facts.filter((fact) => fact.assetId === asset.id).map((fact) => [fact.field, fact]));
   const rows = [
     ...(asset.serialNumber ? [{ field: 'serialNumber', label: 'Serial number', value: asset.serialNumber }] : []),
@@ -38,7 +41,17 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
 
   const stock = useStockActions(() => void reload());
   const canWrite = viewer.hasPermission('inventory:write');
-  const pictures = useItemPictures({ subject: { type: 'asset', id: asset.id }, picture: asset.picture, title, canWrite, onChanged: reload });
+  const navigate = useNavigate();
+  const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
+  const pictures = useItemPictures({ subject: { type: 'asset', id: asset.id }, picture: asset.picture, title, canWrite, onChanged: reload, onOpenFile: openFile });
+  const evidence = useEvidenceCard({
+    subject: { key: 'assetId', id: asset.id },
+    // A manual or receipt of the product is this thing's too.
+    also: [{ key: 'productId', id: product.id }],
+    canWrite: canWrite && !archivedAt,
+    onChanged: reload,
+    onOpen: (file) => (!isDocument(file) && file.links.some((link) => link.assetId === asset.id) ? pictures.open(file.id) : openFile(file)),
+  });
   const thing = { assetId: asset.id, name: title, from: place ? { id: place.id, name: placeName(place.path) } : null };
 
   const restore = async () => {
@@ -68,7 +81,14 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
         canWrite={canWrite}
         picture={pictures.main}
         onOpenPictures={() => pictures.open()}
-        actions={archivedAt ? [] : [{ label: 'Move', icon: <ArrowForwardIcon />, onClick: () => stock.start({ type: 'moveThing', ...thing }) }]}
+        actions={
+          archivedAt
+            ? []
+            : [
+                { label: 'Move', icon: <ArrowForwardIcon />, onClick: () => stock.start({ type: 'moveThing', ...thing }) },
+                { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add },
+              ]
+        }
         more={archivedAt ? [] : [{ label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
@@ -91,12 +111,14 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
               Everything of this kind you have
             </Link>
           )}
+          {evidence.card}
           <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} onChanged={() => void reload()} />
         </Stack>
-        <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
+        <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} files={evidence.files} />
       </Box>
       {stock.element}
       {pictures.element}
+      {evidence.element}
       {dialog === 'edit' && <EditItemDialog product={product} asset={asset} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

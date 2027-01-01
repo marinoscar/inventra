@@ -75,6 +75,16 @@ describe('properties and places', () => {
     expect(list.items.find((row) => row.id === hillside)?.placeCount).toBe(3);
   });
 
+  it('reads one place by id, within its own household only', async () => {
+    const loft = await place(cabin, 'Rafters');
+    const crate = await place(cabin, 'Crate', loft.id);
+    const res = await call(viewer, 'GET', `/places/${crate.id}`);
+    expect(res.statusCode).toBe(200);
+    expect(data(res)).toMatchObject({ id: crate.id, propertyId: cabin, path: ['Rafters', 'Crate'], contents: { places: 0 } });
+    expect((await call(other, 'GET', `/places/${crate.id}`)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/api/places/${crate.id}` })).statusCode).toBe(401);
+  });
+
   it('keeps sibling names unique ignoring case, at the top too', async () => {
     await place(cabin, 'Porch');
     const again = await call(home, 'POST', '/places', { propertyId: cabin, name: 'porch', kind: 'outdoor' });

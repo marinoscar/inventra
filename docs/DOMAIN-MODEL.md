@@ -36,6 +36,8 @@ Each stored fact says how it is known. Nothing moves up this list without a pers
 | Read | Taken from a document or label, with a link to it |
 | Observed | A person confirmed it against the physical thing |
 
+Screens name them "Suggested", "You said so", "Read from a document" and "Checked".
+
 ## Words that are easy to confuse
 
 - A **proposal** is not inventory.

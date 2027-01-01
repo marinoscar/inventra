@@ -32,6 +32,8 @@ export interface PictureProps {
   /** No "Try again" button where the picture is only a small handle on something else. */
   retry?: boolean;
   sx?: SxProps<Theme>;
+  /** The drawn image's own size, once it loaded: to mark a part of it. */
+  onSize?: (size: { width: number; height: number }) => void;
 }
 
 const SHAPES: Record<PictureUse, { sizes: string; sx: object }> = {
@@ -50,7 +52,7 @@ export function Picture(props: PictureProps) {
   return <Drawn key={picture ? [picture.evidenceId, ...WIDTHS.map((w) => picture.urls[w])].join('|') : 'none'} {...props} />;
 }
 
-function Drawn({ picture: given, alt, use, document = false, categoryId, icon, caption, focus, sizes, retry = true, sx }: PictureProps) {
+function Drawn({ picture: given, alt, use, document = false, categoryId, icon, caption, focus, sizes, retry = true, sx, onSize }: PictureProps) {
   const { api } = usePlatformHost();
   const [picture, setPicture] = useState(given);
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
@@ -174,7 +176,11 @@ function Drawn({ picture: given, alt, use, document = false, categoryId, icon, c
           loading={whole ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
-          onLoad={() => setState('loaded')}
+          onLoad={(event) => {
+            setState('loaded');
+            const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+            if (width && height) onSize?.({ width, height });
+          }}
           onError={failed}
           style={style()}
         />

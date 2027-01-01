@@ -6,7 +6,7 @@ import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 import { CreatePlaceDto, MovePlaceDto, UpdatePlaceDto } from './places.schemas';
 import { PlacesService } from './places.service';
 
-/** `/api/places`: changes to the tree and the labels. Reading the tree is `GET /api/properties/:id/places`. */
+/** `/api/places`: changes to the tree and the labels. Reading the tree is `GET /api/properties/:id/places`; one place, `GET /api/places/:id`. */
 @ApiTags('Places')
 @Controller('places')
 export class PlacesController {
@@ -16,6 +16,12 @@ export class PlacesController {
   @Auth({ permissions: ['places:read'] })
   byLabel(@CurrentPrincipal() principal: Principal, @Param('code') code: string) {
     return this.places.byLabel(principal, code);
+  }
+
+  @Get(':id')
+  @Auth({ permissions: ['places:read'] })
+  detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.places.detail(principal, id);
   }
 
   @Post(':id/label')

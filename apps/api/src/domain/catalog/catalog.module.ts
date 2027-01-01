@@ -29,7 +29,8 @@ import { ProductsService } from './products.service';
  *
  * Status: products, assets and facts built (E02, issue #20), with the category
  * registry (`categories.ts`, definitions in `@app/shared`) `GET /api/categories` (#21),
- * and `GET /api/assets/:id` for the asset screen (#23).
+ * and `GET /api/assets/:id` for the asset screen (#23). A fact names who recorded
+ * it (#30).
  */
 @Module({
   controllers: [CategoriesController, ProductsController, AssetsController],

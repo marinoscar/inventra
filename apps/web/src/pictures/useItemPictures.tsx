@@ -16,6 +16,8 @@ export interface ItemPicturesOptions {
   canWrite: boolean;
   /** Reloads the record after its picture changed. */
   onChanged: () => void | Promise<void>;
+  /** Offers, in the viewer, the page of the file shown. */
+  onOpenFile?: (evidence: Evidence) => void;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface ItemPicturesOptions {
  * at once, before the record reloads), `open` starts the viewer, on one record
  * if given, and `element` holds the viewer and its dialogs.
  */
-export function useItemPictures({ subject, picture, title, canWrite, onChanged }: ItemPicturesOptions): {
+export function useItemPictures({ subject, picture, title, canWrite, onChanged, onOpenFile }: ItemPicturesOptions): {
   main: PictureData | null | undefined;
   open: (evidenceId?: string) => void;
   element: ReactNode;
@@ -105,6 +107,8 @@ export function useItemPictures({ subject, picture, title, canWrite, onChanged }
           title={title}
           items={shown}
           startId={viewer.startId}
+          loading={items === null && loadError === null}
+          onOpenFile={onOpenFile}
           mainId={main?.evidenceId ?? null}
           canWrite={canWrite}
           changed={changed && { undo }}
