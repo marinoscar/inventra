@@ -7,6 +7,8 @@
 //   located   with an invented GPS position
 //   p3        a flat green, (90,180,90) in sRGB, stored as Display P3
 //   huge      9216x8704, above the 80 megapixel cap
+//   tiled     a `grid` of a blue and a yellow 256x256 tile, turned by `irot`:
+//             the shape a phone writes (put together by hand from two tiles)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -35,7 +37,7 @@ const large = async (name: string) => {
 
 describe('HEIC pictures', () => {
   it('are HEVC-coded fixtures, recognised from their bytes', () => {
-    for (const name of ['plain', 'turned', 'mirrored', 'located', 'p3', 'huge']) {
+    for (const name of ['plain', 'turned', 'mirrored', 'located', 'p3', 'huge', 'tiled']) {
       expect(sniffMimeType(heic(name))).toBe('image/heic');
       expect(heic(name).includes('hvcC')).toBe(true);
       expect(heic(name).includes('av1C')).toBe(false);
@@ -67,6 +69,15 @@ describe('HEIC pictures', () => {
     expect(await colourAt(webp, 0.95, 0.05)).toBe('red');
     expect(await colourAt(webp, 0.25, 0.75)).toBe('yellow');
     expect(await colourAt(webp, 0.75, 0.75)).toBe('blue');
+  });
+
+  it('made of tiles, as a phone writes them, are put together and turned', async () => {
+    const { rendered, webp } = await large('tiled');
+    expect(rendered).toMatchObject({ width: 256, height: 512 });
+    expect(await colourAt(webp, 0.5, 0.25)).toBe('blue');
+    expect(await colourAt(webp, 0.5, 0.75)).toBe('yellow');
+    // The cap is on the whole picture, not on a tile.
+    await expect(decodeHeic(heic('tiled'), { maxPixels: 256 * 512 - 1 })).rejects.toThrow('exceeds pixel limit');
   });
 
   it('have their Display P3 colours converted to sRGB', async () => {
