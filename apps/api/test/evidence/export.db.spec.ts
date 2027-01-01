@@ -118,6 +118,12 @@ describe('the inventory export', () => {
     const [file] = datasets.files!;
     expect(file).toMatchObject({ evidence_id: ours.evidenceId, file_name: 'Hillside-photo.png', taken_on: '2026-02-03' });
     expect(file!.supports).toContain('place: Hillside pantry');
+    // The storage object behind a file is not given out: evidence is reached by its own id.
+    const objects = await app.get(PrismaSystemService).runAsSystem('migration-tooling', (tx) =>
+      tx.evidence.findMany({ where: { orgId }, select: { storageObjectId: true } }),
+    );
+    expect(Object.keys(file!)).not.toContain('file_id');
+    for (const { storageObjectId } of objects) expect(JSON.stringify(datasets.files)).not.toContain(storageObjectId);
     expect(file!.how_to_download).toContain(`/api/evidence/${ours.evidenceId}/url`);
     // The address it gives works.
     expect((await call(app, households.home, 'GET', `/evidence/${ours.evidenceId}/url`)).statusCode).toBe(200);

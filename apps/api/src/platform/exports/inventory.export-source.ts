@@ -89,7 +89,6 @@ const INVENTORY_COLUMNS: readonly ExportColumn[] = [
 
 const FILE_COLUMNS: readonly ExportColumn[] = [
   column('evidence_id', 'Evidence id'),
-  column('file_id', 'File id'),
   column('file_name', 'File name'),
   column('title', 'Title'),
   column('kind', 'Kind'),
@@ -270,7 +269,6 @@ interface Named {
 
 interface FileRecord {
   id: string;
-  storageObjectId: string;
   title: string | null;
   kind: string;
   mimeType: string;
@@ -289,7 +287,6 @@ interface FileRecord {
 
 const FILE_SELECT = {
   id: true,
-  storageObjectId: true,
   title: true,
   kind: true,
   mimeType: true,
@@ -322,7 +319,6 @@ async function* fileRows(ctx: ExportContext): AsyncGenerator<ExportRow> {
     for (const file of page) {
       yield {
         evidence_id: file.id,
-        file_id: file.storageObjectId,
         file_name: file.object.name,
         title: file.title,
         kind: file.kind,
