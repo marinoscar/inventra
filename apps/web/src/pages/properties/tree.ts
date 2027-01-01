@@ -31,4 +31,7 @@ export const fullPath = (property: Pick<Property, 'name'>, place?: Pick<Place, '
 export const propertyUrl = (propertyId: string, placeId?: string | null) =>
   placeId ? `/properties/${propertyId}/places/${placeId}` : `/properties/${propertyId}`;
 
+export const labelsUrl = (propertyId: string, placeId?: string, only = false) =>
+  `/properties/${propertyId}/labels${placeId ? `?place=${placeId}${only ? '&only=1' : ''}` : ''}`;
+
 export const placesLabel = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;

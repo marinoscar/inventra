@@ -102,3 +102,10 @@ export const movePlace = (api: PlatformApiClient, id: string, target: { parentId
 export const archivePlace = (api: PlatformApiClient, id: string) => api.post<Place>(`/places/${id}/archive`);
 export const restorePlace = (api: PlatformApiClient, id: string) => api.post<Place>(`/places/${id}/restore`);
 export const deletePlace = (api: PlatformApiClient, id: string) => api.delete<void>(`/places/${id}`);
+
+/** The place a printed label opens. 404 for a code that is unknown, replaced or another household's. */
+export const placeByLabel = (api: PlatformApiClient, code: string) =>
+  api.get<{ id: string; propertyId: string }>(`/places/by-label/${encodeURIComponent(code)}`);
+
+/** A new label code; the printed one stops working. */
+export const replaceLabel = (api: PlatformApiClient, id: string) => api.post<Place>(`/places/${id}/label`);

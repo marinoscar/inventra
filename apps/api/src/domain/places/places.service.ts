@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { PlaceContentsRegistry, type PlaceContents } from './place-contents';
 import { MAX_PLACE_DEPTH, branchHeight, branchIds, byId, lineage, makesCycle, treeOrder } from './place-tree';
 import { placeConflict, placeNotFound, propertyNotFound } from './places.errors';
-import type { CreatePlaceDto, MovePlaceDto, UpdatePlaceDto } from './places.schemas';
+import { labelCodeSchema, type CreatePlaceDto, type MovePlaceDto, type UpdatePlaceDto } from './places.schemas';
 import { householdOf, lockProperties } from './places.scope';
 
 const SELECT = {
@@ -137,6 +137,24 @@ export class PlacesService implements OnModuleInit {
       if (archived !== Boolean(place.archivedAt)) {
         await tx.place.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
       }
+      return this.view(tx, id, place.propertyId);
+    });
+  }
+
+  /** What a scanned label opens. Row-level security makes another household's code as unknown as a made-up one. */
+  byLabel(principal: Principal, code: string): Promise<{ id: string; propertyId: string }> {
+    return this.run(principal, async (tx) => {
+      if (!labelCodeSchema.safeParse(code).success) throw placeNotFound();
+      const place = await tx.place.findUnique({ where: { labelCode: code }, select: { id: true, propertyId: true } });
+      if (!place) throw placeNotFound();
+      return place;
+    });
+  }
+
+  /** A new code for a place. The label printed before stops working. */
+  replaceLabel(principal: Principal, id: string): Promise<PlaceView> {
+    return this.withPlace(principal, id, async (tx, place) => {
+      await tx.place.update({ where: { id }, data: { labelCode: newLabelCode() } });
       return this.view(tx, id, place.propertyId);
     });
   }

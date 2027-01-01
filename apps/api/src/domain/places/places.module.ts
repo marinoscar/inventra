@@ -20,7 +20,7 @@ import { PropertiesService } from './properties.service';
  *   what they put in a place with `PlaceContentsRegistry`.
  * - Where an item is belongs to stock; this context never stores item quantities.
  *
- * Status: tables, API and rules built (E01, issue #2).
+ * Status: built, with printed place labels (E01, issue #2).
  */
 @Module({
   controllers: [PropertiesController, PlacesController],
