@@ -50,7 +50,7 @@ function Name({ row }: { row: InventoryRow }) {
   const category = CATEGORIES.find((each) => each.id === row.category)?.label;
   const Icon = row.kind === 'asset' ? CategoryOutlinedIcon : Inventory2OutlinedIcon;
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, height: '100%', py: 0.5, lineHeight: 1.43 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, height: '100%', py: 0.5, lineHeight: 1.43, whiteSpace: 'normal' }}>
       <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', width: 40, height: 40, flexShrink: 0, borderRadius: 2, bgcolor: 'action.hover' }}>
         <Icon fontSize="small" />
       </Box>
@@ -96,7 +96,10 @@ function columns(firstProperty: string | undefined): DataTableColumn<InventoryRo
       value: (row) => where(row, firstProperty),
       render: (row) =>
         row.places.length > 0 ? (
-          where(row, firstProperty)
+          // Wraps rather than cuts: "and some with no place" must stay readable.
+          <Box component="span" sx={{ display: 'flex', alignItems: 'center', height: '100%', whiteSpace: 'normal', lineHeight: 1.43 }}>
+            {where(row, firstProperty)}
+          </Box>
         ) : row.totalQuantity > 0 ? (
           <Box component="span" sx={{ color: 'warning.main' }}>
             No place yet
