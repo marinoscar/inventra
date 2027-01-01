@@ -1,7 +1,7 @@
 import { APP_NAME, APP_TAGLINE, THEME_COLOR } from '@app/shared';
 import { Box, Typography } from '@mui/material';
 
-import { ATTENTION_COLOR } from '../theme';
+import { BRAND_YELLOW } from '../theme';
 
 /**
  * The mark: a cubby of four places with one lit, the thing you were looking
@@ -15,7 +15,7 @@ export function BrandMark({ size = 28 }: { size?: number }) {
       <rect x="13" y="13" width="17" height="17" rx="4" fill="#ffffff" />
       <rect x="34" y="13" width="17" height="17" rx="4" fill="#ffffff" fillOpacity=".42" />
       <rect x="13" y="34" width="17" height="17" rx="4" fill="#ffffff" fillOpacity=".42" />
-      <rect x="34" y="34" width="17" height="17" rx="4" fill={ATTENTION_COLOR} />
+      <rect x="34" y="34" width="17" height="17" rx="4" fill={BRAND_YELLOW} />
     </svg>
   );
 }

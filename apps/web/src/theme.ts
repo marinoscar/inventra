@@ -3,48 +3,63 @@ import { createTheme, type Theme } from '@mui/material/styles';
 import { createShellTheme } from '@marinoscar/platform-web/shell/headless';
 import { withTelemetryTokens } from '@marinoscar/platform-web/telemetry/headless';
 
-/**
- * The mark's lit cell, and the one colour that means "needs a person". Never
- * use it as decoration (docs/BRAND.md).
- */
-export const ATTENTION_COLOR = '#f2c14e';
+/** The brand colour: the mark's lit cell and every main action (docs/BRAND.md). */
+export const BRAND_YELLOW = '#ffd02e';
+
+/** Text and icons on BRAND_YELLOW. */
+const ON_YELLOW = '#211a00';
 
 /**
  * Inventra's brand tokens (docs/BRAND.md). The light primary and background
  * come from identity.json, so `npm run rename` still recolours the app; the
  * rest lives here, never in the platform packages.
+ *
+ * Yellow cannot be read as text on white, so the light primary (links, icons,
+ * selection) is near-black and only filled buttons are yellow.
  */
 export const BRAND = {
   light: {
     primary: THEME_COLOR,
     onPrimary: '#ffffff',
-    warning: '#8a5a00',
+    warning: '#a8430a',
+    error: '#c2183c',
     background: BACKGROUND_COLOR,
     surface: '#ffffff',
-    text: '#10201d',
-    muted: '#4d625d',
-    divider: '#d9e4e1',
+    text: '#1a1a1a',
+    muted: '#5c5c58',
+    divider: '#e0e0dc',
   },
   dark: {
-    primary: '#4fd0bf',
-    onPrimary: '#06201d',
-    warning: ATTENTION_COLOR,
-    background: '#0c1413',
-    surface: '#14201e',
-    text: '#e9f3f0',
-    muted: '#a0b5b0',
-    divider: '#2a3d39',
+    primary: BRAND_YELLOW,
+    onPrimary: ON_YELLOW,
+    warning: '#ff9466',
+    error: '#ff6b81',
+    background: '#131313',
+    surface: '#1d1d1d',
+    text: '#f4f4f2',
+    muted: '#b3b3af',
+    divider: '#3d3d3d',
   },
 } as const;
+
+/** Filled primary controls are yellow in both themes. */
+const yellowFill = {
+  props: { color: 'primary' as const },
+  style: { backgroundColor: BRAND_YELLOW, color: ON_YELLOW, '&:hover': { backgroundColor: '#f2c00f' } },
+};
 
 /** Self-hosted (main.tsx imports it), so the app needs no font host. */
 const FONT = '"Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 
-function brandTypography(theme: Theme): Theme {
+function brandTheme(theme: Theme): Theme {
   const heading = { fontFamily: FONT, fontWeight: 800, letterSpacing: '-0.02em' };
   const text = { fontFamily: FONT };
   return withTelemetryTokens(
     createTheme(theme, {
+      components: {
+        MuiButton: { styleOverrides: { root: { variants: [{ ...yellowFill, props: { ...yellowFill.props, variant: 'contained' } }] } } },
+        MuiFab: { styleOverrides: { root: { variants: [yellowFill] } } },
+      },
       typography: {
         fontFamily: FONT,
         h1: heading,
@@ -70,11 +85,12 @@ function shellTheme(mode: 'light' | 'dark'): Theme {
     palette: {
       primary: { main: t.primary, contrastText: t.onPrimary },
       warning: { main: t.warning },
+      error: { main: t.error },
       background: { default: t.background, paper: t.surface },
       text: { primary: t.text, secondary: t.muted },
       divider: t.divider,
     },
-    extend: brandTypography,
+    extend: brandTheme,
   });
 }
 

@@ -14,14 +14,18 @@ Tokens are in `apps/web/src/theme.ts`. The light primary and background come fro
 
 | Role | Light | Dark |
 |---|---|---|
-| Primary: actions and selection | `#0b7a75` | `#4fd0bf` |
-| Attention: needs a person | `#8a5a00` | `#f2c14e` |
-| Background | `#f5f8f7` | `#0c1413` |
-| Surface | `#ffffff` | `#14201e` |
-| Text | `#10201d` | `#e9f3f0` |
-| Secondary text | `#4d625d` | `#a0b5b0` |
+| Main action: filled buttons, the mark's lit cell | `#ffd02e` | `#ffd02e` |
+| Primary: links, icons and selection | `#2b2b2b` | `#ffd02e` |
+| Attention: needs a person | `#a8430a` | `#ff9466` |
+| Error: failed or overdue | `#c2183c` | `#ff6b81` |
+| Background | `#f6f6f4` | `#131313` |
+| Surface | `#ffffff` | `#1d1d1d` |
+| Text | `#1a1a1a` | `#f4f4f2` |
+| Secondary text | `#5c5c58` | `#b3b3af` |
 
-Yellow means "this needs you": expiring, unplaced, uncertain. Using it for decoration makes the real warnings invisible. Red is for failures and overdue items. Never rely on colour alone; pair it with words.
+Yellow means "you can act here". Text on yellow is `#211a00`, never white. On light backgrounds yellow is only a fill, because yellow text cannot be read on white.
+
+Orange means "this needs you": expiring, unplaced, uncertain. Never use yellow for a warning or orange for decoration, or the real warnings disappear. Crimson is for failures and overdue items. Never rely on colour alone; pair it with words.
 
 ## Type
 
