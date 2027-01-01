@@ -43,6 +43,7 @@ import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
 import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
+import { InventoryPage } from './pages/inventory/InventoryPage';
 import { NotesPage } from './pages/NotesPage';
 import { PlannedPage } from './pages/PlannedPage';
 import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
@@ -181,7 +182,7 @@ export function AppRoutes() {
         <Route path="oauth/consent" element={<OAuthConsentPage />} />
         <Route element={shell}>
           <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
-          <Route path="inventory" element={<PlannedPage {...PLANNED_PAGES.inventory} />} />
+          <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
           {/* One page for all three addresses: the child routes only name what is open. */}
           <Route path="properties" element={<Gate permission="places:read"><PropertiesPage /></Gate>}>
             <Route path=":propertyId" element={null} />

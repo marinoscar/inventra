@@ -11,10 +11,4 @@ export const PLANNED_PAGES = {
     includes: ['Answers from your own records, with links to the source', 'Changes you review before they are saved', 'What needs your attention today'],
     epic: 8,
   },
-  inventory: {
-    title: 'Inventory',
-    summary: 'Everything you own, added by photo, barcode or hand.',
-    includes: ['Assets you track one by one and stock you count', 'Search by name, by trait or by photo', 'Use, add, move and correct, with every change recorded'],
-    epic: 3,
-  },
 } as const satisfies Record<string, PlannedPageProps>;

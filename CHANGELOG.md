@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Inventory list: everything the household has, with search by name, filter chips, sorting and paging kept in the address (`GET /api/inventory`).
 - Inventra brand: mark, yellow-on-black light and dark themes, self-hosted type.
 - Ask and Inventory destinations, each marked "Not built yet".
 - Properties page: properties and the places inside them (tree on a wide screen, one level at a time on a phone), with add, rename, move, archive, restore and delete, and a reusable place picker.
