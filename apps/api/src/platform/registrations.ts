@@ -12,9 +12,10 @@ import {
 } from '@marinoscar/platform-api/manifest';
 
 import { DOCUMENT_MODEL_OWNERSHIP, DOCUMENT_USER_OWNED_MODELS } from '../documents/documents.ownership';
+import { PLACES_MODEL_OWNERSHIP, PLACES_USER_OWNED_MODELS } from '../domain/places/places.ownership';
 import { APP_MODEL_OWNERSHIP, APP_USER_OWNED_MODELS } from '../notes/notes.ownership';
 import { PERMISSION_OPTIONS } from './permissions';
 
 registerPlatformPermissions(PERMISSION_OPTIONS);
-registerPlatformUserOwnedModels([...APP_USER_OWNED_MODELS, ...DOCUMENT_USER_OWNED_MODELS]);
-registerPlatformModelOwnership([...APP_MODEL_OWNERSHIP, ...DOCUMENT_MODEL_OWNERSHIP]);
+registerPlatformUserOwnedModels([...APP_USER_OWNED_MODELS, ...DOCUMENT_USER_OWNED_MODELS, ...PLACES_USER_OWNED_MODELS]);
+registerPlatformModelOwnership([...APP_MODEL_OWNERSHIP, ...DOCUMENT_MODEL_OWNERSHIP, ...PLACES_MODEL_OWNERSHIP]);

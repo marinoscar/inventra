@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Properties page: properties and the places inside them (tree on a wide screen, one level at a time on a phone), with add, rename, move, archive, restore and delete, and a reusable place picker.
 - Domain skeleton under `apps/api/src/domain/` with an enforced dependency rule.
 - Product README, architecture, domain model, roadmap, brand guide and first decisions.
+- Properties and places API: a household's sites and the tree of places inside them, isolated per household, with the `places:read` and `places:write` permissions ([#17](https://github.com/marinoscar/inventra/issues/17)).
 
 ## [0.1.0] - 2027-01-01
 
