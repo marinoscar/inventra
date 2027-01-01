@@ -17,10 +17,4 @@ export const PLANNED_PAGES = {
     includes: ['Assets you track one by one and stock you count', 'Search by name, by trait or by photo', 'Use, add, move and correct, with every change recorded'],
     epic: 3,
   },
-  properties: {
-    title: 'Properties',
-    summary: 'Your homes and the rooms, shelves and boxes inside them.',
-    includes: ['Several properties in one household', 'Places inside places, as deep as you need', 'Printed labels that open a place'],
-    epic: 2,
-  },
 } as const satisfies Record<string, PlannedPageProps>;
