@@ -22,6 +22,13 @@ export interface EvidenceLink {
   productId: string | null;
   assetId: string | null;
   placeId: string | null;
+  lotId?: string | null;
+  movementId?: string | null;
+  /** The page of a document, from 1, and the part of it, as fractions of the page. */
+  page?: number | null;
+  region?: Rect | null;
+  /** The detail of the record this link proves. */
+  field?: string | null;
   isMain: boolean;
 }
 
@@ -31,6 +38,8 @@ export interface Evidence {
   title: string | null;
   mimeType: string;
   createdAt: string;
+  createdBy?: { id: string; name: string | null } | null;
+  takenOn?: string | null;
   picture: PictureData | null;
   links: EvidenceLink[];
 }

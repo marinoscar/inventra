@@ -22,10 +22,11 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
-import type { PictureData } from '../../pictures/api';
+import { isDocument, type Evidence, type PictureData } from '../../pictures/api';
 import { Picture } from '../../pictures/Picture';
 import { useItemPictures } from '../../pictures/useItemPictures';
 import { ConfirmDialog } from '../properties/ConfirmDialog';
@@ -33,9 +34,10 @@ import { pickOrder } from './actions/lots';
 import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { useEvidenceCard } from './EvidenceCard';
+import { proofsFor } from './evidenceApi';
 import { HistoryCard } from './HistoryCard';
 import {
-  SOURCES,
   amount,
   attributeRows,
   categoryOf,
@@ -50,6 +52,7 @@ import {
   type Product,
   type ProductDetail,
 } from './itemApi';
+import { SourceBadge } from './SourceBadge';
 
 // The product screen, and the parts the screen of one tracked thing shares with it.
 
@@ -287,8 +290,8 @@ export function productRows(product: Product, facts: Fact[]): DetailRow[] {
   return rows.map((row) => ({ ...row, fact: known.get(row.field) }));
 }
 
-/** Each detail with how it is known; what is only suggested asks to be checked. */
-export function Details({ rows }: { rows: DetailRow[] }) {
+/** Each detail with how it is known, and the files that prove it. */
+export function Details({ rows, files = [] }: { rows: DetailRow[]; files?: Evidence[] }) {
   return (
     <Card title="Details">
       {rows.length === 0 && (
@@ -309,15 +312,7 @@ export function Details({ rows }: { rows: DetailRow[] }) {
             </Typography>
             <Box component="dd" sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
               <Typography sx={{ fontWeight: 600 }}>{row.value}</Typography>
-              {row.fact?.source === 'inferred' ? (
-                <Chip size="small" color="warning" label="Suggested, needs checking" />
-              ) : (
-                row.fact && (
-                  <Typography variant="caption" color="text.secondary">
-                    {SOURCES[row.fact.source]}
-                  </Typography>
-                )
-              )}
+              {row.fact && <SourceBadge fact={row.fact} proofs={proofsFor(files, row.fact)} />}
             </Box>
           </Stack>
         ))}
@@ -384,7 +379,17 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const lots = heldLots(product);
   const stock = useStockActions(() => void reload());
   const canWrite = viewer.hasPermission('inventory:write');
-  const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload });
+  const navigate = useNavigate();
+  const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
+  const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload, onOpenFile: openFile });
+  const evidence = useEvidenceCard({
+    subject: { key: 'productId', id: product.id },
+    also: heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id })),
+    canWrite: canWrite && !product.archivedAt,
+    onChanged: reload,
+    // The viewer holds this record's own photos; anything else opens on its page.
+    onOpen: (file) => (!isDocument(file) && file.links.some((link) => link.productId === product.id) ? pictures.open(file.id) : openFile(file)),
+  });
 
   const ordered = pickOrder(product.lots);
   const first = ordered[0]?.place;
@@ -401,13 +406,14 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   };
   // Nothing happens to an archived item until it is restored; a product that is
   // only tracked one by one has no count to change.
-  const actions: HeaderAction[] = product.archivedAt
-    ? []
-    : ordered.length > 0
+  const stockActions: HeaderAction[] =
+    ordered.length > 0
       ? [lotAction('Use', 'use', <RemoveIcon />), add, lotAction('Move', 'move', <ArrowForwardIcon />), lotAction('Fix count', 'fix', <EditOutlinedIcon />, true)]
       : product.assets.length === 0
         ? [add]
         : [];
+  const addFile = { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add, phoneMenu: ordered.length > 0 };
+  const actions: HeaderAction[] = product.archivedAt ? [] : [...stockActions, addFile];
 
   const restore = async () => {
     setFailure(null);
@@ -471,12 +477,14 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
+          {evidence.card}
           <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
         </Stack>
-        <Details rows={productRows(product, product.facts)} />
+        <Details rows={productRows(product, product.facts)} files={evidence.files} />
       </Box>
       {stock.element}
       {pictures.element}
+      {evidence.element}
       {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

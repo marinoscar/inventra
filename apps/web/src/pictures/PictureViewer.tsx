@@ -112,10 +112,14 @@ export interface PictureViewerProps {
   onUseAsMain: (evidence: Evidence) => void;
   onAdjust: (evidence: Evidence) => void;
   onClose: () => void;
+  /** The list is still on its way: the record asked for may not be in `items` yet. */
+  loading?: boolean;
+  /** Opens the page of one file: what it supports, and removing it. */
+  onOpenFile?: (evidence: Evidence) => void;
 }
 
 /** Every photo and document of one thing: arrows or swipe to turn, Escape to close. */
-export function PictureViewer({ title, items, startId, mainId, canWrite, changed, error, onRetry, onUseAsMain, onAdjust, onClose }: PictureViewerProps) {
+export function PictureViewer({ title, items, startId, mainId, canWrite, changed, error, onRetry, onUseAsMain, onAdjust, onClose, loading, onOpenFile }: PictureViewerProps) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const [picked, setPicked] = useState<string | null>(startId ?? mainId);
@@ -126,8 +130,8 @@ export function PictureViewer({ title, items, startId, mainId, canWrite, changed
 
   // Choosing another main picture must not turn the page.
   useEffect(() => {
-    if (found < 0 && current) setPicked(current.id);
-  }, [found, current]);
+    if (found < 0 && current && !loading) setPicked(current.id);
+  }, [found, current, loading]);
 
   const show = (next: number) => {
     const item = items[(next + items.length) % items.length];
@@ -255,12 +259,19 @@ export function PictureViewer({ title, items, startId, mainId, canWrite, changed
             Use as main picture
           </Button>
         )}
-        {adjustable && (
-          <Box>
-            <Button variant="outlined" color="inherit" startIcon={<EditOutlinedIcon />} onClick={() => onAdjust(current)} sx={{ minHeight: 44 }}>
-              Adjust frame
-            </Button>
-          </Box>
+        {(adjustable || (known && onOpenFile)) && (
+          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+            {adjustable && (
+              <Button variant="outlined" color="inherit" startIcon={<EditOutlinedIcon />} onClick={() => onAdjust(current)} sx={{ minHeight: 44 }}>
+                Adjust frame
+              </Button>
+            )}
+            {known && onOpenFile && (
+              <Button variant="text" color="inherit" onClick={() => onOpenFile(current)} sx={{ minHeight: 44 }}>
+                What it supports
+              </Button>
+            )}
+          </Stack>
         )}
       </Stack>
     </Dialog>
