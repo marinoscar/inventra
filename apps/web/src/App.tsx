@@ -45,6 +45,9 @@ import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
 import { NotesPage } from './pages/NotesPage';
 import { PlannedPage } from './pages/PlannedPage';
+import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
+import { LabelsPage } from './pages/properties/LabelsPage';
+import { PropertiesPage } from './pages/properties/PropertiesPage';
 import { AppPlatformHost } from './platformHost';
 import {
   beforeLogout,
@@ -179,7 +182,14 @@ export function AppRoutes() {
         <Route element={shell}>
           <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
           <Route path="inventory" element={<PlannedPage {...PLANNED_PAGES.inventory} />} />
-          <Route path="properties" element={<PlannedPage {...PLANNED_PAGES.properties} />} />
+          {/* One page for all three addresses: the child routes only name what is open. */}
+          <Route path="properties" element={<Gate permission="places:read"><PropertiesPage /></Gate>}>
+            <Route path=":propertyId" element={null} />
+            <Route path=":propertyId/places/:placeId" element={null} />
+          </Route>
+          <Route path="properties/:propertyId/labels" element={<Gate permission="places:read"><LabelsPage /></Gate>} />
+          {/* What a printed place label holds. Signed out, RequireAuth and the login page bring the person back here. */}
+          <Route path="l/:code" element={<Gate permission="places:read"><LabelRedirectPage /></Gate>} />
           {/* The starter's sample feature, kept as the pattern to copy until E02 replaces it. */}
           <Route path="notes" element={<Gate permission="notes:read"><NotesPage /></Gate>} />
           <Route path="settings" element={<Hub sections={USER_SETTINGS_SECTIONS} hubKey="user-settings-hub" title="Settings" subtitle="Manage your account preferences." />} />

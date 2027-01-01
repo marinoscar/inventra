@@ -7,7 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # `epic/**`: an epic's issue pull requests get the same checks before they merge.
+    branches: [main, 'epic/**']
   workflow_dispatch:
 
 permissions:

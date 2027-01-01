@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
 
+import { PlaceContentsRegistry } from './place-contents';
+import { PlacesController } from './places.controller';
+import { PlacesService } from './places.service';
+import { PropertiesController } from './properties.controller';
+import { PropertiesService } from './properties.service';
+
 /**
  * Properties and the places inside them: a house, a room, a shelf, a box.
  *
@@ -9,10 +15,16 @@ import { Module } from '@nestjs/common';
  *
  * Rules:
  * - A place has one parent, and moving it never creates a cycle.
- * - A place that holds something cannot be deleted.
+ * - At most 8 levels, and names are unique among siblings, ignoring case.
+ * - A place that holds something cannot be deleted. Other contexts register
+ *   what they put in a place with `PlaceContentsRegistry`.
  * - Where an item is belongs to stock; this context never stores item quantities.
  *
- * Status: skeleton, no routes or tables yet. Built by E01, issue #2.
+ * Status: built, with printed place labels (E01, issue #2).
  */
-@Module({})
+@Module({
+  controllers: [PropertiesController, PlacesController],
+  providers: [PlaceContentsRegistry, PlacesService, PropertiesService],
+  exports: [PlaceContentsRegistry, PlacesService, PropertiesService],
+})
 export class PlacesModule {}
