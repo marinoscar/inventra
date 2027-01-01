@@ -14,11 +14,12 @@
 // exports, onboarding, android-app) enforces the `settings` slice's.
 import type { PlatformPermissionOptions } from '@marinoscar/platform-api/manifest';
 
+import { CATALOG_PERMISSIONS } from '../domain/catalog/catalog.permissions';
 import { PLACES_PERMISSIONS } from '../domain/places/places.permissions';
 import { NOTES_PERMISSIONS } from '../notes/notes.permissions';
 import { enabledPermissionSlices } from './slices/manifest';
 
 export const PERMISSION_OPTIONS = {
   slices: ['identity', 'settings', 'jobs', 'nodes', 'user-data', ...enabledPermissionSlices()],
-  app: { permissions: [NOTES_PERMISSIONS, PLACES_PERMISSIONS] },
+  app: { permissions: [NOTES_PERMISSIONS, PLACES_PERMISSIONS, CATALOG_PERMISSIONS] },
 } satisfies PlatformPermissionOptions;

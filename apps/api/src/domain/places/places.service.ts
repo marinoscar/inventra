@@ -183,6 +183,43 @@ export class PlacesService implements OnModuleInit {
     });
   }
 
+  /**
+   * For another context that is about to put something in a place: refuses an
+   * unknown or archived one, and locks its property so the place cannot be
+   * deleted or moved until the caller's transaction ends.
+   */
+  async lockUsable(tx: Prisma.TransactionClient, placeId: string): Promise<void> {
+    const id = canonical(placeId);
+    const find = () => tx.place.findUnique({ where: { id }, select: { propertyId: true } });
+    const before = await find();
+    if (!before) throw placeNotFound();
+    await lockProperties(tx, [before.propertyId]);
+    const place = await find();
+    if (!place) throw placeNotFound();
+    if (place.propertyId !== before.propertyId) throw new ConflictException('This place is being moved. Try again.');
+    await this.destination(tx, place.propertyId, id);
+  }
+
+  /** Where each of these places is, by name, for another context's screens. */
+  async locate(tx: Prisma.TransactionClient, placeIds: readonly string[]) {
+    const properties = await tx.property.findMany({
+      where: { places: { some: { id: { in: [...placeIds] } } } },
+      select: { name: true, places: { select: SELECT } },
+    });
+    const wanted = new Set(placeIds);
+    return new Map(
+      properties.flatMap(({ name, places }) => {
+        const map = byId(places);
+        return places
+          .filter((place) => wanted.has(place.id))
+          .map((place) => {
+            const path = lineage(map, place.id).map((node) => node.name);
+            return [place.id, { id: place.id, propertyId: place.propertyId, propertyName: name, path }] as const;
+          });
+      }),
+    );
+  }
+
   private run<R>(principal: Principal, fn: (tx: Prisma.TransactionClient, orgId: string) => Promise<R>): Promise<R> {
     const orgId = householdOf(principal);
     return this.prisma.runInOrg(orgId, (tx) => fn(tx, orgId), { userId: principal.userId });

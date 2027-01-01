@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+
+import { nextSource, type FactSource } from './facts.rules';
+
+export type FactSubject = { productId: string } | { assetId: string } | { lotId: string };
+
+export interface FactWrite {
+  field: string;
+  /** Whether the stored value differs from what it was. */
+  changed: boolean;
+  /** The field has no value now: there is nothing left to know about it. */
+  cleared?: boolean;
+}
+
+const SELECT = {
+  productId: true,
+  assetId: true,
+  lotId: true,
+  field: true,
+  source: true,
+  recordedByUserId: true,
+  recordedAt: true,
+} satisfies Prisma.FactSelect;
+
+export type FactView = Prisma.FactGetPayload<{ select: typeof SELECT }>;
+
+/** How each field of a record is known. Always called in the transaction that writes the value. */
+@Injectable()
+export class FactsService {
+  async record(
+    tx: Prisma.TransactionClient,
+    by: { orgId: string; userId: string },
+    subject: FactSubject,
+    writes: readonly FactWrite[],
+    source: FactSource,
+  ): Promise<void> {
+    if (writes.length === 0) return;
+    const fields = writes.map((write) => write.field);
+    const known = await tx.fact.findMany({ where: { ...subject, field: { in: fields } }, select: { id: true, field: true, source: true } });
+    const current = new Map(known.map((fact) => [fact.field, fact]));
+    for (const write of writes) {
+      const fact = current.get(write.field);
+      if (write.cleared) {
+        if (fact) await tx.fact.delete({ where: { id: fact.id } });
+        continue;
+      }
+      const next = nextSource(fact?.source as FactSource | undefined, source, write.changed);
+      if (!next) continue;
+      const data = { source: next, recordedByUserId: by.userId, recordedAt: new Date() };
+      if (fact) await tx.fact.update({ where: { id: fact.id }, data });
+      else await tx.fact.create({ data: { ...subject, ...data, orgId: by.orgId, field: write.field } });
+    }
+  }
+
+  /** The facts of a product and of the lots and assets named. */
+  list(tx: Prisma.TransactionClient, productId: string, assetIds: string[], lotIds: string[]): Promise<FactView[]> {
+    return tx.fact.findMany({
+      where: { OR: [{ productId }, { assetId: { in: assetIds } }, { lotId: { in: lotIds } }] },
+      select: SELECT,
+      orderBy: [{ field: 'asc' }, { id: 'asc' }],
+    });
+  }
+}

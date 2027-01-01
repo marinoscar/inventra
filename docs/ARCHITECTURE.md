@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Today only the skeleton exists.** The contexts below are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots. The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 
@@ -22,7 +22,7 @@ An arrow means "may use", and a context may also use what its arrows lead to.
 | Context | Owns | Epic |
 |---|---|---|
 | `places` | Properties and the tree of places in them | E01 |
-| `catalog` | Products and assets | E02 |
+| `catalog` | Products and their codes, assets, and how each fact is known | E02 |
 | `stock` | Stock lots, the movement ledger, and the purchases that explain where things came from | E02, E03, E10 |
 | `evidence` | Stored photos and documents, and their links | E04 |
 | `capture` | Capture sessions and proposals, from photos, invoices and web lookups | E05, E10 |
@@ -30,6 +30,8 @@ An arrow means "may use", and a context may also use what its arrows lead to.
 | `ask` | Conversations, proposed changes, the agent's tools and the MCP server that offers them | E07 |
 
 The rule is data in `apps/api/src/domain/dependencies.ts`, and `apps/api/test/domain-dependencies.spec.ts` fails on an import against it.
+
+When a lower context needs an answer from a higher one, it declares a port and the higher one registers it: `places` asks what a place holds (`PlaceContentsRegistry`), and `catalog` asks about stock and places (`HoldingsRegistry`). `stock` registers both.
 
 ## How a change is written
 
