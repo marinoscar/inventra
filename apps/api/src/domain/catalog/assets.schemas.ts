@@ -17,7 +17,8 @@ const fields = {
 };
 
 export const createAssetSchema = z.strictObject({ productId: id, ...fields });
-export const updateAssetSchema = z.strictObject({ updatedAt, ...fields }).refine(somethingToChange, NOTHING);
+/** Strict: a place sent here is refused. An asset moves only through a movement. */
+export const updateAssetSchema = z.strictObject({ updatedAt, ...fields }).omit({ placeId: true }).refine(somethingToChange, NOTHING);
 
 export type CreateAssetInput = z.infer<typeof createAssetSchema>;
 export type UpdateAssetInput = z.infer<typeof updateAssetSchema>;

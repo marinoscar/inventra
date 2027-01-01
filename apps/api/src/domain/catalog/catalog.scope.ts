@@ -15,11 +15,13 @@ export function inHousehold<R>(
   principal: Principal,
   fn: (tx: Prisma.TransactionClient, orgId: string) => Promise<R>,
   tx?: Prisma.TransactionClient,
+  /** How long a command of its own may wait and run, where the defaults (2 s, 5 s) are too short. */
+  limits: { maxWait?: number; timeout?: number } = {},
 ): Promise<R> {
   const orgId = principal.activeOrgId;
   if (!orgId) throw new BadRequestException('Select an organization first');
   if (tx) return fn(tx, orgId);
-  return prisma.runInOrg(orgId, (own) => fn(own, orgId), { userId: principal.userId });
+  return prisma.runInOrg(orgId, (own) => fn(own, orgId), { userId: principal.userId, ...limits });
 }
 
 /**

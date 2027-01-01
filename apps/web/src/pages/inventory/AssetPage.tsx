@@ -1,11 +1,15 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Container, Link, Stack } from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { useStockActions } from './actions/useStockActions';
+import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
-import { Card, Details, ItemHeader, PlaceRow, RecordState, productRows, useRecord, type DetailRow } from './ItemPage';
+import { HistoryCard } from './HistoryCard';
+import { Details, ItemHeader, PlaceRow, RecordState, heldLots, productRows, useRecord, type DetailRow } from './ItemPage';
 import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
 
 const list = { listStyle: 'none', m: 0, p: 0 } as const;
@@ -31,6 +35,9 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
   // Archiving the product hides its things too, so either date means "archived".
   const archivedAt = asset.archivedAt ?? product.archivedAt;
 
+  const stock = useStockActions(() => void reload());
+  const thing = { assetId: asset.id, name: title, from: place ? { id: place.id, name: placeName(place.path) } : null };
+
   const restore = async () => {
     setFailure(null);
     try {
@@ -39,6 +46,8 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
       await reload();
     } catch (e) {
       setFailure(isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
+      // The product may have been restored before the thing was refused.
+      await reload();
     }
   };
 
@@ -54,6 +63,8 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
         }
         archivedAt={archivedAt}
         canWrite={viewer.hasPermission('inventory:write')}
+        actions={archivedAt ? [] : [{ label: 'Move', icon: <ArrowForwardIcon />, onClick: () => stock.start({ type: 'moveThing', ...thing }) }]}
+        more={archivedAt ? [] : [{ label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         onRestore={() => void restore()}
@@ -70,14 +81,16 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
               <PlaceRow place={place} extra={checked ? [checked] : []} />
             </Box>
           </Card>
-          {(product.lots.length > 0 || product.assets.length > 1) && (
+          {(heldLots(product).length > 0 || product.assets.length > 1) && (
             <Link component={RouterLink} to={`/inventory/products/${product.id}`} sx={{ minHeight: 44 }}>
               Everything of this kind you have
             </Link>
           )}
+          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} onChanged={() => void reload()} />
         </Stack>
         <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
       </Box>
+      {stock.element}
       {dialog === 'edit' && <EditItemDialog product={product} asset={asset} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

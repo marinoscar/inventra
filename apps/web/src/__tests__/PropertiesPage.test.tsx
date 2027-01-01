@@ -117,7 +117,6 @@ describe('PropertiesPage', () => {
     const detail = within(await screen.findByRole('region', { name: 'Rack' }));
     expect(detail.getByRole('link', { name: 'Pantry' })).toHaveAttribute('href', '/properties/h/places/pantry');
     expect(detail.getByText('Furniture. 1 place inside.')).toBeInTheDocument();
-    expect(screen.getByText('Items arrive with the next step.')).toBeInTheDocument();
     expect(item('Rack')).toHaveAttribute('aria-selected', 'true');
   });
 

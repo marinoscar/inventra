@@ -73,7 +73,6 @@ export class AssetsService {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const before = await this.find(tx, assetId);
       const { updatedAt, acquiredOn, checked, ...columns } = input;
-      if (columns.placeId && columns.placeId !== before.placeId) await this.holdings.get().lockPlace(tx, columns.placeId);
       const { count } = await tx.asset.updateMany({
         where: { id: before.id, updatedAt: new Date(updatedAt) },
         data: {
@@ -85,7 +84,7 @@ export class AssetsService {
       });
       if (count === 0) throw catalogConflict('RECORD_CHANGED');
       const after = await this.find(tx, before.id);
-      const sent = FACT_FIELDS.filter((field) => input[field] !== undefined);
+      const sent = FACT_FIELDS.filter((field) => field !== 'placeId' && input[field] !== undefined);
       const fields = checked && sent.length === 0 ? CHECKED_FIELDS : sent;
       await this.facts.record(
         tx,
@@ -100,12 +99,21 @@ export class AssetsService {
 
   /**
    * Doing it twice keeps the first date. The asset keeps its place. Restoring
-   * is refused while the product is archived: the asset would stay hidden.
+   * is refused while the product is archived (the asset would stay hidden), and
+   * for an asset that was disposed of: undoing that brings it back, with its
+   * history.
    */
   setArchived(principal: Principal, assetId: string, archived: boolean): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       const asset = await this.find(tx, assetId);
-      if (!archived) await lockActiveProduct(tx, asset.productId);
+      if (!archived) {
+        await lockActiveProduct(tx, asset.productId);
+        // The asset row is what a disposal locks, so neither misses the other.
+        if (asset.archivedAt) {
+          await this.lockForMovement(tx, asset.id);
+          if (await this.holdings.get().isDisposed(tx, asset.id)) throw catalogConflict('ASSET_DISPOSED');
+        }
+      }
       if (archived !== Boolean(asset.archivedAt)) {
         await tx.asset.updateMany({
           where: { id: asset.id, archivedAt: archived ? null : { not: null } },
@@ -114,6 +122,42 @@ export class AssetsService {
       }
       return this.find(tx, asset.id);
     });
+  }
+
+  /** Locks an asset until the caller's transaction ends. For the stock context's movements. */
+  async lockForMovement(tx: Prisma.TransactionClient, assetId: string): Promise<AssetView> {
+    const rows = await tx.$queryRaw<unknown[]>`SELECT 1 FROM assets WHERE id = ${assetId}::uuid FOR UPDATE`;
+    if (rows.length === 0) throw assetNotFound();
+    return this.find(tx, assetId);
+  }
+
+  /**
+   * The place of an asset, written only as part of a movement (stock context).
+   * `archived` also archives it (a disposed thing is in no place) or brings it
+   * back (a disposal undone).
+   */
+  async relocate(
+    tx: Prisma.TransactionClient,
+    by: { orgId: string; userId: string },
+    asset: AssetView,
+    placeId: string | null,
+    { archived }: { archived?: boolean } = {},
+  ): Promise<void> {
+    await tx.asset.update({
+      where: { id: asset.id },
+      data: {
+        placeId,
+        archivedAt: archived === undefined ? undefined : archived ? new Date() : null,
+        updatedAt: nextStamp(asset.updatedAt),
+      },
+    });
+    await this.facts.record(tx, by, { assetId: asset.id }, [{ field: 'placeId', changed: true, cleared: placeId === null }], 'stated');
+  }
+
+  /** The assets directly in a place that are still in use. */
+  async idsInPlace(tx: Prisma.TransactionClient, placeId: string): Promise<string[]> {
+    const rows = await tx.asset.findMany({ where: { placeId, archivedAt: null }, select: { id: true }, orderBy: { id: 'asc' } });
+    return rows.map((row) => row.id);
   }
 
   /** A product's assets, archived ones included. */

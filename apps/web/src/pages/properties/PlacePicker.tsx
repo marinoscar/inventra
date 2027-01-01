@@ -23,6 +23,8 @@ export interface PlacePickerProps {
   allowTopLevel?: boolean;
   /** This place and everything inside it cannot be chosen. */
   disabledBranchId?: string;
+  /** Focused as it appears, which lists the places at once. */
+  autoFocus?: boolean;
 }
 
 interface Option {
@@ -41,7 +43,7 @@ const optionKey = (selection: PlaceSelection) => `${selection.propertyId}:${sele
  * told apart; add one without leaving the form. Reused by every form that asks
  * "where".
  */
-export function PlacePicker({ value, onChange, label = 'Place', propertyId, allowTopLevel = false, disabledBranchId }: PlacePickerProps) {
+export function PlacePicker({ value, onChange, label = 'Place', propertyId, allowTopLevel = false, disabledBranchId, autoFocus }: PlacePickerProps) {
   const { api, viewer } = usePlatformHost();
   const canWrite = viewer.hasPermission('places:write');
   const [data, setData] = useState<{ property: Property; places: Place[] }[] | null>(null);
@@ -107,6 +109,8 @@ export function PlacePicker({ value, onChange, label = 'Place', propertyId, allo
         </Alert>
       )}
       <Autocomplete<Option>
+        // The clear and open buttons are touch targets too.
+        sx={{ '& .MuiAutocomplete-popupIndicator, & .MuiAutocomplete-clearIndicator': { width: 44, height: 44 } }}
         options={options}
         value={selected}
         loading={data === null && !error}
@@ -127,7 +131,7 @@ export function PlacePicker({ value, onChange, label = 'Place', propertyId, allo
           if (option?.add !== undefined) setAdding(option.add);
           else onChange(option?.selection ?? null);
         }}
-        renderInput={(params) => <TextField {...params} label={label} />}
+        renderInput={(params) => <TextField {...params} label={label} autoFocus={autoFocus} />}
       />
       {adding !== null && (
         <PlaceDialog

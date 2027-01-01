@@ -25,6 +25,7 @@ import { PROPERTY_KINDS, type Place, type Property } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { errorMessage } from './errors';
 import { MovePlaceDialog } from './MovePlaceDialog';
+import { PlaceContents } from './PlaceContents';
 import { PlaceDetail, type PlaceActions } from './PlaceDetail';
 import { PlaceDialog } from './PlaceDialog';
 import { PlaceList } from './PlaceList';
@@ -371,10 +372,8 @@ export function PropertiesPage() {
       headingLevel={isPhone ? 1 : 2}
     />
   );
-  const noItems = (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-      <Typography color="text.secondary">Items arrive with the next step.</Typography>
-    </Paper>
+  const contents = place && viewer.hasPermission('inventory:read') && (
+    <PlaceContents key={place.id} place={place} archived={propertyArchived || archivedIds.has(place.id)} />
   );
 
   const propertyHeader = (
@@ -486,7 +485,7 @@ export function PropertiesPage() {
             </Typography>
             <PlaceList label={place ? 'Places inside' : 'Places'} places={children} archivedIds={archivedIds} />
           </Paper>
-          {place && noItems}
+          {contents}
         </>
       );
   } else {
@@ -510,7 +509,7 @@ export function PropertiesPage() {
           ) : place ? (
             <>
               {detail}
-              {noItems}
+              {contents}
             </>
           ) : (
             <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>

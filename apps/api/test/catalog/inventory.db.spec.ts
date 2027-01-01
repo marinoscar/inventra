@@ -237,7 +237,13 @@ describe('products, assets and lots', () => {
     const tool = await asset(item.id);
     expect(code(await call(home, 'POST', '/lots', { productId: item.id, quantity: 1, placeId: inside }))).toBe('PLACE_ARCHIVED');
     expect(code(await call(home, 'POST', '/assets', { productId: item.id, placeId: bay }))).toBe('PLACE_ARCHIVED');
-    expect(code(await call(home, 'PATCH', `/assets/${tool.id}`, { updatedAt: tool.updatedAt, placeId: bay }))).toBe('PLACE_ARCHIVED');
+    const move = await app.inject({
+      method: 'POST',
+      url: '/api/movements/move',
+      headers: { authorization: `Bearer ${home}`, 'idempotency-key': `archived-${tool.id}` },
+      payload: { assetId: tool.id, toPlaceId: bay },
+    });
+    expect(code(move)).toBe('PLACE_ARCHIVED');
     const unknown = '00000000-0000-4000-8000-000000000000';
     expect((await call(home, 'POST', '/lots', { productId: item.id, quantity: 1, placeId: unknown })).statusCode).toBe(404);
     expect((await call(home, 'POST', '/lots', { productId: unknown, quantity: 1 })).statusCode).toBe(404);
@@ -258,7 +264,7 @@ describe('products, assets and lots', () => {
       ['POST', '/assets', { productId: item.id }],
       ['POST', '/assets', { productId: theirs.id, placeId: pantry }],
       ['PATCH', `/assets/${tool.id}`, { updatedAt: tool.updatedAt, condition: 'broken' }],
-      ['PATCH', `/assets/${theirTool.id}`, { updatedAt: theirTool.updatedAt, placeId: pantry }],
+      // A place is not a field of an edit: it is refused before anything is looked up.
       ['POST', `/assets/${tool.id}/archive`],
       ['POST', `/assets/${tool.id}/restore`],
       ['POST', '/lots', { productId: item.id, quantity: 1 }],

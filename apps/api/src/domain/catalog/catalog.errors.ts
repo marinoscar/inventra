@@ -6,6 +6,8 @@ const CONFLICTS = {
   PRODUCT_HAS_STOCK: 'A product with stock left cannot be archived.',
   PRODUCT_ARCHIVED: 'This product is archived. Restore it first.',
   PRODUCT_CODE_TAKEN: 'Another product already has this code.',
+  ASSET_ARCHIVED: 'This is archived. Restore it first.',
+  ASSET_DISPOSED: 'This was got rid of. Use Undo in its history to bring it back.',
 } as const;
 
 export type CatalogConflictCode = keyof typeof CONFLICTS;

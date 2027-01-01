@@ -1,45 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { catalogConflict } from '../catalog/catalog.errors';
-import { fromDate, inHousehold, lockActiveProduct, nextStamp, toDate } from '../catalog/catalog.scope';
+import { inHousehold, nextStamp, toDate } from '../catalog/catalog.scope';
 import { FactsService } from '../catalog/facts.service';
-import { given, written } from '../catalog/fields';
+import { written } from '../catalog/fields';
 import type { LotView, PlaceRef } from '../catalog/holdings';
+import { LOT_SELECT, lotView } from './lot-view';
+import { MovementsService } from './movements.service';
 import { PlacesService } from '../places/places.service';
 import type { CreateLotInput, UpdateLotInput } from './lots.schemas';
 import { lotNotFound } from './stock.errors';
 
-const SELECT = {
-  id: true,
-  productId: true,
-  placeId: true,
-  quantity: true,
-  state: true,
-  openedOn: true,
-  expiresOn: true,
-  acquiredOn: true,
-  lastConfirmedAt: true,
-  createdAt: true,
-  updatedAt: true,
-} satisfies Prisma.StockLotSelect;
-
-type LotRow = Prisma.StockLotGetPayload<{ select: typeof SELECT }>;
-
-function view(row: LotRow, places: ReadonlyMap<string, PlaceRef>): LotView {
-  return {
-    ...row,
-    quantity: row.quantity.toNumber(),
-    openedOn: fromDate(row.openedOn),
-    expiresOn: fromDate(row.expiresOn),
-    acquiredOn: fromDate(row.acquiredOn),
-    place: (row.placeId && places.get(row.placeId)) || null,
-  };
-}
-
-const FACT_FIELDS = ['quantity', 'placeId', 'state', 'openedOn', 'expiresOn', 'acquiredOn'] as const;
 /** What a person who only says "I checked" has seen. */
 const CHECKED_FIELDS = ['quantity', 'placeId'] as const;
 
@@ -50,40 +25,15 @@ export class LotsService {
     private readonly prisma: PrismaService,
     private readonly places: PlacesService,
     private readonly facts: FactsService,
+    private readonly movements: MovementsService,
   ) {}
 
   /**
-   * Takes in a new lot with its first quantity. The only place a quantity is
-   * written: #24 turns this into a `receive` movement.
+   * Takes in a new lot with its first quantity, as a `receive` movement. For the
+   * routes that add a lot without a key of their own.
    */
   receive(principal: Principal, input: CreateLotInput, tx?: Prisma.TransactionClient): Promise<LotView> {
-    return inHousehold(
-      this.prisma,
-      principal,
-      async (own, orgId) => {
-        const { productId, placeId, quantity, openedOn, expiresOn, acquiredOn, state, checked } = input;
-        await lockActiveProduct(own, productId);
-        if (placeId) await this.places.lockUsable(own, placeId);
-        const { id } = await own.stockLot.create({
-          data: {
-            orgId,
-            productId,
-            placeId,
-            quantity: new Prisma.Decimal(quantity),
-            state,
-            openedOn: toDate(openedOn),
-            expiresOn: toDate(expiresOn),
-            acquiredOn: toDate(acquiredOn),
-            lastConfirmedAt: checked ? new Date() : null,
-          },
-          select: { id: true },
-        });
-        const by = { orgId, userId: principal.userId };
-        await this.facts.record(own, by, { lotId: id }, given(input, FACT_FIELDS), checked ? 'observed' : 'stated');
-        return this.find(own, id);
-      },
-      tx,
-    );
+    return this.movements.receive(principal, input, { key: `lot:${randomUUID()}` }, tx).then((done) => done.lots[0]!);
   }
 
   /** Dates and state only. */
@@ -119,12 +69,12 @@ export class LotsService {
 
   /** A product's lots, oldest first. */
   async ofProduct(tx: Prisma.TransactionClient, productId: string): Promise<LotView[]> {
-    const rows = await tx.stockLot.findMany({ where: { productId }, select: SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    const rows = await tx.stockLot.findMany({ where: { productId }, select: LOT_SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
     const places = await this.places.locate(
       tx,
       rows.flatMap((row) => row.placeId ?? []),
     );
-    return rows.map((row) => view(row, places));
+    return rows.map((row) => lotView(row, places));
   }
 
   async stockLeft(tx: Prisma.TransactionClient, productId: string): Promise<Prisma.Decimal> {
@@ -132,15 +82,21 @@ export class LotsService {
     return sum._sum.quantity ?? new Prisma.Decimal(0);
   }
 
+  /** Lots that still hold something. An emptied lot is history, not a thing in a place. */
   async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
-    const groups = await tx.stockLot.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] } }, _count: { _all: true } });
+    const groups = await tx.stockLot.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] }, quantity: { gt: 0 } }, _count: { _all: true } });
     return new Map(groups.map((group) => [group.placeId as string, group._count._all]));
   }
 
+  /** Before a place is deleted: its emptied lots stay, with no place. */
+  async releaseEmpty(tx: Prisma.TransactionClient, placeId: string): Promise<void> {
+    await tx.stockLot.updateMany({ where: { placeId, quantity: 0 }, data: { placeId: null } });
+  }
+
   private async find(tx: Prisma.TransactionClient, id: string): Promise<LotView> {
-    const row = await tx.stockLot.findUnique({ where: { id }, select: SELECT });
+    const row = await tx.stockLot.findUnique({ where: { id }, select: LOT_SELECT });
     if (!row) throw lotNotFound();
     const places = await this.places.locate(tx, row.placeId ? [row.placeId] : []);
-    return view(row, places);
+    return lotView(row, places);
   }
 }

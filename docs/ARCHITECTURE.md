@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots. The other contexts are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo). The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 
@@ -37,7 +37,7 @@ When a lower context needs an answer from a higher one, it declares a port and t
 
 1. The web app, the CLI, a job or the agent calls one command in the context that owns the rule.
 2. The command checks the person's permission, validates the input and opens a transaction for their household.
-3. It writes the change and its history together. Stock commands also take an idempotency key.
+3. It writes the change and its history together. Stock commands also take an idempotency key: the same key and request answer the same again and write once.
 4. After the commit, it notifies and enqueues follow-up work.
 
 Clients hold no business rules. The agent has no other way to write, and no SQL tool. Assistants that connect through MCP use the same tools and the same rules.
@@ -58,6 +58,7 @@ Text in photos, documents and web pages is data, never an instruction.
 
 ## Data
 
+- Movements and their lines are append-only, held by a database trigger. Only purging a household deletes them, and only deleting a person's account changes one (it clears who made it). A lot's quantity is the sum of its lines.
 - A household is the isolation boundary. Under [ADR 0002](adr/0002-household-is-an-organization.md), every domain table carries `org_id` with forced row-level security.
 - Tables live in `apps/api/prisma/fragments/`, one file per context. `prisma/schema/` is generated.
 - Files are in object storage and reached only through short-lived signed links.

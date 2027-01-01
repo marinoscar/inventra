@@ -5,12 +5,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { AssetPage } from '../pages/inventory/AssetPage';
 import { ItemPage } from '../pages/inventory/ItemPage';
-import { asset, bulb, drill, lot } from './itemFixtures';
+import { asset, bulb, closet, drill, lot, shelfB } from './itemFixtures';
 
 const WRITER = ['inventory:read', 'inventory:write'];
 
 function renderAt(path: string, answers: Record<string, unknown>, permissions = WRITER) {
-  const host = createTestPlatformHost({ permissions, responses: answers });
+  const responses = { 'GET /movements': { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }, ...answers };
+  const host = createTestPlatformHost({ permissions, responses });
   render(
     <PlatformHostProvider host={host}>
       <MemoryRouter initialEntries={[path]}>
@@ -27,6 +28,11 @@ function renderAt(path: string, answers: Record<string, unknown>, permissions = 
 
 const open = (product = bulb(), permissions = WRITER, extra: Record<string, unknown> = {}) =>
   renderAt('/inventory/products/bulb', { 'GET /products/bulb': product, ...extra }, permissions);
+
+const edit = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+};
 
 const archive = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -60,6 +66,14 @@ describe('ItemPage', () => {
     expect(within(details).getByText('Keep at least')).toBeInTheDocument();
   });
 
+  it('does not list a used-up lot as somewhere they are', async () => {
+    open(bulb({ lots: [lot({ id: 'l1', quantity: 0, place: shelfB }), lot({ id: 'l2', quantity: 2, place: closet })], totalQuantity: 2 }));
+
+    const where = await screen.findByRole('region', { name: 'Where they are' });
+    expect(within(where).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(where).queryByText('Utility room, Shelf B')).not.toBeInTheDocument();
+  });
+
   it('says when a lot has no place yet', async () => {
     open(bulb({ lots: [lot({ id: 'l1', quantity: 1 })], totalQuantity: 1 }));
 
@@ -90,7 +104,7 @@ describe('ItemPage', () => {
   it('saves only what was changed', async () => {
     const { calls } = open(bulb(), WRITER, { 'PATCH /products/bulb': bulb() });
     await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    edit();
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Name/ }), { target: { value: 'LED bulb, dim' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -173,7 +187,7 @@ describe('AssetPage', () => {
       'POST /assets/a1/archive': {},
     });
     await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    edit();
     let dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Serial number/ }), { target: { value: 'SN-2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

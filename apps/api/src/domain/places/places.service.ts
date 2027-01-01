@@ -179,6 +179,7 @@ export class PlacesService implements OnModuleInit {
     return this.withPlace(principal, placeId, async (tx, { id }) => {
       const holds = (await this.contents.count(tx, [id])).get(id) as PlaceContents;
       if (Object.values(holds).some((count) => count > 0)) throw placeConflict('PLACE_NOT_EMPTY', { ...holds });
+      await this.contents.release(tx, id);
       await tx.place.delete({ where: { id } });
     });
   }
@@ -198,6 +199,20 @@ export class PlacesService implements OnModuleInit {
     if (!place) throw placeNotFound();
     if (place.propertyId !== before.propertyId) throw new ConflictException('This place is being moved. Try again.');
     await this.destination(tx, place.propertyId, id);
+  }
+
+  /**
+   * Locks the properties of these places, whether or not they take new things,
+   * so none is deleted until the caller's transaction ends. Answers which of
+   * them still exist.
+   */
+  async lockExisting(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<ReadonlySet<string>> {
+    const find = () => tx.place.findMany({ where: { id: { in: placeIds.map(canonical) } }, select: { id: true, propertyId: true } });
+    await lockProperties(
+      tx,
+      (await find()).map((place) => place.propertyId),
+    );
+    return new Set((await find()).map((place) => place.id));
   }
 
   /**
@@ -232,6 +247,13 @@ export class PlacesService implements OnModuleInit {
           });
       }),
     );
+  }
+
+  /** The time zone of the property a place is in; UTC when there is no such place. */
+  async timeZoneOf(tx: Prisma.TransactionClient, placeId: string | null): Promise<string> {
+    if (!placeId) return 'UTC';
+    const property = await tx.property.findFirst({ where: { places: { some: { id: placeId } } }, select: { timeZone: true } });
+    return property?.timeZone ?? 'UTC';
   }
 
   private run<R>(principal: Principal, fn: (tx: Prisma.TransactionClient, orgId: string) => Promise<R>): Promise<R> {
