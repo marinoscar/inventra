@@ -82,6 +82,15 @@ export class PlacesService implements OnModuleInit {
     });
   }
 
+  /** One place, for a screen that only has its id (a file linked to it). */
+  detail(principal: Principal, placeId: string): Promise<PlaceView> {
+    return this.run(principal, async (tx) => {
+      const row = await tx.place.findUnique({ where: { id: canonical(placeId) }, select: { propertyId: true } });
+      if (!row) throw placeNotFound();
+      return this.view(tx, canonical(placeId), row.propertyId);
+    });
+  }
+
   create(principal: Principal, input: CreatePlaceDto): Promise<PlaceView> {
     return this.run(principal, async (tx, orgId) => {
       const propertyId = canonical(input.propertyId);

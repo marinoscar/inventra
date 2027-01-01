@@ -45,6 +45,7 @@ import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
 import { AddItemPage } from './pages/inventory/AddItemPage';
 import { AssetPage } from './pages/inventory/AssetPage';
+import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ItemPage } from './pages/inventory/ItemPage';
 import { NotesPage } from './pages/NotesPage';
@@ -189,6 +190,7 @@ export function AppRoutes() {
           <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
           <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
           <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />
+          <Route path="evidence/:id" element={<Gate permission="inventory:read"><EvidencePage /></Gate>} />
           {/* One page for all three addresses: the child routes only name what is open. */}
           <Route path="properties" element={<Gate permission="places:read"><PropertiesPage /></Gate>}>
             <Route path=":propertyId" element={null} />

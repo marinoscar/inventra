@@ -1,5 +1,7 @@
 // The main picture and framing, on real PostgreSQL: which photo stands for a
 // record, who may choose it, and that a person's frame is never replaced.
+import { randomUUID } from 'node:crypto';
+
 import { call, detail, get, keep, link, made, picture, place, product, property, store, storedOf, system, until, world, type Evidence, type Picture } from './harness';
 import { data, type Method } from '../places/households';
 
@@ -75,6 +77,15 @@ describe('the main picture', () => {
     await link(w, w.home, shelf.id, { placeId });
     expect((await choose(w.home, 'places', placeId, shelf.id)).statusCode).toBe(204);
     expect((await tree())[0]!.picture!.evidenceId).toBe(shelf.id);
+    expect((await get<Pictured>(w, w.viewer, `/places/${placeId}`)).picture!.evidenceId).toBe(shelf.id);
+    const received = await w.app.inject({
+      method: 'POST',
+      url: '/api/movements/receive',
+      headers: { authorization: `Bearer ${w.home}`, 'idempotency-key': randomUUID() },
+      payload: { productId, quantity: 2, placeId },
+    });
+    const lotId = data<{ lots: Array<{ id: string }> }>(received).lots[0]!.id;
+    expect((await get<Pictured>(w, w.viewer, `/lots/${lotId}`)).picture!.evidenceId).toBe(ofProduct.id);
   });
 
   it("is never a document, an unlinked photo or another household's", async () => {

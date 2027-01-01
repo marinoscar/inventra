@@ -54,8 +54,9 @@ const enabled = isSliceEnabled('storage');
  *   `PUT /api/inventory/{products,assets,places}/:id/main-picture`.
  *
  * Status: storing and linking (E04, issue #28), location removal (#29), small
- * versions, framing and the main picture (#66) built. A PDF has no small
- * version, and HEIC cannot be decoded here (`previewState: failed`).
+ * versions, framing and the main picture (#66) built. Screens: the card and
+ * `/evidence/:id` (#30). A PDF has no small version, and HEIC cannot be
+ * decoded here (`previewState: failed`).
  */
 @Module({
   imports: enabled ? storageModules() : [],

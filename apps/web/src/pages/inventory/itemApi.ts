@@ -50,6 +50,9 @@ export interface Fact {
   lotId: string | null;
   field: string;
   source: FactSource;
+  /** Who recorded it (null once they are gone), and when. */
+  recordedBy?: { id: string; name: string | null } | null;
+  recordedAt?: string;
 }
 
 export interface Product {
@@ -147,13 +150,6 @@ export const dateLabel = (date: string) =>
 export const timeLabel = (time: string) => new Intl.DateTimeFormat('en-US', shortDate).format(new Date(time));
 
 export const CONDITIONS: Record<AssetCondition, string> = { working: 'Working', needs_repair: 'Needs repair', broken: 'Broken' };
-
-export const SOURCES: Record<FactSource, string> = {
-  stated: 'You said',
-  observed: 'Checked',
-  read: 'From a document',
-  inferred: 'Suggested',
-};
 
 /** A registry choice as a person reads it: `battery` is "Battery", `E26` stays. */
 export const choiceLabel = (choice: string) => choice.charAt(0).toUpperCase() + choice.slice(1);
