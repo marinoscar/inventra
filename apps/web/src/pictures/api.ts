@@ -38,6 +38,8 @@ export interface Evidence {
   title: string | null;
   mimeType: string;
   createdAt: string;
+  /** `pending` while the API makes the small versions. */
+  previewState?: 'pending' | 'ready' | 'failed' | 'none';
   createdBy?: { id: string; name: string | null } | null;
   takenOn?: string | null;
   picture: PictureData | null;

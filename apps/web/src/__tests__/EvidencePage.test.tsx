@@ -167,6 +167,21 @@ describe('EvidencePage', () => {
     expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument();
   });
 
+  it('waits for the preview of a HEIC photo, then shows it', async () => {
+    let asked = 0;
+    const heic = (over: Partial<Evidence>) => receipt({ kind: 'photo', mimeType: 'image/heic', links: [link('l-bulb', { productId: 'bulb' })], ...over });
+    open({
+      answers: {
+        'GET /evidence/e1': () =>
+          (asked += 1) === 1 ? heic({ previewState: 'pending' }) : heic({ previewState: 'ready', picture: picture('e1') }),
+      },
+    });
+
+    expect(await screen.findByText('The preview is being made. It appears here in a moment.')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Invented receipt' }, { timeout: 5000 })).toHaveAttribute('src', picture('e1').urls['1920']);
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
+  });
+
   it('says when the file is gone', async () => {
     open({
       answers: {

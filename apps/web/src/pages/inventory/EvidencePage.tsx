@@ -39,6 +39,9 @@ import { detailText, readTarget, type TargetRecord } from './targets';
 
 const said = (e: unknown) => (isPlatformApiError(e) ? e.message : 'Could not reach the server. Try again.');
 const action = { minHeight: 44 } as const;
+/** How often, and how many times, a file with nothing to show yet is asked for again. */
+const PREVIEW_POLL_MS = 2000;
+const PREVIEW_POLLS = 60;
 const idOf = (target: Target) => `${target.key}:${target.id}`;
 
 interface Lost {
@@ -401,6 +404,26 @@ export function EvidencePage() {
     setState({});
     void reload();
   }, [reload]);
+
+  // A HEIC has no picture until the API made one: the page asks again until it has.
+  const waiting = state.file?.previewState === 'pending' && !state.file.picture;
+  useEffect(() => {
+    if (!waiting) return;
+    let gone = false;
+    let polls = 0;
+    const timer = setInterval(() => {
+      if ((polls += 1) >= PREVIEW_POLLS) clearInterval(timer);
+      getEvidence(api, id).then(
+        (file) => !gone && (file.previewState !== 'pending' || file.picture) && setState({ file }),
+        // The next try, or a reload of the page, asks again.
+        () => undefined,
+      );
+    }, PREVIEW_POLL_MS);
+    return () => {
+      gone = true;
+      clearInterval(timer);
+    };
+  }, [api, id, waiting]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 3 }}>
