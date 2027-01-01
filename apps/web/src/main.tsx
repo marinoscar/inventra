@@ -1,3 +1,4 @@
+import '@fontsource-variable/hanken-grotesk';
 import { ShellRoot } from '@marinoscar/platform-web/shell/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

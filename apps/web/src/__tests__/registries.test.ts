@@ -49,12 +49,7 @@ describe('shell navigation', () => {
     expect(routedPaths.has(path.replace(/^\//, ''))).toBe(true);
   });
 
-  it('gate the Notes destination with its card\'s permission', () => {
-    const destination = NAVIGATION.destinations.find((d) => d.key === 'notes');
-    expect(destination?.permission).toBe(cards.find((c) => c.path === '/notes')?.permission);
-  });
-
-  it('fit the bottom bar (four destinations at most)', () => {
-    expect(NAVIGATION.destinations.length).toBeLessThanOrEqual(4);
+  it('put the daily destinations on the phone bottom bar, the rest under More', () => {
+    expect(NAVIGATION.destinations.slice(0, 3).map((d) => d.key)).toEqual(['ask', 'inventory', 'properties']);
   });
 });

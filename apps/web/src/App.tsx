@@ -1,5 +1,5 @@
 import { APP_NAME } from '@app/shared';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress } from '@mui/material';
 import { Fragment, Suspense, type ComponentType } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { DoctorPage } from '@marinoscar/platform-web/doctor/ui';
@@ -11,7 +11,6 @@ import {
   OAuthServerStatusProvider,
   RequireAuth,
   RequirePermission,
-  useAuth,
   useOAuthServerFeature,
   useOrgsFeature,
   usePermissions,
@@ -39,10 +38,13 @@ import { UserTimeZoneSync } from '@marinoscar/platform-web/timezone/headless';
 import type { ReactElement, ReactNode } from 'react';
 
 import { api, platformApi } from './api';
+import { BrandLockup, LoginBrand } from './brand/Brand';
 import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
+import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
 import { NotesPage } from './pages/NotesPage';
+import { PlannedPage } from './pages/PlannedPage';
 import { AppPlatformHost } from './platformHost';
 import {
   beforeLogout,
@@ -112,11 +114,11 @@ function AppShell() {
   return (
     <ShellLayout
       navigation={NAVIGATION}
-      brand={APP_NAME}
+      brand={<BrandLockup />}
       appBar={
         <ShellAppBar
           navigation={NAVIGATION}
-          brand={APP_NAME}
+          brand={<BrandLockup />}
           actions={<Slot components={sliceAppBarActions} />}
           userMenu={
             <ShellUserMenu
@@ -155,25 +157,11 @@ function guarded(route: SliceRoute): ReactElement {
   );
 }
 
-function Home() {
-  const { user } = useAuth();
-  return (
-    <Box>
-      <Typography variant="h4" component="h1">
-        Welcome{user?.displayName ? `, ${user.displayName}` : ''}
-      </Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
-        Start with your notes, or open Settings.
-      </Typography>
-    </Box>
-  );
-}
-
 /** The routes. Every settings page is reachable from a registry card (config/). */
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage slots={{ Logo: LoginBrand }} />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />
@@ -189,7 +177,10 @@ export function AppRoutes() {
         {/* OAuth consent: signed in, full screen, outside the shell, like /activate. */}
         <Route path="oauth/consent" element={<OAuthConsentPage />} />
         <Route element={shell}>
-          <Route index element={<Home />} />
+          <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
+          <Route path="inventory" element={<PlannedPage {...PLANNED_PAGES.inventory} />} />
+          <Route path="properties" element={<PlannedPage {...PLANNED_PAGES.properties} />} />
+          {/* The starter's sample feature, kept as the pattern to copy until E02 replaces it. */}
           <Route path="notes" element={<Gate permission="notes:read"><NotesPage /></Gate>} />
           <Route path="settings" element={<Hub sections={USER_SETTINGS_SECTIONS} hubKey="user-settings-hub" title="Settings" subtitle="Manage your account preferences." />} />
           <Route path="settings/tokens" element={<UserTokensPage />} />
