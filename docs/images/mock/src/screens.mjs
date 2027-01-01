@@ -90,6 +90,11 @@ export const SCREENS = {
     <div style="display:flex;gap:10px">${frame(shot('drill'), '74px', '74px', { extra: 'outline:2px solid #ffd02e;' })}${frame(shot('label'), '74px', '74px')}${frame(shot('bits', { fit: 'contain' }), '74px', '74px', { bg: '#fafaf8' })}${frame(shot('receipt', { at: 'xMidYMin' }), '74px', '74px')}</div>${gap(16)}
     <b>Photo of the drill on the bench</b><div class="dim">Added Dec 14. Pinch or double tap to zoom, swipe for the next.</div><div class="btns">${b('Adjust frame', { ic: 'pencil', small: true })}${b('Add', { ic: 'plus', small: true })}${b('More', { ic: 'more', small: true })}</div>`, '', { bar: 'Inventory' }),
 
+  'phone-picture-main': phone('Cordless drill',
+    `<div style="margin:0 -16px;height:400px;background:#0b0b0b;display:flex;align-items:center;position:relative"><div style="width:390px;height:241px">${shot('label')}</div><span class="chip" style="position:absolute;right:14px;bottom:14px">2 of 4</span></div>${gap(14)}
+    <div style="display:flex;gap:10px">${[['drill', {}, 'Main'], ['label', { fit: 'contain' }, ''], ['bits', { fit: 'contain' }, ''], ['receipt', { at: 'xMidYMin' }, '']].map(([n, o, t], i) => `<div style="text-align:center">${frame(shot(n, o), '74px', '74px', { bg: n === 'bits' ? '#fafaf8' : '#3d5054', extra: i === 1 ? 'outline:2px solid #ffd02e;' : '' })}<div style="height:24px;margin-top:6px">${t ? chip(t, 'y') : ''}</div></div>`).join('')}</div>${gap(8)}
+    <b>Photo of the label</b><div class="dim">Added today. The main picture is the one you see in lists, in search and on top of the item.</div>${gap(14)}<div style="display:flex">${b('Use as main picture', { main: true, grow: true, ic: 'check' })}</div><div class="btns">${b('Adjust frame', { ic: 'pencil', small: true })}${b('Add', { ic: 'plus', small: true })}${b('More', { ic: 'more', small: true })}</div>`, '', { bar: 'Inventory' }),
+
   'agent': desktop('Ask', `<div class="head"><div><h1>Good evening</h1><div class="dim">Hillside house and Lake cabin. 412 things.</div></div>${b('Capture', { main: true, ic: 'camera' })}</div>
     <div class="cols" style="grid-template-columns:1fr 340px"><div class="stack">${card('', `<div class="talk">
       ${me('I moved the drill from the garage to the attic')}${card('', moved, '', 'in2')}${gap(18)}
