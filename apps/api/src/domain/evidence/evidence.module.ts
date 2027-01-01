@@ -43,6 +43,8 @@ const enabled = isSliceEnabled('storage');
  * - A person's frame is never replaced by an automatic one or by AI.
  * - Other contexts get a record's picture from `PictureRegistry`
  *   (`../picture-source`); this context still imports none.
+ * - Exports list a file, never hold its bytes. Removing the household deletes
+ *   files by their `storage_objects` row, so every stored file has one.
  *
  * - `GET /api/evidence[?productId|assetId|lotId|placeId|movementId]`,
  *   `GET /api/evidence/:id`, `GET /api/evidence/:id/url` (5 minutes).
