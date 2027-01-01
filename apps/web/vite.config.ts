@@ -115,6 +115,10 @@ export default defineConfig({
   plugins: [react(), identityPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
   // The packaged pages are one chunk until the app splits its routes.
   build: { chunkSizeWarningLimit: 2000 },
+  // `@app/shared` is CommonJS and reaches Vite as a workspace symlink, which it
+  // treats as source and serves unconverted: no named exports, and a blank page
+  // in the dev server (builds and tests are unaffected). Pre-bundling converts it.
+  optimizeDeps: { include: ['@app/shared'] },
   server: {
     host: true,
     port: 5173,
