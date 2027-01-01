@@ -146,6 +146,8 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
 
 Every household route gets one test that a second household receives 404 and changes nothing. The database role in tests must be an ordinary one: row-level security does nothing for a superuser.
 
+**Settings the API tests need.** Without them many tests fail with "JWT_SECRET is not set". Use the placeholder values of the `env:` block in `.github/workflows/ci.yml`: export them in your shell. `test:db` also needs PostgreSQL 16 with the role and database that workflow creates, then `npm run prisma:migrate --workspace=api` and `npm run prisma:seed --workspace=api`.
+
 ```bash
 npm run platform:check
 npm run typecheck
