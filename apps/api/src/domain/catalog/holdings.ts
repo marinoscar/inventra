@@ -33,6 +33,8 @@ export interface Holdings {
   places(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<ReadonlyMap<string, PlaceRef>>;
   /** Refuses a place that is unknown or archived, and keeps it from being deleted until the transaction ends. */
   lockPlace(tx: Prisma.TransactionClient, placeId: string): Promise<void>;
+  /** Whether the asset was got rid of, and that still stands. */
+  isDisposed(tx: Prisma.TransactionClient, assetId: string): Promise<boolean>;
 }
 
 /**

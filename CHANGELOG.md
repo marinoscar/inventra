@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI runs only the checks a change affects, in parallel, with cached dependencies.
+- A thing you got rid of comes back with Undo in its history, not with Restore. An archived thing cannot be moved, an archived product takes no stock back, and a move is not undone into an archived place.
+- Move everything takes at most 2000 things at a time.
 - An asset's place changes only by moving it: `PATCH /api/assets/:id` no longer accepts `placeId`.
 - A lot that has been emptied holds nothing: it is not counted in its place and does not stop the place being deleted.
 

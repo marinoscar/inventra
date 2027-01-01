@@ -32,6 +32,8 @@ import { StockHoldings } from './stock.holdings';
  * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` and
  *   `POST /api/movements/:id/undo`, each with an `Idempotency-Key` header, and
  *   `GET /api/movements` for the history.
+ * - Stock is not added to an archived product, and nothing archived or disposed
+ *   moves. A disposed asset comes back only by undoing the disposal.
  * - An undo is a movement of the same kind with the opposite lines. It is
  *   final, and nothing is undone twice.
  *

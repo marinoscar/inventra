@@ -99,12 +99,21 @@ export class AssetsService {
 
   /**
    * Doing it twice keeps the first date. The asset keeps its place. Restoring
-   * is refused while the product is archived: the asset would stay hidden.
+   * is refused while the product is archived (the asset would stay hidden), and
+   * for an asset that was disposed of: undoing that brings it back, with its
+   * history.
    */
   setArchived(principal: Principal, assetId: string, archived: boolean): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       const asset = await this.find(tx, assetId);
-      if (!archived) await lockActiveProduct(tx, asset.productId);
+      if (!archived) {
+        await lockActiveProduct(tx, asset.productId);
+        // The asset row is what a disposal locks, so neither misses the other.
+        if (asset.archivedAt) {
+          await this.lockForMovement(tx, asset.id);
+          if (await this.holdings.get().isDisposed(tx, asset.id)) throw catalogConflict('ASSET_DISPOSED');
+        }
+      }
       if (archived !== Boolean(asset.archivedAt)) {
         await tx.asset.updateMany({
           where: { id: asset.id, archivedAt: archived ? null : { not: null } },

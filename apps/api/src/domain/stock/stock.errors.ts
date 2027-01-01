@@ -7,6 +7,7 @@ const CODES = {
   IDEMPOTENCY_KEY_REQUIRED: { status: 400, message: 'Send an Idempotency-Key header of 1 to 80 characters.' },
   NOTHING_TO_MOVE: { status: 409, message: 'There is nothing in this place to move.' },
   ALREADY_THERE: { status: 409, message: 'It is already in that place.' },
+  TOO_MUCH_TO_MOVE: { status: 409, message: 'There is too much here to move at once. Move some of it first.' },
   ALREADY_UNDONE: { status: 409, message: 'This was already undone.' },
   UNDO_IS_FINAL: { status: 409, message: 'An undo cannot be undone. Do the action again instead.' },
   UNDO_NOT_POSSIBLE: { status: 409, message: 'Something changed since, so this cannot be undone.' },

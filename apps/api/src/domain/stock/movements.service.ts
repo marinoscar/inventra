@@ -1,11 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AssetsService, type AssetView } from '../catalog/assets.service';
-import { inHousehold, lockActiveProduct, nextStamp, toDate } from '../catalog/catalog.scope';
+import { catalogConflict } from '../catalog/catalog.errors';
+import { inHousehold, lockActiveProduct, lockProduct, nextStamp, toDate } from '../catalog/catalog.scope';
 import { FactsService } from '../catalog/facts.service';
 import { given } from '../catalog/fields';
 import type { LotView } from '../catalog/holdings';
@@ -74,7 +75,15 @@ const ORIGINAL_SELECT = {
   undoneBy: { select: { id: true } },
   lines: {
     orderBy: { position: 'asc' },
-    select: { lotId: true, assetId: true, delta: true, fromPlaceId: true, toPlaceId: true, balanceAfter: true },
+    select: {
+      lotId: true,
+      assetId: true,
+      delta: true,
+      fromPlaceId: true,
+      toPlaceId: true,
+      balanceAfter: true,
+      asset: { select: { productId: true } },
+    },
   },
 } satisfies Prisma.InventoryMovementSelect;
 
@@ -85,6 +94,8 @@ interface Undoing extends Scope {
   original: Original;
   /** Which places named by the original, or holding its lots, still exist. */
   standing: ReadonlySet<string>;
+  /** Places already found to take things, so each is checked once. */
+  usable: Set<string>;
 }
 
 interface Scope {
@@ -92,6 +103,11 @@ interface Scope {
   orgId: string;
   by: { orgId: string; userId: string };
 }
+
+/** The most things one `move-all` takes, so it (and its undo) ends well within `LIMITS`. */
+export const MOVE_ALL_LIMIT = 2000;
+/** A `move-all` or its undo writes thousands of rows; a command waiting on its locks needs as long. */
+const LIMITS = { maxWait: 10_000, timeout: 60_000 };
 
 const RECEIVED_FIELDS = ['quantity', 'placeId', 'state', 'openedOn', 'expiresOn', 'acquiredOn'] as const;
 const VIA_OF_CREDENTIAL: Record<string, MovementVia> = { device: 'cli', pat: 'cli', oauth: 'mcp' };
@@ -166,6 +182,7 @@ export class MovementsService {
       await this.places.lockUsable(tx, toPlaceId);
       if (assetId) {
         const asset = await this.assets.lockForMovement(tx, assetId);
+        if (asset.archivedAt) throw catalogConflict((await this.isDisposed(tx, asset.id)) ? 'ASSET_DISPOSED' : 'ASSET_ARCHIVED');
         if (asset.placeId === toPlaceId) throw stockError('ALREADY_THERE');
         return { note, lines: [await this.moveAsset(scope, asset, toPlaceId)] };
       }
@@ -198,10 +215,12 @@ export class MovementsService {
         select: LOT_SELECT,
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
+      const assetIds = await this.assets.idsInPlace(tx, fromPlaceId);
+      if (lots.length + assetIds.length > MOVE_ALL_LIMIT) throw stockError('TOO_MUCH_TO_MOVE', { limit: MOVE_ALL_LIMIT });
       const lines: Line[] = [];
       // One after another: a lot may join one that has just arrived.
       for (const lot of lots) lines.push(...(await this.moveLot(scope, lot, toPlaceId, lot.quantity)));
-      for (const assetId of await this.assets.idsInPlace(tx, fromPlaceId)) {
+      for (const assetId of assetIds) {
         const asset = await this.assets.lockForMovement(tx, assetId);
         if (asset.placeId === fromPlaceId) lines.push(await this.moveAsset(scope, asset, toPlaceId));
       }
@@ -213,13 +232,17 @@ export class MovementsService {
   /** What was counted. Writes the difference, also when it is 0: someone looked. */
   adjust(principal: Principal, input: AdjustInput, options: CommandOptions) {
     return this.run(principal, 'adjust', input, options, async ({ tx, by }) => {
-      const seen = await tx.stockLot.findUnique({ where: { id: input.lotId }, select: { placeId: true } });
+      const seen = await tx.stockLot.findUnique({ where: { id: input.lotId }, select: { productId: true, placeId: true } });
       if (!seen) throw lotNotFound();
+      await lockProduct(tx, seen.productId, 'share');
       // An empty lot does not keep its place from being deleted; one counted full again does.
       if (seen.placeId) await this.places.lockExisting(tx, [seen.placeId]);
       const lot = await this.lockLot(tx, input.lotId);
+      // Moved while this waited: the place locked above is not the one it is in.
+      if (lot.placeId !== seen.placeId) throw new ConflictException('This was just moved. Try again.');
       const counted = decimal(input.countedQuantity);
       const delta = counted.minus(lot.quantity);
+      if (delta.greaterThan(0)) await lockActiveProduct(tx, lot.productId);
       await this.writeLot(tx, lot, { quantity: counted, lastConfirmedAt: new Date() });
       await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: !delta.isZero() }], 'observed');
       const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
@@ -260,7 +283,9 @@ export class MovementsService {
 
       const lotIds = original.lines.flatMap((line) => line.lotId ?? []);
       const holding = await tx.stockLot.findMany({ where: { id: { in: lotIds } }, select: { productId: true, placeId: true } });
-      // Places before lots, as everywhere.
+      // Products, then places, then lots, as everywhere.
+      const productIds = [...holding.map((lot) => lot.productId), ...original.lines.flatMap((line) => line.asset?.productId ?? [])];
+      for (const id of [...new Set(productIds)].sort()) await lockProduct(tx, id, 'share');
       const standing = await this.places.lockExisting(
         tx,
         [...holding, ...original.lines.flatMap((line) => [{ placeId: line.fromPlaceId }, { placeId: line.toPlaceId }])].flatMap(
@@ -269,7 +294,7 @@ export class MovementsService {
       );
       await tx.$queryRaw`SELECT id FROM stock_lots WHERE id = ANY(${lotIds}::uuid[]) ORDER BY id FOR UPDATE`;
 
-      const undoing: Undoing = { ...scope, original, standing };
+      const undoing: Undoing = { ...scope, original, standing, usable: new Set() };
       const kind = original.kind as MovementKind;
       const lines: Line[] = [];
       // Last first, so a lot that others joined is emptied of them before it goes back itself.
@@ -295,6 +320,8 @@ export class MovementsService {
     const lot = await this.findLot(tx, line.lotId!);
     const left = lot.quantity.minus(line.delta);
     if (left.isNegative()) await this.refuseUndo(undoing, line, line.delta, lot.quantity);
+    // Stock that comes back is stock added: not to an archived product.
+    if (line.delta.isNegative()) await lockActiveProduct(tx, lot.productId);
     await this.writeLot(tx, lot, { quantity: left });
     await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: !line.delta.isZero() }], 'stated');
     const delta = line.delta.negated();
@@ -331,7 +358,10 @@ export class MovementsService {
     const places = { fromPlaceId: into.toPlaceId, toPlaceId: out.fromPlaceId };
     const left = await this.shrink(undoing, target, moved, places);
     const source = await this.findLot(tx, out.lotId!);
-    if (source.placeId !== out.fromPlaceId) return [left, await this.splitOff(undoing, source, moved, places)];
+    // Not the same lot any more if it went elsewhere, or its state or a date differs from what is coming back.
+    if (source.placeId !== out.fromPlaceId || !this.alike(source, target)) {
+      return [left, await this.splitOff(undoing, target, moved, places)];
+    }
     const held = source.quantity.plus(moved);
     await this.writeLot(tx, source, { quantity: held });
     await this.facts.record(tx, by, { lotId: source.id }, [{ field: 'quantity', changed: true }], 'stated');
@@ -357,10 +387,25 @@ export class MovementsService {
     return { assetId: asset.id, delta: ZERO, fromPlaceId: line.toPlaceId, toPlaceId: line.fromPlaceId, balanceAfter: ONE };
   }
 
-  /** A move cannot be reversed into a place that has been deleted. */
+  /** Whether two lots of one product may be one: the same state and all the same dates. */
+  private alike(a: LotRow, b: LotRow): boolean {
+    const time = (date: Date | null) => date?.getTime();
+    return (
+      a.state === b.state &&
+      time(a.openedOn) === time(b.openedOn) &&
+      time(a.expiresOn) === time(b.expiresOn) &&
+      time(a.acquiredOn) === time(b.acquiredOn)
+    );
+  }
+
+  /** A move is not reversed into a place that has been deleted, or one that is archived. */
   private async assertStanding(undoing: Undoing, line: OriginalLine, needed: Prisma.Decimal, available: Prisma.Decimal) {
     if (line.fromPlaceId && !undoing.standing.has(line.fromPlaceId)) {
       await this.refuseUndo(undoing, line, needed, available, 'The place this came from has been deleted.');
+    }
+    if (line.fromPlaceId && !undoing.usable.has(line.fromPlaceId)) {
+      await this.places.lockUsable(undoing.tx, line.fromPlaceId);
+      undoing.usable.add(line.fromPlaceId);
     }
   }
 
@@ -397,6 +442,15 @@ export class MovementsService {
       { needed: needed.toNumber(), available: available.toNumber(), laterMovementIds: [...new Set(later.map((each) => each.id))] },
       sentence ?? undoRefusal(later, line.assetId !== null, await this.places.timeZoneOf(undoing.tx, line.toPlaceId ?? line.fromPlaceId)),
     );
+  }
+
+  /** Whether a disposal of this asset still stands. */
+  async isDisposed(tx: Prisma.TransactionClient, assetId: string): Promise<boolean> {
+    const line = await tx.movementLine.findFirst({
+      where: { assetId, movement: { kind: 'dispose', undoesId: null, undoneBy: { is: null } } },
+      select: { id: true },
+    });
+    return line !== null;
   }
 
   /** History, newest first. */
@@ -469,6 +523,7 @@ export class MovementsService {
         return { movement: movementView(row, await this.placesOf(tx, row.lines)), ...result };
       },
       outer,
+      LIMITS,
     );
   }
 
@@ -479,7 +534,8 @@ export class MovementsService {
       tx,
       rows.flatMap((row) => row.placeId ?? []),
     );
-    const lots = ids.map((id) => lotView(rows.find((row) => row.id === id)!, places));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const lots = ids.map((id) => lotView(byId.get(id)!, places));
     if (!productId) return { lots, total: null };
     const sum = await tx.stockLot.aggregate({ where: { productId }, _sum: { quantity: true } });
     return { lots, total: (sum._sum.quantity ?? ZERO).toNumber() };
