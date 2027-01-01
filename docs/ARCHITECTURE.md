@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots and movement ledger (receive, use, move, adjust and dispose). The other contexts are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) and `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo). The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 

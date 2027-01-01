@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RemoveIcon from '@mui/icons-material/Remove';
+import UndoIcon from '@mui/icons-material/Undo';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 
 import { Card } from './Card';
 import { describe, historyDate } from './history';
-import { listMovements, type HistorySubject, type Movement, type MovementKind } from './movementApi';
+import { listMovements, newKey, undoMovement, undoRefusal, type HistorySubject, type Movement, type MovementKind } from './movementApi';
 
 const ICONS: Record<MovementKind, typeof AddIcon> = {
   receive: AddIcon,
@@ -24,17 +25,31 @@ export interface HistoryCardProps {
   unit: string;
   /** Read again when this changes: the record the screen has just reloaded. */
   refresh?: unknown;
+  /** Called after an entry was undone, or turned out to be undone already: reload the record. */
+  onChanged: () => void;
+}
+
+/** Brings the entry that reversed another into view. */
+function show(id: string) {
+  const entry = document.getElementById(`history-${id}`);
+  entry?.scrollIntoView?.({ block: 'nearest' });
+  entry?.focus();
 }
 
 /** What has happened to one product or one tracked thing, newest first. */
-export function HistoryCard({ subject, unit, refresh }: HistoryCardProps) {
-  const { api } = usePlatformHost();
+export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardProps) {
+  const { api, viewer } = usePlatformHost();
+  const canWrite = viewer.hasPermission('inventory:write');
   const [items, setItems] = useState<Movement[] | null>(null);
   const [pages, setPages] = useState({ page: 1, totalPages: 1 });
   const [failure, setFailure] = useState<{ message: string; page: number } | null>(null);
   const [busy, setBusy] = useState(false);
   /** Only the newest request may answer. */
   const request = useRef(0);
+  /** One key per entry, so pressing Undo again after a lost answer records nothing twice. */
+  const keys = useRef(new Map<string, string>());
+  const [undoing, setUndoing] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
   const productId = 'productId' in subject ? subject.productId : undefined;
   const assetId = 'assetId' in subject ? subject.assetId : undefined;
 
@@ -64,6 +79,22 @@ export function HistoryCard({ subject, unit, refresh }: HistoryCardProps) {
   useEffect(() => {
     void load(1);
   }, [load, refresh]);
+
+  const undo = async (id: string) => {
+    if (undoing) return;
+    setUndoing(id);
+    setRefused(null);
+    const key = keys.current.get(id) ?? newKey();
+    keys.current.set(id, key);
+    try {
+      await undoMovement(api, id, key);
+      onChanged();
+    } catch (e) {
+      setRefused({ id, message: undoRefusal(e) });
+      if (isPlatformApiError(e) && e.code === 'ALREADY_UNDONE') onChanged();
+    }
+    setUndoing(null);
+  };
 
   return (
     <Card title="History">
@@ -96,30 +127,58 @@ export function HistoryCard({ subject, unit, refresh }: HistoryCardProps) {
           const Icon = ICONS[item.kind];
           const added = item.kind === 'receive';
           return (
-            <Stack
-              component="li"
-              key={item.id}
-              id={`history-${item.id}`}
-              tabIndex={-1}
-              direction="row"
-              spacing={2}
-              sx={{ alignItems: 'center', py: 1.5, borderBottom: 1, borderColor: 'divider' }}
-            >
-              <Box
-                sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: added ? 'action.selected' : 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}
-              >
-                <Icon color={added ? 'primary' : 'inherit'} aria-hidden />
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                <Typography sx={{ fontWeight: 600 }}>{entry.title}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {entry.detail}
-                </Typography>
-              </Box>
-              <Typography variant="body2" color="text.secondary" component="time" dateTime={item.occurredAt} sx={{ flexShrink: 0 }}>
-                {historyDate(item.occurredAt)}
-              </Typography>
-            </Stack>
+            <Box component="li" key={item.id} id={`history-${item.id}`} tabIndex={-1} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <Box
+                  sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: added ? 'action.selected' : 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}
+                >
+                  <Icon color={added ? 'primary' : 'inherit'} aria-hidden />
+                </Box>
+                {/* On a phone the date and Undo go under the sentence. */}
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2 }}>
+                  <Box sx={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography sx={{ fontWeight: 600 }}>{entry.title}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {entry.detail}
+                    </Typography>
+                  </Box>
+                  <Typography variant="body2" color="text.secondary" component="time" dateTime={item.occurredAt}>
+                    {historyDate(item.occurredAt)}
+                  </Typography>
+                  {item.undoneById && (
+                    <Link
+                      href={`#history-${item.undoneById}`}
+                      variant="body2"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        show(item.undoneById!);
+                      }}
+                      sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 }}
+                    >
+                      Undone
+                    </Link>
+                  )}
+                  {canWrite && item.undoable && !item.undoneById && (
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      startIcon={<UndoIcon />}
+                      aria-label={`Undo: ${entry.title}`}
+                      disabled={undoing !== null}
+                      onClick={() => void undo(item.id)}
+                      sx={{ minHeight: 44 }}
+                    >
+                      Undo
+                    </Button>
+                  )}
+                </Box>
+              </Stack>
+              {refused?.id === item.id && (
+                <Alert severity="warning" sx={{ mt: 1 }} onClose={() => setRefused(null)}>
+                  {refused.message}
+                </Alert>
+              )}
+            </Box>
           );
         })}
       </Box>

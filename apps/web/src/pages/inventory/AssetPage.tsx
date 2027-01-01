@@ -77,7 +77,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
               Everything of this kind you have
             </Link>
           )}
-          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} />
+          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} onChanged={() => void reload()} />
         </Stack>
         <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
       </Box>

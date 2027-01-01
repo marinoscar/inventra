@@ -29,12 +29,15 @@ import { StockHoldings } from './stock.holdings';
  *   asset's place. An emptied lot is kept as history and holds nothing.
  *
  * - `GET /api/inventory` lists everything held: a row per product's stock and per asset.
- * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` with an
- *   `Idempotency-Key` header, and `GET /api/movements` for the history.
+ * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` and
+ *   `POST /api/movements/:id/undo`, each with an `Idempotency-Key` header, and
+ *   `GET /api/movements` for the history.
+ * - An undo is a movement of the same kind with the opposite lines. It is
+ *   final, and nothing is undone twice.
  *
  * Status: lots built (E02, issue #20), the inventory list (#22) and adding by
- * hand (`POST /api/inventory/items`, #23), the movement ledger (#24). Undo:
- * #25. Purchases: E10, issue #58.
+ * hand (`POST /api/inventory/items`, #23), the movement ledger (#24) and undo
+ * (#25). Purchases: E10, issue #58.
  */
 @Module({
   imports: [PlacesModule, CatalogModule],

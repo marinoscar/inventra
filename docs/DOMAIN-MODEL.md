@@ -40,6 +40,7 @@ Each stored fact says how it is known. Nothing moves up this list without a pers
 - A **proposal** is not inventory.
 - A **similar photo** is not the same item.
 - A **correction** is a new movement, not an edit.
+- An **undo** is a new movement that reverses one earlier movement. It is final: to get the change back, do the action again.
 - An **empty lot** (quantity 0) is history: it holds nothing and is in no count.
 - **Last confirmed** is when a person checked, not when the record changed.
 - A **place** is where a thing is, not who owns it or who has it.

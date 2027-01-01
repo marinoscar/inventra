@@ -7,6 +7,9 @@ const CODES = {
   IDEMPOTENCY_KEY_REQUIRED: { status: 400, message: 'Send an Idempotency-Key header of 1 to 80 characters.' },
   NOTHING_TO_MOVE: { status: 409, message: 'There is nothing in this place to move.' },
   ALREADY_THERE: { status: 409, message: 'It is already in that place.' },
+  ALREADY_UNDONE: { status: 409, message: 'This was already undone.' },
+  UNDO_IS_FINAL: { status: 409, message: 'An undo cannot be undone. Do the action again instead.' },
+  UNDO_NOT_POSSIBLE: { status: 409, message: 'Something changed since, so this cannot be undone.' },
 } as const;
 
 export type StockErrorCode = keyof typeof CODES;
@@ -15,11 +18,13 @@ for (const [code, { status, message }] of Object.entries(CODES)) {
   registerErrorCode({ code, status, description: message });
 }
 
-export function stockError(code: StockErrorCode, details?: Record<string, unknown>) {
-  const { status, message } = CODES[code];
+export function stockError(code: StockErrorCode, details?: Record<string, unknown>, sentence?: string) {
+  const { status } = CODES[code];
+  const message = sentence ?? CODES[code].message;
   const body = { code, message, ...(details ? { details } : {}) };
   return status === 400 ? new BadRequestException(body) : new ConflictException(body);
 }
 
 /** Another household's record answers the same as a missing one. */
 export const lotNotFound = () => new NotFoundException('Lot not found');
+export const movementNotFound = () => new NotFoundException('Movement not found');

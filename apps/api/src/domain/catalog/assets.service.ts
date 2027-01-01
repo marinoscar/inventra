@@ -124,18 +124,23 @@ export class AssetsService {
 
   /**
    * The place of an asset, written only as part of a movement (stock context).
-   * `gone` also archives it: a disposed thing is in no place.
+   * `archived` also archives it (a disposed thing is in no place) or brings it
+   * back (a disposal undone).
    */
   async relocate(
     tx: Prisma.TransactionClient,
     by: { orgId: string; userId: string },
     asset: AssetView,
     placeId: string | null,
-    { gone = false }: { gone?: boolean } = {},
+    { archived }: { archived?: boolean } = {},
   ): Promise<void> {
     await tx.asset.update({
       where: { id: asset.id },
-      data: { placeId, archivedAt: gone ? new Date() : undefined, updatedAt: nextStamp(asset.updatedAt) },
+      data: {
+        placeId,
+        archivedAt: archived === undefined ? undefined : archived ? new Date() : null,
+        updatedAt: nextStamp(asset.updatedAt),
+      },
     });
     await this.facts.record(tx, by, { assetId: asset.id }, [{ field: 'placeId', changed: true, cleared: placeId === null }], 'stated');
   }
