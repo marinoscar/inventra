@@ -5,4 +5,4 @@ One file per decision that is costly to reverse: context, decision, consequences
 | ADR | Status |
 |---|---|
 | [0001 Start from the EAB starter](0001-start-from-the-eab-starter.md) | Accepted |
-| [0002 A household is an organization](0002-household-is-an-organization.md) | Proposed |
+| [0002 A household is an organization](0002-household-is-an-organization.md) | Accepted |
