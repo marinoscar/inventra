@@ -58,6 +58,17 @@ export class CapturesService {
     return this.reader.get(principal, sessionId);
   }
 
+  /**
+   * A screen is showing this capture: while it is still processing, that is
+   * remembered, so that the person who stays is not also notified.
+   */
+  async watch(principal: Principal, sessionId: string): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, (tx) =>
+      tx.captureSession.updateMany({ where: { id: sessionId, status: 'processing' }, data: { watchedAt: new Date() } }),
+    );
+    return this.reader.get(principal, sessionId);
+  }
+
   /** Where the things go, before they are added. */
   async update(principal: Principal, sessionId: string, { placeId }: UpdateCaptureInput): Promise<CaptureView> {
     await inHousehold(this.prisma, principal, async (tx) => {
@@ -74,7 +85,7 @@ export class CapturesService {
       await lockSession(tx, sessionId);
       const { count } = await tx.captureSession.updateMany({
         where: { id: sessionId, status: 'failed' },
-        data: { status: 'processing', failureCode: null, finishedAt: null, userId: principal.userId },
+        data: { status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
       });
       if (count === 0) throw captureError('CAPTURE_STATE');
       await enqueueIdentify(this.jobs, tx, orgId, sessionId);

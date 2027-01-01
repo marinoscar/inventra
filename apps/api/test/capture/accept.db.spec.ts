@@ -1,6 +1,7 @@
 // Capturing and accepting on real PostgreSQL, as an ordinary role, with two
-// households. Identification is not built (#33): the job is replaced here and
-// the proposals are handed to `CaptureResults`, as it will. Every record is invented.
+// households. The identification job is replaced here and the proposals are
+// handed to `CaptureResults`, as it does (`identify.db.spec.ts` runs the job).
+// Every record is invented.
 import { randomUUID } from 'node:crypto';
 
 import { captureViewSchema, acceptViewSchema, type NewProposal } from '../../src/domain/capture/capture.schemas';
@@ -118,7 +119,7 @@ describe('a capture', () => {
     expect(listed.items.map((each) => each.id)).toContain(capture.id);
   });
 
-  it('fails honestly while identification is not built, and only a failed one is retried', async () => {
+  it('says so when AI is off, and only a failed one is retried', async () => {
     identify.mockRestore();
     try {
       const capture = await start();
@@ -126,7 +127,7 @@ describe('a capture', () => {
         () => get<Capture>(w, w.home, `/captures/${capture.id}`),
         (each) => each.status !== 'processing',
       );
-      expect(failed).toMatchObject({ status: 'failed', failureCode: 'IDENTIFY_NOT_AVAILABLE' });
+      expect(failed).toMatchObject({ status: 'failed', failureCode: 'AI_DISABLED' });
       identify = jest.spyOn(CaptureIdentifyHandler.prototype, 'process').mockResolvedValue();
       const retried = await call(w, w.home, 'POST', `/captures/${capture.id}/retry`);
       expect(retried.statusCode).toBe(201);

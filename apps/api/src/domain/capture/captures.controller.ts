@@ -38,7 +38,7 @@ export class CapturesController {
   @Get(':id')
   @Auth({ permissions: ['capture:use'] })
   get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.reader.get(principal, uuid(id));
+    return this.captures.watch(principal, uuid(id));
   }
 
   @Patch(':id')

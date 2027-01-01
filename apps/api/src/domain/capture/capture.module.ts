@@ -15,6 +15,13 @@ import { CaptureIdentifyHandler } from './identify.job';
 /** A capture starts from stored photos: without storage there is nothing to look at, and no route. */
 const enabled = isSliceEnabled('storage');
 
+/** Without the AI slice there is no `AiService`, and identification says `AI_DISABLED`. */
+function aiModules() {
+  if (!isSliceEnabled('ai')) return [];
+  const { AiModule } = require('../../platform/ai/ai.config') as typeof import('../../platform/ai/ai.config');
+  return [AiModule];
+}
+
 /**
  * Turns a photo, document or web lookup into proposals a person reviews.
  *
@@ -25,7 +32,9 @@ const enabled = isSliceEnabled('storage');
  *
  * Rules:
  * - A proposal is not inventory. Only an accepted one becomes an item, through the catalog and stock commands.
- * - Identification is a queue job that calls AI on the server.
+ * - Identification is a queue job that calls AI on the server, as the person who
+ *   started the capture. Its prompt, schema and mapping (`identify.prompt.ts`,
+ *   `identify.schema.ts`, `identify.map.ts`) are pure. What a photo says is data.
  * - A similarity score alone never confirms a match.
  * - Every change of a proposal's state is in `proposal-state.ts`; anything else is 409 `PROPOSAL_STATE`.
  * - An accept is one transaction, all or nothing, with an `Idempotency-Key`. A
@@ -38,13 +47,12 @@ const enabled = isSliceEnabled('storage');
  *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`.
  * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`.
  *
- * Status: sessions, proposals, accepting and undoing built (E05, issue #32).
- * `capture.identify` marks a capture failed (`IDENTIFY_NOT_AVAILABLE`) until
- * identification (#33); matching (#34) and the screens (#35) follow. Documents
- * and web lookups: E10, issue #58.
+ * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
+ * identification from photos (#33) built; matching (#34) and the screens (#35)
+ * follow. A place from a photo: #63. Documents and web lookups: E10, issue #58.
  */
 @Module({
-  imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule] : [],
+  imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
   providers: enabled ? [CaptureReader, CapturesService, CaptureAcceptService, CaptureResults, CaptureIdentifyHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
