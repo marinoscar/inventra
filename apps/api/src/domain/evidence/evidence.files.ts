@@ -11,6 +11,10 @@ import { removeLocation } from './evidence.location';
 import { EVIDENCE_MIME_TYPES, SNIFF_BYTES, sniffMimeType, type EvidenceMimeType } from './evidence.sniff';
 
 export const EVIDENCE_MAX_BYTES = 25 * 1024 * 1024;
+/** The page of a PDF as the browser drew it: untrusted, so small and of a bounded size. */
+export const PDF_PAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const PDF_PAGE_MAX_SIDE = 4096;
+export const PDF_PAGE_MIME_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 /** How long a link to a file works. */
 export const EVIDENCE_LINK_SECONDS = 5 * 60;
 

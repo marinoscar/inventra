@@ -6,9 +6,12 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { evidenceError, evidenceNotFound, fileNotFound, linkNotFound } from './evidence.errors';
-import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, type StoredFile } from './evidence.files';
+import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, PDF_PAGE_MAX_BYTES, PDF_PAGE_MAX_SIDE, PDF_PAGE_MIME_TYPES, type StoredFile } from './evidence.files';
 import { canBeMain, hasMain, itemTarget, lockItems, promoteMain, type ItemTarget } from './evidence.main';
 import { EvidencePictures, isDrawable, previewIds } from './evidence.pictures';
+import { EvidencePreviews } from './evidence.previews';
+import { renderPicture, type Rendered } from './evidence.render';
+import { sniffMimeType } from './evidence.sniff';
 import { LINK_TARGETS, LINK_TARGET_KEYS, type CreateEvidenceInput, type CreateLinkInput, type ListEvidenceQuery } from './evidence.schemas';
 import {
   EVIDENCE_SELECT,
@@ -51,6 +54,7 @@ export class EvidenceService {
     private readonly files: EvidenceFiles,
     private readonly pictures: EvidencePictures,
     private readonly jobs: JobsService,
+    private readonly previews: EvidencePreviews,
   ) {}
 
   private run<T>({ orgId, userId }: Household, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -90,7 +94,7 @@ export class EvidenceService {
             data: { uploadedById: null, size: BigInt(sizeBytes) },
           });
           if (count === 0) return null;
-          // A PDF has no small version: nothing here draws its pages.
+          // Nothing here draws a PDF's pages: the browser may send page 1 (`setPdfPreview`).
           const preview = mimeType !== 'application/pdf';
           const evidence = await tx.evidence.create({
             data: {
@@ -131,6 +135,54 @@ export class EvidenceService {
     if (!existing) throw fileNotFound();
     if (existing.storageObjectId !== objectId) await this.files.remove({ objectId, orgId, userId });
     return { ...(await this.view(household, existing)), duplicate: true };
+  }
+
+  /**
+   * Takes page 1 of a PDF as the browser drew it. It is untrusted: the caller's
+   * own finished upload, really a picture, small, and only for a PDF that has no
+   * preview. The upload itself is removed; the small versions made from it are
+   * stored like any other.
+   */
+  async setPdfPreview(principal: Principal, id: string, storageObjectId: string): Promise<EvidenceView> {
+    const household = householdOf(principal);
+    const { orgId, userId } = household;
+    const objectId = storageObjectId.toLowerCase();
+    const { evidence, object } = await this.run(household, async (tx) => ({
+      evidence: await this.find(tx, id),
+      object: await tx.storageObject.findUnique({ where: { id: objectId } }),
+    }));
+    const wanted = () => evidenceError('EVIDENCE_PREVIEW_NOT_WANTED');
+    if (evidence.mimeType !== 'application/pdf' || evidence.previewState !== 'none') throw wanted();
+    if (!object || object.uploadedById !== userId || !isOrdinaryUpload(object)) throw fileNotFound();
+    if (object.status !== 'ready') throw evidenceError('EVIDENCE_NOT_READY');
+    const rendered = await this.renderPage(object);
+
+    // Claimed, so that two requests never write the same files.
+    const claim = await this.run(household, (tx) =>
+      tx.evidence.updateMany({ where: { id: evidence.id, previewState: 'none' }, data: { previewState: 'pending' } }),
+    );
+    if (claim.count === 0) throw wanted();
+    try {
+      if (!(await this.previews.keep(orgId, evidence.id, rendered))) throw evidenceNotFound();
+    } catch (error) {
+      await this.run(household, (tx) => tx.evidence.updateMany({ where: { id: evidence.id }, data: { previewState: 'none' } }));
+      throw error;
+    }
+    await this.files.remove({ objectId, orgId, userId });
+    return this.view(household, await this.run(household, (tx) => this.find(tx, id)));
+  }
+
+  private async renderPage(object: StoredFile & { size: bigint }): Promise<Rendered> {
+    const invalid = () => evidenceError('EVIDENCE_PREVIEW_INVALID');
+    if (object.size > BigInt(PDF_PAGE_MAX_BYTES)) throw invalid();
+    // The row's size is what the uploader said: the bytes are counted too.
+    const bytes = await this.files.read(object);
+    if (bytes.length > PDF_PAGE_MAX_BYTES || !PDF_PAGE_MIME_TYPES.includes(sniffMimeType(bytes) ?? '')) throw invalid();
+    try {
+      return await renderPicture(bytes, PDF_PAGE_MAX_SIDE);
+    } catch {
+      throw invalid();
+    }
   }
 
   async list(principal: Principal, query: ListEvidenceQuery) {

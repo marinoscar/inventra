@@ -3,9 +3,8 @@
 // A file the browser cannot decode (some HEIC) goes up as it is, and the API
 // removes the location data (it never relies on the browser alone).
 //
-// Documents (PDF) go up untouched. A preview of page 1 is not made here: the
-// API has no route that takes one yet. When it does, render it from the `File`
-// that `onSaved` hands back (useUploadQueue).
+// Documents (PDF) go up untouched. Page 1 is drawn after the file is kept
+// (pdfPreview.ts).
 
 /** The longest side of a stored photo, in pixels. */
 export const MAX_SIDE = 2560;

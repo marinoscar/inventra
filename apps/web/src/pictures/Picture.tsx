@@ -38,11 +38,26 @@ export interface PictureProps {
 
 const SHAPES: Record<PictureUse, { sizes: string; sx: object }> = {
   list: { sizes: '64px', sx: { width: 64, aspectRatio: '1 / 1', borderRadius: '12px', flexShrink: 0 } },
-  card: { sizes: '(max-width: 600px) 100vw, 400px', sx: { width: '100%', aspectRatio: '4 / 3' } },
+  // A card's `sizes` depends on the picture: see `cardSizes`.
+  card: { sizes: '400px', sx: { width: '100%', aspectRatio: '4 / 3' } },
   whole: { sizes: '(max-width: 900px) 100vw, 900px', sx: { width: '100%', height: '100%' } },
 };
 const FRAMES = { list: { width: 1, height: 1 }, card: { width: 4, height: 3 } };
 const WIDTHS = ['320', '960', '1920'] as const;
+
+/**
+ * A card's picture on a phone: how wide to say it is, so that a 3x screen takes
+ * the 960 version and not the 1920. A card is about 360 px wide; twice that is
+ * sharp (240 x 3), and where the 960 still gives one and a half times, it is
+ * enough. `shown` is the picture's width as a share of the frame's: a wide
+ * picture is cropped, so it is wider than the card.
+ */
+function phoneCardWidth(size: { width: number; height: number } | null, shown: number): number {
+  // The long side is 960, so a tall picture is narrower than that.
+  const medium = 960 * (size ? Math.min(1, size.width / size.height) : 1);
+  const sharp = 240 * shown;
+  return Math.floor(medium >= 539 * shown ? Math.min(sharp, medium / 3) : sharp);
+}
 
 const percent = (n: number) => `${Math.round(n * 1e4) / 100}%`;
 
@@ -101,6 +116,15 @@ function Drawn({ picture: given, alt, use, document = false, categoryId, icon, c
       height: percent(framing.height),
       maxWidth: 'none',
     } as const;
+  };
+
+  /** The `w` of a `srcset` entry: a size is the long side, so for a card the real width is said. */
+  const widthOf = (nominal: string) =>
+    use === 'card' && size ? Math.round(Number(nominal) * Math.min(1, size.width / size.height)) : Number(nominal);
+  const cardSizes = () => {
+    const at = focus === undefined ? (picture?.focus ?? null) : focus;
+    const shown = !size ? 1 : white ? Math.min(1, (size.width * 3) / (size.height * 4)) : frameImage(size, at, FRAMES.card, document ? 'top' : 'center').width;
+    return `(max-width: 600px) ${phoneCardWidth(size, shown)}px, 400px`;
   };
 
   const none = available.length === 0;
@@ -171,8 +195,8 @@ function Drawn({ picture: given, alt, use, document = false, categoryId, icon, c
           key={attempt}
           alt={alt}
           src={(whole ? available.at(-1) : available[0])!.url}
-          srcSet={available.map(({ width, url }) => `${url} ${width}w`).join(', ')}
-          sizes={sizes ?? shape.sizes}
+          srcSet={available.map(({ width, url }) => `${url} ${widthOf(width)}w`).join(', ')}
+          sizes={sizes ?? (use === 'card' ? cardSizes() : shape.sizes)}
           loading={whole ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
