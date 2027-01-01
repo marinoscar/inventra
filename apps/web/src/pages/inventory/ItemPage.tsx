@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Chip,
   CircularProgress,
   Container,
@@ -18,24 +19,15 @@ import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RemoveIcon from '@mui/icons-material/Remove';
-import BatteryFullOutlinedIcon from '@mui/icons-material/BatteryFullOutlined';
-import BlenderOutlinedIcon from '@mui/icons-material/BlenderOutlined';
-import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
-import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
-import ChairOutlinedIcon from '@mui/icons-material/ChairOutlined';
-import DevicesOtherOutlinedIcon from '@mui/icons-material/DevicesOtherOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
-import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
-import HardwareOutlinedIcon from '@mui/icons-material/HardwareOutlined';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import KitchenOutlinedIcon from '@mui/icons-material/KitchenOutlined';
-import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
+import type { PictureData } from '../../pictures/api';
+import { Picture } from '../../pictures/Picture';
+import { useItemPictures } from '../../pictures/useItemPictures';
 import { ConfirmDialog } from '../properties/ConfirmDialog';
 import { pickOrder } from './actions/lots';
 import { useStockActions } from './actions/useStockActions';
@@ -62,20 +54,6 @@ import {
 // The product screen, and the parts the screen of one tracked thing shares with it.
 
 const action = { minHeight: 44 } as const;
-
-const ICONS: Record<string, typeof CategoryOutlinedIcon> = {
-  lightbulb: LightbulbOutlinedIcon,
-  battery: BatteryFullOutlinedIcon,
-  filter: FilterAltOutlinedIcon,
-  tool: BuildOutlinedIcon,
-  hardware: HardwareOutlinedIcon,
-  supplies: Inventory2OutlinedIcon,
-  appliance: BlenderOutlinedIcon,
-  kitchen: KitchenOutlinedIcon,
-  furniture: ChairOutlinedIcon,
-  electronics: DevicesOtherOutlinedIcon,
-  general: HandymanOutlinedIcon,
-};
 
 /** Loads one record: loading, not found, failed with Retry, or the record. */
 export function useRecord<T>(load: () => Promise<T>) {
@@ -153,14 +131,29 @@ export interface ItemHeaderProps {
   onEdit: () => void;
   onArchive: () => void;
   onRestore: () => void;
+  /** The main picture, whole; without one the category's icon stands for the item. */
+  picture?: PictureData | null;
+  onOpenPictures: () => void;
 }
 
-export function ItemHeader({ title, product, aside, archivedAt, canWrite, actions = [], more = [], onEdit, onArchive, onRestore }: ItemHeaderProps) {
+export function ItemHeader({
+  title,
+  product,
+  aside,
+  archivedAt,
+  canWrite,
+  actions = [],
+  more = [],
+  onEdit,
+  onArchive,
+  onRestore,
+  picture,
+  onOpenPictures,
+}: ItemHeaderProps) {
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const category = categoryOf(product.categoryId);
-  const Icon = ICONS[category?.icon ?? 'general'] ?? CategoryOutlinedIcon;
   const about = product.usedFor ?? product.description;
   const subtitle = [about && sentence(about), category && sentence(category.label)].filter(Boolean).join(' ');
   const buttons = actions.filter((each) => !(phone && each.phoneMenu));
@@ -201,8 +194,16 @@ export function ItemHeader({ title, product, aside, archivedAt, canWrite, action
           },
         }}
       >
-        <Box sx={{ gridArea: 'picture', width: 120, height: 120, borderRadius: 4, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}>
-          <Icon sx={{ fontSize: 56 }} color="primary" aria-hidden />
+        <Box sx={{ gridArea: 'picture', position: 'relative', width: 120, height: 120 }}>
+          <Picture picture={picture} alt={title} use="whole" categoryId={product.categoryId} sizes="120px" sx={{ borderRadius: 4, ...(picture && picture.backdrop !== 'white' && { bgcolor: '#292929' }) }} />
+          {picture && (
+            <ButtonBase
+              aria-label="Open pictures"
+              focusRipple
+              onClick={onOpenPictures}
+              sx={{ position: 'absolute', inset: 0, borderRadius: 4, zIndex: 1, '&.Mui-focusVisible': { outline: 2, outlineStyle: 'solid', outlineColor: 'primary.main' } }}
+            />
+          )}
         </Box>
         <Box sx={{ gridArea: 'title', minWidth: 0, alignSelf: { md: 'end' } }}>
           <Typography variant="h4" component="h1" sx={{ overflowWrap: 'anywhere' }}>
@@ -382,6 +383,8 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const held = product.totalQuantity;
   const lots = heldLots(product);
   const stock = useStockActions(() => void reload());
+  const canWrite = viewer.hasPermission('inventory:write');
+  const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload });
 
   const ordered = pickOrder(product.lots);
   const first = ordered[0]?.place;
@@ -423,7 +426,9 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         product={product}
         aside={headline(product)}
         archivedAt={product.archivedAt}
-        canWrite={viewer.hasPermission('inventory:write')}
+        canWrite={canWrite}
+        picture={pictures.main}
+        onOpenPictures={() => pictures.open()}
         actions={actions}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
@@ -471,6 +476,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         <Details rows={productRows(product, product.facts)} />
       </Box>
       {stock.element}
+      {pictures.element}
       {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog
