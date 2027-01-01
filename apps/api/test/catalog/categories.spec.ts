@@ -5,6 +5,7 @@ import {
   attributesSchema,
   extraDetailsSchema,
   getCategory,
+  productAttributes,
   readAttributes,
   validateAttributes,
 } from '../../src/domain/catalog/categories';
@@ -102,6 +103,13 @@ describe('validateAttributes', () => {
   it('requires a required attribute', () => {
     const definition: CategoryDefinition = { ...getCategory('general')!, attributes: [{ key: 'kind', label: 'Kind', type: 'text', required: true }] };
     expect(paths(() => validateAttributes(definition, {}))).toEqual(['attributes.kind']);
+  });
+});
+
+describe('productAttributes', () => {
+  it('takes no attributes without a category', () => {
+    expect(productAttributes(null, { base: null })).toEqual({ categoryVersion: null, attributes: {} });
+    expect(paths(() => productAttributes(null, { base: 'E26' }))).toEqual(['attributes.base']);
   });
 });
 

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import type { Attributes } from '@app/shared';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AssetsService } from './assets.service';
 import { catalogConflict, productNotFound } from './catalog.errors';
+import { productAttributes, readAttributes } from './categories';
 import { inHousehold, lockProduct, nextStamp } from './catalog.scope';
 import { FactsService, type FactWrite } from './facts.service';
 import { given, written } from './fields';
@@ -35,8 +37,12 @@ const SELECT = {
 
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof SELECT }>;
 
+/** A product as read: attributes of an older category version are upgraded in memory. */
 function view({ keepAtLeast, ...product }: ProductRow) {
-  return { ...product, keepAtLeast: keepAtLeast === null ? null : keepAtLeast.toNumber() };
+  const { categoryId, categoryVersion } = product;
+  const category =
+    categoryId === null ? {} : readAttributes(categoryId, categoryVersion ?? 1, product.attributes as Attributes);
+  return { ...product, ...category, keepAtLeast: keepAtLeast === null ? null : keepAtLeast.toNumber() };
 }
 
 export type ProductView = ReturnType<typeof view>;
@@ -119,10 +125,12 @@ export class ProductsService {
         this.prisma,
         principal,
         async (own, orgId) => {
-          const { codes = [], attributes, extraDetails, ...columns } = input;
+          const { codes = [], attributes: sent, categoryVersion: sentVersion, extraDetails, ...columns } = input;
+          const category = productAttributes(columns.categoryId ?? null, sent, sentVersion ?? undefined);
+          const { attributes } = category;
           await this.assertCodesFree(own, codes);
           const { id } = await own.product.create({
-            data: { ...columns, orgId, createdByUserId: principal.userId, attributes, extraDetails },
+            data: { ...columns, ...category, orgId, createdByUserId: principal.userId, extraDetails },
             select: { id: true },
           });
           if (codes.length) await own.productCode.createMany({ data: codes.map((code) => ({ ...code, orgId, productId: id })) });
@@ -143,10 +151,20 @@ export class ProductsService {
       inHousehold(this.prisma, principal, async (tx, orgId) => {
         const before = await this.find(tx, productId);
         const { id } = before;
-        const { updatedAt, codes, attributes, extraDetails, ...columns } = input;
+        const { updatedAt, codes, attributes, categoryVersion, extraDetails, ...columns } = input;
+        // Only a change that touches the category fields is checked and rewritten;
+        // without new attributes, the stored ones must fit the (new) category.
+        const categorised = columns.categoryId !== undefined || attributes !== undefined || categoryVersion !== undefined;
+        const category = categorised
+          ? productAttributes(
+              columns.categoryId === undefined ? before.categoryId : columns.categoryId,
+              attributes ?? before.attributes,
+              attributes === undefined ? undefined : (categoryVersion ?? undefined),
+            )
+          : {};
         const { count } = await tx.product.updateMany({
           where: { id, updatedAt: new Date(updatedAt) },
-          data: { ...columns, attributes, extraDetails, updatedAt: nextStamp(before.updatedAt) },
+          data: { ...columns, ...category, extraDetails, updatedAt: nextStamp(before.updatedAt) },
         });
         if (count === 0) throw catalogConflict('RECORD_CHANGED');
         if (codes) {

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { extraDetailsSchema } from './categories';
 import { NOTHING, amount, somethingToChange, text, updatedAt } from './fields';
 
 export const CODE_KINDS = ['ean13', 'upca', 'qr', 'other'] as const;
@@ -15,11 +16,10 @@ const codes = z
   .max(20)
   .refine((list) => new Set(list.map(({ kind, code }) => `${kind} ${code}`)).size === list.length, { message: 'The same code twice' });
 
-/** Shape limits only: a category's own rules come with the category registry (#21). */
+/** Shape limits only: the service checks them against the category (`categories.ts`). */
 const attributes = z
   .record(z.string().min(1).max(64), z.union([z.string().max(300), z.number(), z.boolean(), z.null()]))
   .refine((value) => Object.keys(value).length <= 50, { message: 'At most 50 attributes' });
-const extraDetails = z.array(z.strictObject({ label: text(60), value: text(300) })).max(30);
 
 const fields = {
   description: text(2000).nullable().optional(),
@@ -32,7 +32,7 @@ const fields = {
   categoryId: text(40).nullable().optional(),
   categoryVersion: z.number().int().min(1).max(100_000).nullable().optional(),
   attributes: attributes.optional(),
-  extraDetails: extraDetails.optional(),
+  extraDetails: extraDetailsSchema.optional(),
   unit: text(16).optional(),
   keepAtLeast: amount.nonnegative().nullable().optional(),
   codes: codes.optional(),

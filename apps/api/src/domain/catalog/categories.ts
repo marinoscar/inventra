@@ -128,3 +128,14 @@ export function validateAttributes(category: CategoryRef, attributes: unknown, f
   }
   return { categoryVersion: definition.version, attributes: result.data };
 }
+
+/**
+ * The category fields a product stores. With no category there is nothing to
+ * check an attribute against, so every attribute is refused (`null` means "no value").
+ */
+export function productAttributes(categoryId: string | null, attributes: unknown, fromVersion?: number) {
+  if (categoryId !== null) return validateAttributes(categoryId, attributes, fromVersion);
+  const keys = Object.entries((attributes ?? {}) as Attributes).flatMap(([key, value]) => (value == null ? [] : [key]));
+  if (keys.length > 0) throw refuse(keys.map((key) => ({ path: `attributes.${key}`, message: 'Choose a category first' })));
+  return { categoryVersion: null, attributes: {} as Attributes };
+}
