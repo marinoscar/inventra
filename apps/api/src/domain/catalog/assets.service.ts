@@ -65,6 +65,10 @@ export class AssetsService {
     );
   }
 
+  get(principal: Principal, assetId: string): Promise<AssetView> {
+    return inHousehold(this.prisma, principal, (tx) => this.find(tx, assetId));
+  }
+
   update(principal: Principal, assetId: string, input: UpdateAssetInput): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const before = await this.find(tx, assetId);

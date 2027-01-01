@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
-import { CreateProductDto, ListProductsQueryDto, UpdateProductDto } from './products.schemas';
+import { ArchiveProductQueryDto, CreateProductDto, ListProductsQueryDto, UpdateProductDto } from './products.schemas';
 import { ProductsService } from './products.service';
 
 /** `/api/products`: what things are. A product is returned with its lots, assets and facts. */
@@ -39,8 +39,12 @@ export class ProductsController {
   @Post(':id/archive')
   @HttpCode(200)
   @Auth({ permissions: ['inventory:write'] })
-  archive(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.products.setArchived(principal, id, true);
+  archive(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ArchiveProductQueryDto,
+  ) {
+    return this.products.setArchived(principal, id, true, query);
   }
 
   @Post(':id/restore')
