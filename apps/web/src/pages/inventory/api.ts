@@ -1,6 +1,8 @@
 // The inventory's calls to the API, over the platform's client.
 import type { PlatformApiClient } from '@marinoscar/platform-web/core';
 
+import type { PictureData } from '../../pictures/api';
+
 export interface InventoryPlace {
   id: string;
   /** The property's name, then the names from its top place down to this one. */
@@ -23,6 +25,8 @@ export interface InventoryRow {
   unplacedQuantity: number;
   nextExpiry: string | null;
   lastConfirmedAt: string | null;
+  /** The main picture. */
+  picture?: PictureData | null;
 }
 
 export interface InventoryList {

@@ -13,6 +13,7 @@ import {
 
 import { DOCUMENT_MODEL_OWNERSHIP, DOCUMENT_USER_OWNED_MODELS } from '../documents/documents.ownership';
 import { CATALOG_MODEL_OWNERSHIP, CATALOG_USER_OWNED_MODELS } from '../domain/catalog/catalog.ownership';
+import { EVIDENCE_MODEL_OWNERSHIP, EVIDENCE_USER_OWNED_MODELS } from '../domain/evidence/evidence.ownership';
 import { PLACES_MODEL_OWNERSHIP, PLACES_USER_OWNED_MODELS } from '../domain/places/places.ownership';
 import { STOCK_MODEL_OWNERSHIP, STOCK_USER_OWNED_MODELS } from '../domain/stock/stock.ownership';
 import { APP_MODEL_OWNERSHIP, APP_USER_OWNED_MODELS } from '../notes/notes.ownership';
@@ -25,6 +26,7 @@ registerPlatformUserOwnedModels([
   ...PLACES_USER_OWNED_MODELS,
   ...CATALOG_USER_OWNED_MODELS,
   ...STOCK_USER_OWNED_MODELS,
+  ...EVIDENCE_USER_OWNED_MODELS,
 ]);
 registerPlatformModelOwnership([
   ...APP_MODEL_OWNERSHIP,
@@ -32,4 +34,5 @@ registerPlatformModelOwnership([
   ...PLACES_MODEL_OWNERSHIP,
   ...CATALOG_MODEL_OWNERSHIP,
   ...STOCK_MODEL_OWNERSHIP,
+  ...EVIDENCE_MODEL_OWNERSHIP,
 ]);

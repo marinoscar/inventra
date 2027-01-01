@@ -39,7 +39,8 @@ import { StockHoldings } from './stock.holdings';
  *
  * Status: lots built (E02, issue #20), the inventory list (#22) and adding by
  * hand (`POST /api/inventory/items`, #23), the movement ledger (#24) and undo
- * (#25). Purchases: E10, issue #58.
+ * (#25). Purchases: E10, issue #58. One lot by id
+ * (`GET /api/lots/:id`, #30).
  */
 @Module({
   imports: [PlacesModule, CatalogModule],

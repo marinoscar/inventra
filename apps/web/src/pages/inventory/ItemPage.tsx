@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Chip,
   CircularProgress,
   Container,
@@ -18,32 +19,25 @@ import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RemoveIcon from '@mui/icons-material/Remove';
-import BatteryFullOutlinedIcon from '@mui/icons-material/BatteryFullOutlined';
-import BlenderOutlinedIcon from '@mui/icons-material/BlenderOutlined';
-import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
-import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
-import ChairOutlinedIcon from '@mui/icons-material/ChairOutlined';
-import DevicesOtherOutlinedIcon from '@mui/icons-material/DevicesOtherOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
-import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
-import HardwareOutlinedIcon from '@mui/icons-material/HardwareOutlined';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import KitchenOutlinedIcon from '@mui/icons-material/KitchenOutlined';
-import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
+import { isDocument, type Evidence, type PictureData } from '../../pictures/api';
+import { Picture } from '../../pictures/Picture';
+import { useItemPictures } from '../../pictures/useItemPictures';
 import { ConfirmDialog } from '../properties/ConfirmDialog';
 import { pickOrder } from './actions/lots';
 import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { useEvidenceCard } from './EvidenceCard';
+import { proofsFor } from './evidenceApi';
 import { HistoryCard } from './HistoryCard';
 import {
-  SOURCES,
   amount,
   attributeRows,
   categoryOf,
@@ -58,24 +52,11 @@ import {
   type Product,
   type ProductDetail,
 } from './itemApi';
+import { SourceBadge } from './SourceBadge';
 
 // The product screen, and the parts the screen of one tracked thing shares with it.
 
 const action = { minHeight: 44 } as const;
-
-const ICONS: Record<string, typeof CategoryOutlinedIcon> = {
-  lightbulb: LightbulbOutlinedIcon,
-  battery: BatteryFullOutlinedIcon,
-  filter: FilterAltOutlinedIcon,
-  tool: BuildOutlinedIcon,
-  hardware: HardwareOutlinedIcon,
-  supplies: Inventory2OutlinedIcon,
-  appliance: BlenderOutlinedIcon,
-  kitchen: KitchenOutlinedIcon,
-  furniture: ChairOutlinedIcon,
-  electronics: DevicesOtherOutlinedIcon,
-  general: HandymanOutlinedIcon,
-};
 
 /** Loads one record: loading, not found, failed with Retry, or the record. */
 export function useRecord<T>(load: () => Promise<T>) {
@@ -153,14 +134,29 @@ export interface ItemHeaderProps {
   onEdit: () => void;
   onArchive: () => void;
   onRestore: () => void;
+  /** The main picture, whole; without one the category's icon stands for the item. */
+  picture?: PictureData | null;
+  onOpenPictures: () => void;
 }
 
-export function ItemHeader({ title, product, aside, archivedAt, canWrite, actions = [], more = [], onEdit, onArchive, onRestore }: ItemHeaderProps) {
+export function ItemHeader({
+  title,
+  product,
+  aside,
+  archivedAt,
+  canWrite,
+  actions = [],
+  more = [],
+  onEdit,
+  onArchive,
+  onRestore,
+  picture,
+  onOpenPictures,
+}: ItemHeaderProps) {
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const category = categoryOf(product.categoryId);
-  const Icon = ICONS[category?.icon ?? 'general'] ?? CategoryOutlinedIcon;
   const about = product.usedFor ?? product.description;
   const subtitle = [about && sentence(about), category && sentence(category.label)].filter(Boolean).join(' ');
   const buttons = actions.filter((each) => !(phone && each.phoneMenu));
@@ -201,8 +197,16 @@ export function ItemHeader({ title, product, aside, archivedAt, canWrite, action
           },
         }}
       >
-        <Box sx={{ gridArea: 'picture', width: 120, height: 120, borderRadius: 4, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}>
-          <Icon sx={{ fontSize: 56 }} color="primary" aria-hidden />
+        <Box sx={{ gridArea: 'picture', position: 'relative', width: 120, height: 120 }}>
+          <Picture picture={picture} alt={title} use="whole" categoryId={product.categoryId} sizes="120px" sx={{ borderRadius: 4, ...(picture && picture.backdrop !== 'white' && { bgcolor: '#292929' }) }} />
+          {picture && (
+            <ButtonBase
+              aria-label="Open pictures"
+              focusRipple
+              onClick={onOpenPictures}
+              sx={{ position: 'absolute', inset: 0, borderRadius: 4, zIndex: 1, '&.Mui-focusVisible': { outline: 2, outlineStyle: 'solid', outlineColor: 'primary.main' } }}
+            />
+          )}
         </Box>
         <Box sx={{ gridArea: 'title', minWidth: 0, alignSelf: { md: 'end' } }}>
           <Typography variant="h4" component="h1" sx={{ overflowWrap: 'anywhere' }}>
@@ -286,8 +290,8 @@ export function productRows(product: Product, facts: Fact[]): DetailRow[] {
   return rows.map((row) => ({ ...row, fact: known.get(row.field) }));
 }
 
-/** Each detail with how it is known; what is only suggested asks to be checked. */
-export function Details({ rows }: { rows: DetailRow[] }) {
+/** Each detail with how it is known, and the files that prove it. */
+export function Details({ rows, files = [] }: { rows: DetailRow[]; files?: Evidence[] }) {
   return (
     <Card title="Details">
       {rows.length === 0 && (
@@ -308,15 +312,7 @@ export function Details({ rows }: { rows: DetailRow[] }) {
             </Typography>
             <Box component="dd" sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
               <Typography sx={{ fontWeight: 600 }}>{row.value}</Typography>
-              {row.fact?.source === 'inferred' ? (
-                <Chip size="small" color="warning" label="Suggested, needs checking" />
-              ) : (
-                row.fact && (
-                  <Typography variant="caption" color="text.secondary">
-                    {SOURCES[row.fact.source]}
-                  </Typography>
-                )
-              )}
+              {row.fact && <SourceBadge fact={row.fact} proofs={proofsFor(files, row.fact)} />}
             </Box>
           </Stack>
         ))}
@@ -382,6 +378,18 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const held = product.totalQuantity;
   const lots = heldLots(product);
   const stock = useStockActions(() => void reload());
+  const canWrite = viewer.hasPermission('inventory:write');
+  const navigate = useNavigate();
+  const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
+  const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload, onOpenFile: openFile });
+  const evidence = useEvidenceCard({
+    subject: { key: 'productId', id: product.id },
+    also: heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id })),
+    canWrite: canWrite && !product.archivedAt,
+    onChanged: reload,
+    // The viewer holds this record's own photos; anything else opens on its page.
+    onOpen: (file) => (!isDocument(file) && file.links.some((link) => link.productId === product.id) ? pictures.open(file.id) : openFile(file)),
+  });
 
   const ordered = pickOrder(product.lots);
   const first = ordered[0]?.place;
@@ -398,13 +406,14 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   };
   // Nothing happens to an archived item until it is restored; a product that is
   // only tracked one by one has no count to change.
-  const actions: HeaderAction[] = product.archivedAt
-    ? []
-    : ordered.length > 0
+  const stockActions: HeaderAction[] =
+    ordered.length > 0
       ? [lotAction('Use', 'use', <RemoveIcon />), add, lotAction('Move', 'move', <ArrowForwardIcon />), lotAction('Fix count', 'fix', <EditOutlinedIcon />, true)]
       : product.assets.length === 0
         ? [add]
         : [];
+  const addFile = { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add, phoneMenu: ordered.length > 0 };
+  const actions: HeaderAction[] = product.archivedAt ? [] : [...stockActions, addFile];
 
   const restore = async () => {
     setFailure(null);
@@ -423,7 +432,9 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         product={product}
         aside={headline(product)}
         archivedAt={product.archivedAt}
-        canWrite={viewer.hasPermission('inventory:write')}
+        canWrite={canWrite}
+        picture={pictures.main}
+        onOpenPictures={() => pictures.open()}
         actions={actions}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
@@ -466,11 +477,14 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
+          {evidence.card}
           <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
         </Stack>
-        <Details rows={productRows(product, product.facts)} />
+        <Details rows={productRows(product, product.facts)} files={evidence.files} />
       </Box>
       {stock.element}
+      {pictures.element}
+      {evidence.element}
       {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

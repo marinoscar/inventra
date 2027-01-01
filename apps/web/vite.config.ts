@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { build as viteBuild, defineConfig, type Plugin } from 'vite';
 
 // The OAuth server's well-known documents in the dev server (build-config/oauth-well-known.ts).
+import { pdfDecodersPlugin } from './build-config/pdf-decoders';
 import { openIdConfigurationNotFound, wellKnownProxy } from './build-config/oauth-well-known';
 
 /** The identity fields the page shell and the manifest show (packages/shared/identity.json). */
@@ -112,7 +113,7 @@ function identityPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), identityPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
+  plugins: [react(), identityPlugin(), serviceWorkerPlugin(), pdfDecodersPlugin(), openIdConfigurationNotFound()],
   // The packaged pages are one chunk until the app splits its routes.
   build: { chunkSizeWarningLimit: 2000 },
   // `@app/shared` is CommonJS and reaches Vite as a workspace symlink, which it

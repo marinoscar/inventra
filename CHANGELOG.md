@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A scanned page in a PDF (JPEG 2000 or JBIG2 pictures) is no longer blank in the viewer or in its preview: the web app now ships the pdf.js decoders for them. A PDF preview made before this stays blank until the file is added again.
+- A crafted photo can no longer hold the API for seconds: location removal works within bounds and refuses a file past them; pictures over 80 megapixels get no small versions ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- Location removal only reads and rewrites JPEG, PNG, WebP and HEIC files of at most 25 MB, so other uploads (an archive, a large file) no longer fail or change; it also empties a location block that holds an odd entry ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- Retrying an upload whose answer was lost works, leaving the uploader removes files that were never recorded, and a place shows its first photo as the main one without a reload ([#98](https://github.com/marinoscar/inventra/issues/98)).
+- The inventory export no longer lists the storage id of a file, only its evidence id ([#98](https://github.com/marinoscar/inventra/issues/98)).
+
 ### Changed
 
 - CI runs only the checks a change affects, in parallel, with cached dependencies. The database tests run in parallel too, each worker on its own copy of the database.
@@ -17,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pictures ready to show: every kept photo gets small WebP versions (320, 960 and 1,920 px, never enlarged, deleted with the photo and with the household), its size, colour, white backdrop and an automatic frame. Lists and item responses carry `picture`; `PATCH /api/evidence/:id/focus` saves a person's frame, which nothing automatic replaces, and `PUT /api/inventory/{products,assets,places}/:id/main-picture` chooses the main picture. A HEIC the browser could not convert is kept but has no small versions ([#66](https://github.com/marinoscar/inventra/issues/66)).
+- PDF previews: when a PDF is chosen in the web app, the browser draws page 1 and the API keeps it as the file's small versions (`PUT /api/evidence/:id/preview`); a PDF added another way shows a document icon. Documents get no automatic frame, so small they show the top of the page. On a phone, picture cards now download the 960 px version instead of the 1,920 px one unless the card needs it: 50 cards stay under 10.5 MB even for pictures that do not compress, and usually far below ([#97](https://github.com/marinoscar/inventra/issues/97)).
+- No stored photo says where it was taken: the API removes location data from every uploaded photo, without re-encoding it, also when the browser did not ([#29](https://github.com/marinoscar/inventra/issues/29)).
+- Photos and documents on the screens: a card on a product, a tracked thing and a place (add new files or link one already stored), and a page per file (`/evidence/:id`) with the photo or PDF, what it supports, the region that proves a detail, Download, linking, and removing a link or deleting the file. Each detail says how it is known (Suggested, You said so, Read from a document, Checked), by whom and when. The API gained `GET /api/places/:id` and `GET /api/lots/:id`, and facts now name who recorded them ([#30](https://github.com/marinoscar/inventra/issues/30)).
+- Take the household's data with you: an **Inventory** export (CSV, XLSX or JSON) with one row per stock lot and tracked thing, its full place, attributes, dates, quantity and how each field is known, and a list of the files with how to download each. The files themselves are not inside any export ([#31](https://github.com/marinoscar/inventra/issues/31)).
+- Pictures: Inventory has List and Pictures (remembered on the device), items show their main picture, and a viewer turns through photos and documents with zoom, "Use as main picture" with Undo, and "Adjust frame". Every stored picture is drawn by one component (`apps/web/src/pictures/`) ([#67](https://github.com/marinoscar/inventra/issues/67)).
+- Photos and documents: keep an uploaded JPEG, PNG, WebP, HEIC or PDF (25 MB at most) as evidence of a product, asset, stock lot, place or movement, stored once per household, opened through links that expire after 5 minutes, and deleted only after seeing what loses support (`/api/evidence`). The file stays when the person who added it leaves. A first photo becomes the item's main picture ([#28](https://github.com/marinoscar/inventra/issues/28)).
+- Photo upload component for the web app and phones, not on a screen yet: photos are turned upright, shrunk and saved again without location data before they are sent, three at a time, with progress, retry and cancel; "Saved" shows only after the API recorded the file ([#29](https://github.com/marinoscar/inventra/issues/29)).
 - Undo for any recorded change, as a new entry that reverses it, with a plain reason when it no longer can be (`POST /api/movements/:id/undo`) ([#25](https://github.com/marinoscar/inventra/issues/25)).
 - Movement ledger: every change in quantity or place is recorded and cannot be rewritten (`POST /api/movements/{receive,use,move,move-all,adjust,dispose}` with an `Idempotency-Key` header, `GET /api/movements`). Lots that existed before get an "Opening balance" entry ([#24](https://github.com/marinoscar/inventra/issues/24)).
 - Use, Add, Move and Fix count on a product, Move and Get rid of on a tracked thing, and the same on what is in a place, with Move everything: forms that become bottom sheets on a phone, and a message with the server's new balance and Undo for ten seconds ([#26](https://github.com/marinoscar/inventra/issues/26)).

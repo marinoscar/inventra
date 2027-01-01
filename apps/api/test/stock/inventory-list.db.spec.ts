@@ -113,6 +113,7 @@ describe('GET /api/inventory', () => {
         'low',
         'name',
         'nextExpiry',
+        'picture',
         'places',
         'productId',
         'totalQuantity',

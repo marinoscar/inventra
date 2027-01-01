@@ -108,6 +108,19 @@ describe('products, assets and lots', () => {
     expect(sources(seen.facts, 'lotId', seen.lots[0]!.id)).toEqual({ quantity: 'stated', placeId: 'stated', expiresOn: 'stated' });
   });
 
+  it('reads one lot by id, and says who recorded each fact', async () => {
+    const item = await product({ name: 'Invented filler' });
+    const held = await lot(item.id, { placeId: pantry, expiresOn: '2027-06-30' });
+    const res = await call(viewer, 'GET', `/lots/${held.id}`);
+    expect(res.statusCode).toBe(200);
+    expect(data(res)).toMatchObject({ id: held.id, productId: item.id, expiresOn: '2027-06-30', place: { path: ['Pantry'] } });
+    expect((await call(other, 'GET', `/lots/${held.id}`)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/api/lots/${held.id}` })).statusCode).toBe(401);
+    const facts = (await detail(item.id)).facts as unknown as Array<{ recordedBy: { name: string } | null; recordedAt: string }>;
+    expect(facts.length).toBeGreaterThan(0);
+    expect(facts.every((fact) => fact.recordedBy?.name === 'owner' && !Number.isNaN(Date.parse(fact.recordedAt)))).toBe(true);
+  });
+
   it('keeps an asset as exactly one thing', async () => {
     const item = await product({ name: 'Invented drill' });
     const drill = await asset(item.id, { serialNumber: 'SN-INVENTED-1', placeId: pantry });

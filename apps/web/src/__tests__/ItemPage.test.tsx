@@ -61,8 +61,8 @@ describe('ItemPage', () => {
 
     expect(within(details).getByText('8 W')).toBeInTheDocument();
     expect(within(details).getByText('2700 K')).toBeInTheDocument();
-    expect(within(details).getByText('You said')).toBeInTheDocument();
-    expect(within(details).getByText('Suggested, needs checking')).toBeInTheDocument();
+    expect(within(details).getByText('You said so')).toBeInTheDocument();
+    expect(within(details).getByText('Suggested')).toBeInTheDocument();
     expect(within(details).getByText('Keep at least')).toBeInTheDocument();
   });
 

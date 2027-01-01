@@ -4,6 +4,7 @@ import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import { PropertiesPage } from '../pages/properties/PropertiesPage';
+import { evidence } from './pictureFixtures';
 import { cabin, house, housePlaces, pageOf, place, responses } from './propertiesFixtures';
 
 const WRITER = ['places:read', 'places:write'];
@@ -36,6 +37,29 @@ const item = (name: string) => screen.getByRole('treeitem', { name });
 const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 
 describe('PropertiesPage', () => {
+  it("reloads the place after a file is added to it, for its main picture", async () => {
+    const empty = pageOf([]);
+    const { host } = renderPage({
+      path: '/properties/h/places/pantry',
+      permissions: [...WRITER, 'inventory:read', 'inventory:write'],
+      answers: {
+        'GET /inventory?placeId=pantry&includeSubPlaces=true&page=1&pageSize=20': empty,
+        'GET /evidence?placeId=pantry&pageSize=100': empty,
+        'GET /evidence?page=1&pageSize=40': pageOf([evidence('label')]),
+        'POST /evidence/label/links': {},
+      },
+    });
+    const loads = () => host.requests.filter((r) => r.method === 'GET' && r.path.startsWith('/properties/h/places')).length;
+    const card = await screen.findByRole('region', { name: 'Photos and documents' });
+    fireEvent.click(await within(card).findByRole('button', { name: 'Add a photo or document' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add photo or document' });
+    const before = loads();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Already stored' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add Invented label' }));
+
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+  });
+
   it('shows a loading state', () => {
     renderPage({ answers: { 'GET /properties?archived=false&page=1&pageSize=100': () => new Promise(() => {}) } });
 

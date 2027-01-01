@@ -3,19 +3,30 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
+import { PictureRegistry } from '../picture-source';
 import { CreatePlaceDto, MovePlaceDto, UpdatePlaceDto } from './places.schemas';
 import { PlacesService } from './places.service';
 
-/** `/api/places`: changes to the tree and the labels. Reading the tree is `GET /api/properties/:id/places`. */
+/** `/api/places`: changes to the tree and the labels. Reading the tree is `GET /api/properties/:id/places`; one place, `GET /api/places/:id`. */
 @ApiTags('Places')
 @Controller('places')
 export class PlacesController {
-  constructor(private readonly places: PlacesService) {}
+  constructor(
+    private readonly places: PlacesService,
+    private readonly pictures: PictureRegistry,
+  ) {}
 
   @Get('by-label/:code')
   @Auth({ permissions: ['places:read'] })
   byLabel(@CurrentPrincipal() principal: Principal, @Param('code') code: string) {
     return this.places.byLabel(principal, code);
+  }
+
+  @Get(':id')
+  @Auth({ permissions: ['places:read'] })
+  async detail(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    const place = await this.places.detail(principal, id);
+    return this.pictures.attachOne(principal, place, [{ key: 'placeId', id: place.id }]);
   }
 
   @Post(':id/label')

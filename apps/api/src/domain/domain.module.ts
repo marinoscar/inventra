@@ -4,6 +4,7 @@ import { AskModule } from './ask/ask.module';
 import { CaptureModule } from './capture/capture.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { EvidenceModule } from './evidence/evidence.module';
+import { PictureSourceModule } from './picture-source';
 import { PlacesModule } from './places/places.module';
 import { SearchModule } from './search/search.module';
 import { StockModule } from './stock/stock.module';
@@ -16,6 +17,6 @@ import { StockModule } from './stock/stock.module';
  * To fill a context in, copy the shape of `src/notes/` (docs/PLATFORM.md, "Add a feature").
  */
 @Module({
-  imports: [PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule],
+  imports: [PictureSourceModule, PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule],
 })
 export class DomainModule {}
