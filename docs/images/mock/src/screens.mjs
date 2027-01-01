@@ -29,6 +29,25 @@ export const SCREENS = {
     ${me('Where did I buy the drill? Can I still return it?')}<p>At <b>Northgate Hardware</b> on Dec 12, for $129.00. Yes, until <b>Jan 30</b>.</p><span class="src">${icon('doc', 14)}Invoice 77-3051</span></div>`,
     composer('Ask, or say what happened'), { back: false, bar: 'Ask' }),
 
+  'phone-update-add': phone('Cordless drill',
+    `<div style="display:flex;gap:14px;align-items:center">${art('drill', 84, 'border-radius:20px')}<div class="grow"><b>Halden HD-18 cordless drill</b><div class="dim">Attic, Hillside house</div></div></div>${gap(14)}
+    ${card('Still missing', `<div style="display:flex;gap:8px;flex-wrap:wrap">${chip('Serial number', 'o')}${chip('Where you bought it', 'o')}${chip('Warranty', 'o')}</div><div class="dim" style="margin-top:10px">A photo of the label or the receipt can fill these in.</div>`)}${gap(20)}
+    <h3>Add to this drill</h3>${gap(8)}
+    ${row(tile('camera', 'y'), 'Take a photo', 'The label, another side, or the receipt')}${row(tile('plus', 'y'), 'Choose photos', 'Also screenshots, such as an order page')}${row(tile('doc', 'y'), 'Choose a document', 'Invoice, manual or warranty, as PDF')}${row(tile('search', 'y'), 'Look it up on the web', 'Uses the brand and model')}`, '', { bar: 'Inventory' }),
+
+  'phone-update-review': phone('2 files added',
+    `<div style="display:flex;gap:12px;align-items:center">${art('drill', 64)}<span class="thumb" style="width:64px;height:64px;flex-direction:column">${icon('doc', 24)}<span class="dim" style="font-size:12px">PDF</span></span><div class="grow"><b>Saved with your drill</b><div class="dim">Label photo, order-NG-20418.pdf</div></div></div>${gap(18)}
+    <b>5 details to add</b><div class="dim" style="margin-bottom:10px">Nothing is changed until you add it.</div>
+    ${row(tick(), 'Serial number', `HX-0000-EXAMPLE<br>${src('Label photo')}`, chip('Was empty'))}${row(tick(), 'Bought at', `Northgate Hardware, Dec 12<br>${src('Invoice, page 1')}`, chip('Was empty'))}${row(tick(), 'Price', `$129.00<br>${src('Invoice, page 1')}`, chip('Was empty'))}${row(tick(), 'Order and invoice', `NG-20418, 77-3051<br>${src('Invoice, page 1')}`, chip('Was empty'))}${row(tick(), 'Return by', `Jan 30, 2027<br>${src('Invoice, page 1')}`, chip('Was empty'))}${gap(12)}
+    ${card('', `<div style="display:flex;justify-content:space-between;align-items:center"><b>Which voltage is right?</b>${chip('Needs you', 'o')}</div><div class="dim" style="margin-top:4px">You said 20 V. The label says 18 V.</div><div class="btns">${b('18 V, as on the label', { small: true })}${b('Keep 20 V', { small: true })}</div>`, '', 'in2')}`,
+    b('Edit', { ic: 'pencil' }) + b('Add 5 details', { main: true, grow: true })),
+
+  'phone-update-agent': phone('Ask',
+    `<div class="talk"><div class="attach">${tile('doc')}<div><b>warranty-card.pdf</b><div class="dim">1 page</div></div></div>${me('This is the warranty for the drill')}<p>I kept it with your <b>cordless drill</b>. It adds two details:</p>
+    ${card('', `${row(art('drill', 48), 'Cordless drill', 'Attic, Hillside house')}${kv('Warranty until', 'Dec 12, 2029')}${kv('Warranty number', 'W-4410')}<div class="btns">${b('Add both', { main: true, ic: 'check' })}${b('Edit', { ic: 'pencil' })}</div>`, '', 'in2')}${gap(18)}
+    <div class="attach">${art('bits', 48)}<span class="dim">1 photo</span></div>${me('Add this picture to the drill too')}<p>This looks like a <b>drill bit set</b>, not the drill. What should I do?</p><div style="display:flex;gap:8px;flex-wrap:wrap">${b('Add it as a new item', { small: true, main: true })}${b('Keep it with the drill', { small: true })}</div></div>`,
+    composer('Ask, or say what happened'), { back: false, bar: 'Ask' }),
+
   'phone-find': phone('Find',
     `<div class="composer" style="border-color:#ffd02e">${icon('search')}<span class="grow">the thing to hang pictures with</span><span class="sq">${icon('camera')}</span></div>${gap(18)}<b>Related to your words</b>${gap(10)}
     ${row(art('finder'), 'Stud finder', `Garage, Workbench<br>${chip('Finds studs behind a wall', 'y')}`, '<b>1</b>')}${row(art('hammer'), 'Claw hammer', `Garage, Left shelf<br>${chip('Drives nails', 'y')}`, '<b>1</b>')}${row(art('drill'), 'Cordless drill', `Attic<br>${chip('Makes holes, drives screws', 'y')}`, '<b>1</b>')}${gap(20)}

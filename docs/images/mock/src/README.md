@@ -25,13 +25,14 @@ It needs Playwright with Chromium on the machine. Names that start with `phone-`
 
 | Mock | Screen | Status |
 |---|---|---|
-| `phone-add-item` | One photo of a thing, filled in and ready to save | Waiting for approval |
-| `phone-add-place` | A photo of a room becomes a place | Waiting for approval |
-| `phone-agent`, `agent` | Say it, or drop a photo or document | Waiting for approval |
-| `phone-find` | Find by describing it, or by picture | Waiting for approval |
-| `invoice-review` | Things and purchase from an invoice | Waiting for approval |
-| `item-story` | One thing: where it is, where it came from, details found | Waiting for approval |
-| `item-count` | Things you count: how many and where | Waiting for approval |
-| `connected-assistants` | Use Inventra from another assistant (MCP) | Waiting for approval |
+| `phone-add-item` | One photo of a thing, filled in and ready to save | Approved Jan 1, 2027 |
+| `phone-add-place` | A photo of a room becomes a place | Approved Jan 1, 2027 |
+| `phone-agent`, `agent` | Say it, or drop a photo or document | Approved Jan 1, 2027 |
+| `phone-update-add`, `phone-update-review`, `phone-update-agent` | Add a photo or document to an item, and take over what it says | Waiting for approval |
+| `phone-find` | Find by describing it, or by picture | Approved Jan 1, 2027 |
+| `invoice-review` | Things and purchase from an invoice | Approved Jan 1, 2027 |
+| `item-story` | One thing: where it is, where it came from, details found | Approved Jan 1, 2027 |
+| `item-count` | Things you count: how many and where | Approved Jan 1, 2027 |
+| `connected-assistants` | Use Inventra from another assistant (MCP) | Approved Jan 1, 2027 |
 
 The other pictures in `docs/images/mock/` are older and have no source here. Redraw one here when it changes.
