@@ -114,3 +114,5 @@ Inventra is built on [EnterpriseAppBase](https://github.com/marinoscar/Enterpris
 ## License
 
 No license has been chosen yet, so all rights are reserved.
+
+Third-party note: the API decodes HEIC photos with [`libheif-js`](https://github.com/catdad-experiments/libheif-js) (libheif and libde265 compiled to WebAssembly), licensed LGPL-3.0 and used unmodified as a dependency.
