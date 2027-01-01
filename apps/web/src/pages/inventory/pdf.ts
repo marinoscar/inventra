@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
-// The one place pdf.js is imported. The evidence page loads this module only
-// when it shows a PDF, so no other screen downloads it. The legacy build also
-// runs on older phones.
+// The one place pdf.js is imported. This module is loaded only when a PDF is
+// shown (the evidence page) or chosen (the uploader), so nothing else downloads
+// it. The legacy build also runs on older phones.
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Bundled by Vite as a same-origin `.js` file (`worker-src 'self'`).
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url';
@@ -36,4 +36,24 @@ export async function openPdf(url: string): Promise<PdfDocument> {
     },
     close: () => void task.destroy(),
   };
+}
+
+/** Page 1 as a JPEG, `longSide` pixels on its long side: the preview of a chosen PDF. */
+export async function drawFirstPage(file: Blob, longSide = 1920): Promise<Blob> {
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: longSide / Math.max(width, height) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    // `print` does not wait for animation frames, which a hidden tab never gets.
+    await page.render({ canvas, viewport, intent: 'print' }).promise;
+    const picture = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!picture) throw new Error('The page could not be saved as a picture.');
+    return picture;
+  } finally {
+    void task.destroy();
+  }
 }
