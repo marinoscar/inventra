@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Inventory list: everything the household has, with search by name, filter chips, sorting and paging kept in the address (`GET /api/inventory`).
+- Adding by hand (`/inventory/new`, `POST /api/inventory/items`) with an offer to add to a similar item, and screens for a product (`/inventory/products/:id`) and a tracked thing (`/inventory/assets/:id`) with edit, archive and restore; `GET /api/assets/:id`. Archiving a product that still has stock keeps the count, when the person confirms it ([#23](https://github.com/marinoscar/inventra/issues/23)).
 - Inventra brand: mark, yellow-on-black light and dark themes, self-hosted type.
 - Ask and Inventory destinations, each marked "Not built yet".
 - Properties page: properties and the places inside them (tree on a wide screen, one level at a time on a phone), with add, rename, move, archive, restore and delete, and a reusable place picker.

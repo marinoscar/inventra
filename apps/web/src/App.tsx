@@ -43,7 +43,10 @@ import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
 import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
+import { AddItemPage } from './pages/inventory/AddItemPage';
+import { AssetPage } from './pages/inventory/AssetPage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
+import { ItemPage } from './pages/inventory/ItemPage';
 import { NotesPage } from './pages/NotesPage';
 import { PlannedPage } from './pages/PlannedPage';
 import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
@@ -183,6 +186,9 @@ export function AppRoutes() {
         <Route element={shell}>
           <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
+          <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
+          <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
+          <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />
           {/* One page for all three addresses: the child routes only name what is open. */}
           <Route path="properties" element={<Gate permission="places:read"><PropertiesPage /></Gate>}>
             <Route path=":propertyId" element={null} />
