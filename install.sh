@@ -58,11 +58,15 @@ if [[ -d "$APP_DIR/.git" ]]; then
   say "Updating $APP_DIR ($REF)"
   git -C "$APP_DIR" remote set-url origin "$REPO"
   git -C "$APP_DIR" fetch --depth 1 origin "$REF"
-  git -C "$APP_DIR" checkout -q FETCH_HEAD
+  git -C "$APP_DIR" reset -q --hard FETCH_HEAD
 else
   say "Cloning $REPO ($REF)"
   git clone --depth 1 --branch "$REF" "$REPO" "$APP_DIR"
 fi
+
+# On a branch of that name, never a detached HEAD: the terminal UI's install
+# wizard reads the repository and the branch to deploy from this checkout.
+git -C "$APP_DIR" checkout -q -B "$REF"
 
 incoming="$(node -p 'require(process.argv[1]).version' "$APP_DIR/apps/cli/package.json") ($(commit_of))"
 say ""

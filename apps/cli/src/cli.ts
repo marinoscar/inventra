@@ -1,8 +1,12 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
+
+import { CLI_NAME, REPO_SLUG } from '@app/shared';
 import { createCli, EXIT, exitCodeFor, formatError } from '@marinoscar/platform-cli';
 
 import { APP_CLI_OPTIONS } from './app.js';
 import { helpBanner, isTopLevelHelp } from './brand.js';
+import { uiFolder, withDefaultDeployment, withDefaultSource } from './deploy-target.js';
 
 // Set exitCode and return; never process.exit(), which truncates piped output.
 async function main(): Promise<void> {
@@ -14,7 +18,11 @@ async function main(): Promise<void> {
     process.exitCode = exitCodeFor(error);
     return;
   }
-  const argv = process.argv.slice(2);
+  const argv = withDefaultSource(withDefaultDeployment(process.argv.slice(2), CLI_NAME), REPO_SLUG);
+  if (argv.length === 0) {
+    const folder = uiFolder(CLI_NAME, fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, ''));
+    if (folder !== undefined) process.chdir(folder);
+  }
   // The platform builds the help text; the brand banner only goes above it.
   if (isTopLevelHelp(argv)) process.stdout.write(helpBanner(process.stdout, process.env, argv));
   process.exitCode = await cli.run(argv);

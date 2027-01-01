@@ -1,5 +1,5 @@
 import { APP_NAME } from '@app/shared';
-import type { TuiMenuSlotContext, TuiMenuSlots, TuiThemeOverrides } from '@marinoscar/platform-cli/tui';
+import { resolveTuiTheme, type TuiMenuSlotContext, type TuiMenuSlots, type TuiThemeOverrides } from '@marinoscar/platform-cli/tui';
 
 import { ROOT_MENU_FOOTNOTE } from './menu.js';
 
@@ -14,6 +14,7 @@ export const BRAND_COLORS = {
   action: '#ffd02e',
   attention: '#ff9466',
   error: '#ff6b81',
+  text: '#f4f4f2',
   muted: '#b3b3af',
 } as const;
 
@@ -21,7 +22,7 @@ export const BRAND_COLORS = {
 export const BRAND_TUI_THEME: TuiThemeOverrides = {
   primary: BRAND_COLORS.action,
   info: BRAND_COLORS.action,
-  banner: BRAND_COLORS.action,
+  banner: BRAND_COLORS.text,
   accent: BRAND_COLORS.attention,
   warning: BRAND_COLORS.attention,
   error: BRAND_COLORS.error,
@@ -58,12 +59,6 @@ export function brandBanner(columns: number): string[] {
   return [`▣ ${APP_NAME}`];
 }
 
-/** The root menu's banner and footnote: `createCli({ tuiMenuRoot })`. */
-export const BRAND_TUI_MENU_ROOT: TuiMenuSlots = {
-  banner: { content: ({ columns }: TuiMenuSlotContext) => brandBanner(columns), color: 'banner' },
-  footnote: ROOT_MENU_FOOTNOTE,
-};
-
 // --- `inventra --help` -------------------------------------------------------
 
 /** Whether `argv` (arguments only) asks for the top-level help, not a command's. */
@@ -90,17 +85,32 @@ function paint(text: string, color: string, env: NodeJS.ProcessEnv, bold = false
   return `\u001b[${bold ? '1;' : ''}${fg}m${text}\u001b[0m`;
 }
 
-/** The banner above `inventra --help`: the empty places muted, the lit one and the name yellow. */
-export function helpBanner(output: BannerOutput, env: NodeJS.ProcessEnv, argv: readonly string[]): string {
-  const lines = brandBanner(output.columns ?? 80);
-  if (!colorEnabled(output, env, argv)) return `${lines.join('\n')}\n\n`;
-  const painted = lines.map((line) =>
+/** The empty places muted, the lit one and the name yellow. */
+const paintBanner = (lines: readonly string[], env: NodeJS.ProcessEnv): string[] =>
+  lines.map((line) =>
     line
       .replace(/[╭╮╰╯─│]+/g, (part) => paint(part, BRAND_COLORS.muted, env))
       .replace(/[▗▄▖▐█▌▝▀▘▣]+/g, (part) => paint(part, BRAND_COLORS.action, env))
       .replace(APP_NAME, paint(APP_NAME, BRAND_COLORS.action, env, true)),
   );
-  return `${painted.join('\n')}\n\n`;
+
+/** The root menu's banner and footnote: `createCli({ tuiMenuRoot })`. Plain whenever the theme draws no colour. */
+export const BRAND_TUI_MENU_ROOT: TuiMenuSlots = {
+  banner: {
+    content: ({ columns }: TuiMenuSlotContext) => {
+      const lines = brandBanner(columns);
+      return resolveTuiTheme().color ? paintBanner(lines, process.env) : lines;
+    },
+    color: 'banner',
+  },
+  footnote: ROOT_MENU_FOOTNOTE,
+};
+
+/** The banner above `inventra --help`. */
+export function helpBanner(output: BannerOutput, env: NodeJS.ProcessEnv, argv: readonly string[]): string {
+  const lines = brandBanner(output.columns ?? 80);
+  if (!colorEnabled(output, env, argv)) return `${lines.join('\n')}\n\n`;
+  return `${paintBanner(lines, env).join('\n')}\n\n`;
 }
 
 /** What to run to install or update this CLI: shown by the update notice. */
