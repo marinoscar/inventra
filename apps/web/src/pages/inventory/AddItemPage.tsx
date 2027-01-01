@@ -47,7 +47,8 @@ const summary = (row: InventoryRow) => {
   const [first, ...more] = row.places;
   if (!first) return `${total}, no place yet`;
   // The list's path starts with the property; the place alone says enough here.
-  return more.length ? `${total} in ${row.places.length} places` : `${total} in ${placeName(first.path.slice(1))}`;
+  const placed = more.length ? `${total} in ${row.places.length} places` : `${total} in ${placeName(first.path.slice(1))}`;
+  return row.unplacedQuantity > 0 ? `${placed}, and some with no place` : placed;
 };
 
 const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);

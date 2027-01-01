@@ -42,7 +42,8 @@ function shortDate(value: string): string {
 function where(row: InventoryRow, firstProperty: string | undefined): string {
   const [first, ...others] = row.places.map(({ path }) => (path[0] === firstProperty ? path.slice(1) : path).join(', '));
   if (first === undefined) return '';
-  return others.length > 0 ? `${first} and ${count(others.length, 'other place', 'other places')}` : first;
+  const placed = others.length > 0 ? `${first} and ${count(others.length, 'other place', 'other places')}` : first;
+  return row.unplacedQuantity > 0 ? `${placed}, and some with no place` : placed;
 }
 
 function Name({ row }: { row: InventoryRow }) {

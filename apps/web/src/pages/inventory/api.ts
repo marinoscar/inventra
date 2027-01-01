@@ -19,6 +19,8 @@ export interface InventoryRow {
   unit: string;
   low: boolean;
   places: InventoryPlace[];
+  /** How much of `totalQuantity` has no place. */
+  unplacedQuantity: number;
   nextExpiry: string | null;
   lastConfirmedAt: string | null;
 }

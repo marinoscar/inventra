@@ -25,6 +25,8 @@ export interface InventoryRow {
   unit: string;
   low: boolean;
   places: InventoryPlace[];
+  /** How much of `totalQuantity` has no place. */
+  unplacedQuantity: number;
   /** `YYYY-MM-DD`: the first date among what is still held. */
   nextExpiry: string | null;
   lastConfirmedAt: Date | null;
@@ -38,6 +40,7 @@ interface Found {
   category_id: string | null;
   kind: 'asset' | 'stock';
   quantity: number;
+  unplaced_quantity: number;
   unit: string;
   low: boolean;
   asset_place_id: string | null;
@@ -115,6 +118,7 @@ export class InventoryService {
                min(expires_on) FILTER (WHERE quantity > 0) AS next_expiry,
                max(last_confirmed_at) AS last_confirmed_at,
                bool_or(place_id IS NULL AND quantity > 0) AS unplaced,
+               sum(quantity) FILTER (WHERE place_id IS NULL) AS unplaced_quantity,
                coalesce(bool_or(place_id = ANY(${inside}::uuid[]) AND quantity > 0), false) AS in_places
         FROM stock_lots
         WHERE org_id = ${orgId}::uuid
@@ -126,7 +130,8 @@ export class InventoryService {
                coalesce(coalesce(h.quantity, 0) < p.keep_at_least, false) AS low,
                NULL::uuid AS asset_place_id, h.next_expiry, h.last_confirmed_at,
                p.archived_at IS NOT NULL AS archived,
-               coalesce(h.unplaced, false) AS unplaced, coalesce(h.in_places, false) AS in_places
+               coalesce(h.unplaced, false) AS unplaced, coalesce(h.in_places, false) AS in_places,
+               coalesce(h.unplaced_quantity, 0) AS unplaced_quantity
         FROM products p
         LEFT JOIN held h ON h.product_id = p.id
         WHERE p.org_id = ${orgId}::uuid
@@ -135,7 +140,8 @@ export class InventoryService {
         SELECT p.id, a.id, coalesce(a.name, p.name), p.name, p.category_id, 'asset',
                1, p.unit, false, a.place_id, NULL::date, a.last_confirmed_at,
                a.archived_at IS NOT NULL OR p.archived_at IS NOT NULL,
-               a.place_id IS NULL, coalesce(a.place_id = ANY(${inside}::uuid[]), false)
+               a.place_id IS NULL, coalesce(a.place_id = ANY(${inside}::uuid[]), false),
+               CASE WHEN a.place_id IS NULL THEN 1 ELSE 0 END
         FROM assets a
         JOIN products p ON p.org_id = a.org_id AND p.id = a.product_id
         WHERE a.org_id = ${orgId}::uuid
@@ -150,7 +156,7 @@ export class InventoryService {
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
       )
       SELECT counted.total, paged.product_id, paged.asset_id, paged.name, paged.category_id, paged.kind,
-             paged.quantity::float8 AS quantity, paged.unit, paged.low, paged.asset_place_id,
+             paged.quantity::float8 AS quantity, paged.unplaced_quantity::float8 AS unplaced_quantity, paged.unit, paged.low, paged.asset_place_id,
              paged.next_expiry::text AS next_expiry, paged.last_confirmed_at
       FROM (SELECT count(*)::int AS total FROM matched) AS counted
       LEFT JOIN paged ON true
@@ -182,6 +188,7 @@ export class InventoryService {
       category: row.category_id,
       kind: row.kind,
       totalQuantity: row.quantity,
+      unplacedQuantity: row.unplaced_quantity,
       unit: row.unit,
       low: row.low,
       places:

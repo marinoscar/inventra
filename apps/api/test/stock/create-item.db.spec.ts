@@ -143,6 +143,20 @@ describe('adding by hand', () => {
     expect((await detail(first.productId)).totalQuantity).toBe(1);
   });
 
+  it('does not restore one thing while its product is archived', async () => {
+    const made = await added({ kind: 'asset', name: 'Invented ladder' });
+    expect((await call(home, 'POST', `/assets/${made.assetId}/archive`)).statusCode).toBe(200);
+    expect((await call(home, 'POST', `/products/${made.productId}/archive`)).statusCode).toBe(200);
+    const refused = await call(home, 'POST', `/assets/${made.assetId}/restore`);
+    expect(refused.statusCode).toBe(409);
+    expect((refused.json() as { code: string }).code).toBe('PRODUCT_ARCHIVED');
+    expect((await detail(made.productId)).assets[0]?.archivedAt).not.toBeNull();
+    // The order the asset screen uses: the product first.
+    expect((await call(home, 'POST', `/products/${made.productId}/restore`)).statusCode).toBe(200);
+    expect((await call(home, 'POST', `/assets/${made.assetId}/restore`)).statusCode).toBe(200);
+    expect((await detail(made.productId)).assets[0]?.archivedAt).toBeNull();
+  });
+
   it('archives stock only when told to keep it, keeps the lots, and restores', async () => {
     const made = await added({ kind: 'stock', name: 'Invented battery', quantity: 6 });
     expect((await call(home, 'POST', `/products/${made.productId}/archive`)).statusCode).toBe(409);

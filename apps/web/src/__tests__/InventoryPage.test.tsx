@@ -40,6 +40,7 @@ const row = (extra: Partial<InventoryRow> & Pick<InventoryRow, 'productId' | 'na
   unit: 'each',
   low: false,
   places: [],
+  unplacedQuantity: 0,
   nextExpiry: null,
   lastConfirmedAt: null,
   ...extra,
@@ -127,6 +128,19 @@ const address = () => screen.getByTestId('address').textContent;
 const chip = (name: string) => screen.getByRole('button', { name });
 
 describe('InventoryPage', () => {
+  it('says when only part of the stock has a place', async () => {
+    const part = row({
+      productId: 'p',
+      name: 'Glue sticks',
+      totalQuantity: 7,
+      unplacedQuantity: 5,
+      places: [{ id: 'g', path: ['Hillside house', 'Garage'], quantity: 2 }],
+    });
+    renderPage({ answers: { 'GET /inventory': listOf([part]) } });
+
+    expect(await screen.findByText('Garage, and some with no place')).toBeInTheDocument();
+  });
+
   it('shows the count, the chips and each thing with where it is and how much', async () => {
     renderPage();
 

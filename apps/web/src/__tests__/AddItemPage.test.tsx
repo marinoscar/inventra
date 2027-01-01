@@ -19,6 +19,7 @@ const here = {
       kind: 'stock',
       totalQuantity: 2,
       unit: 'each',
+      unplacedQuantity: 0,
       places: [{ id: 'closet', path: ['Hillside house', 'Hall closet'], quantity: 2 }],
     },
   ],
