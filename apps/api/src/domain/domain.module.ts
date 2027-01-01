@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+
+import { AskModule } from './ask/ask.module';
+import { CaptureModule } from './capture/capture.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { EvidenceModule } from './evidence/evidence.module';
+import { PlacesModule } from './places/places.module';
+import { SearchModule } from './search/search.module';
+import { StockModule } from './stock/stock.module';
+
+/**
+ * Inventra's own domain, one folder per context. What each owns, and which may
+ * use which, is in docs/ARCHITECTURE.md; `dependencies.ts` is the same rule as
+ * data and `test/domain-dependencies.spec.ts` enforces it.
+ *
+ * To fill a context in, copy the shape of `src/notes/` (docs/PLATFORM.md, "Add a feature").
+ */
+@Module({
+  imports: [PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule],
+})
+export class DomainModule {}

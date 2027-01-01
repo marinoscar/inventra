@@ -1,0 +1,183 @@
+# Inventra CLI
+
+Install Inventra on a server, update it and check it, from a terminal. Everything works two ways: a full-screen terminal UI for people, and commands with `--json` for scripts.
+
+<p align="center">
+  <img src="docs/images/menu.png" alt="The Inventra terminal UI: the shelf mark above a menu with Server, Worker and Log in" width="720">
+</p>
+
+**In a hurry?** [Put Inventra on a server](../../docs/runbooks/deploy.md) is the first deployment, step by step.
+
+## Install the CLI
+
+**You need:** Linux, macOS or Windows through WSL, with git and Node.js 24 or later (npm included).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/marinoscar/inventra/main/install.sh | bash
+```
+
+It clones the repository into `~/.inventra/app`, builds the CLI and puts `inventra` in `~/.local/bin`. If that folder is not on your `PATH`, it prints the line to add. Run it as your ordinary account, never with `sudo`.
+
+```bash
+inventra --version
+inventra --help
+```
+
+<p align="center">
+  <img src="docs/images/help.png" alt="inventra --help: the brand banner above the options and the command list" width="720">
+</p>
+
+**Update the CLI:** run the install command again. It prints the version you have and the one it installs, each with its commit. The menu tells you when a newer version is out.
+
+**Remove the CLI:** the same command with `INSTALL_UNINSTALL=1 bash` at the end. Your login in `~/.inventra/config.json` stays. This does not touch a deployed server.
+
+| Installer variable | Default | What it does |
+|---|---|---|
+| `INSTALL_REF` | `main` | Branch or tag to install |
+| `INSTALL_SRC` | none | Install from a local clone instead of GitHub |
+| `INSTALL_REPO` | this repository | Git URL to clone, such as a fork |
+| `INSTALL_BIN_DIR` | `~/.local/bin` | Where `inventra` goes |
+| `INSTALL_UNINSTALL` | none | `1` removes the CLI |
+
+Put a variable before `bash`, not before `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/marinoscar/inventra/main/install.sh | INSTALL_REF=v1.2.3 bash
+```
+
+## The terminal UI
+
+Run `inventra` with no arguments. Use ↑ ↓ and Enter, a number to jump, Esc to go back and `q` to quit.
+
+| Group | What is in it | Needs a login |
+|---|---|---|
+| **Server** | Deploy (check, install, update, status) and the connection to your server | No |
+| **Worker** | This machine as a worker node, and the server's job queue | Only the job queue |
+| **Developer** | Build and publish the Android app, and call any API endpoint | Yes |
+| **Account** | Switch account or server, log out | Yes |
+
+After you log in, the menu shows your server and the two extra groups:
+
+<p align="center">
+  <img src="docs/images/menu-logged-in.png" alt="The menu when logged in: Server, Worker, Developer and Account, with the server address above" width="720">
+</p>
+
+On a narrow terminal, such as a phone over SSH, the border goes and the mark shrinks:
+
+<p align="center">
+  <img src="docs/images/narrow.png" alt="The same menu in a terminal 44 columns wide" width="400">
+</p>
+
+`NO_COLOR=1` or `--no-color` gives plain text.
+
+## Deploy a server
+
+Run these **on the server**. The [deploy runbook](../../docs/runbooks/deploy.md) covers what to prepare first.
+
+### 1. Check
+
+```bash
+inventra deploy doctor --domain inventra.example.com
+```
+
+It only reads. Every problem comes with its fix:
+
+<p align="center">
+  <img src="docs/images/doctor.png" alt="inventra deploy doctor on a new server: passed checks in green, failed ones in red, each with how to fix it" width="720">
+</p>
+
+### 2. Install
+
+```bash
+inventra deploy install --domain inventra.example.com
+```
+
+Or in the terminal UI: **Server**, **Deploy**, **Install**. Type `inventra` when it asks which deployment.
+
+It asks only what it needs, one question at a time. Secrets are generated for you: press Enter to keep them.
+
+<p align="center">
+  <img src="docs/images/install-question.png" alt="One install question: the Google client ID, with where to get it" width="720">
+</p>
+
+Options are optional. On a new server, tick the two shown here:
+
+<p align="center">
+  <img src="docs/images/install-options.png" alt="The install options, with Create the database and Create the shared proxy ticked" width="720">
+</p>
+
+Nothing changes until you confirm. Then each step reports as it finishes, above the live log:
+
+<p align="center">
+  <img src="docs/images/installing.png" alt="An install running: finished steps marked OK above the live log" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/images/installed.png" alt="Install done, with the address to log in at and the account that becomes administrator" width="720">
+</p>
+
+If a step fails, it says which one and prints the command that continues from there (`--resume`).
+
+### 3. Update
+
+```bash
+inventra deploy update
+```
+
+It does nothing when there is no new code. You can also update from the web app, with live progress: [Update Inventra](../../docs/runbooks/software-update.md).
+
+<p align="center">
+  <img src="docs/images/updated.png" alt="Update done, with the new commit and the log file" width="720">
+</p>
+
+## Commands
+
+Every command has `--help` with its options and examples.
+
+| Command | What it does |
+|---|---|
+| `inventra deploy doctor` | Check the server; changes nothing |
+| `inventra deploy install` | First installation |
+| `inventra deploy update` | Move to a newer version |
+| `inventra deploy status` | Containers, health checks and sign-in |
+| `inventra deploy about` | Version, commit and when it was deployed |
+| `inventra deploy list` | Every app deployed on this server |
+| `inventra deploy certs` | The TLS certificate and its renewal |
+| `inventra deploy runner status` | The service behind updates from the web app (`install`, `uninstall`) |
+| `inventra deploy uninstall` | Remove Inventra; `--dry-run` shows what would go |
+| `inventra login --server <url>` | Connect this machine to your server |
+| `inventra config` | The server and a masked token |
+| `inventra api <method> <path>` | Call any API endpoint |
+| `inventra node` | Run this machine as a worker node |
+| `inventra init` | Create the environment file for local development |
+
+`inventra deploy` always acts on Inventra, even when the server also hosts other apps. `--name` or `--root` picks another deployment; `--repo` and `--ref` install from a fork or another branch.
+
+## Environment variables
+
+| Variable | What it does |
+|---|---|
+| `INVENTRA_SERVER_URL`, `INVENTRA_TOKEN` | Server and access token, for CI instead of `inventra login` |
+| `INVENTRA_NO_TUI=1` | A bare `inventra` prints help instead of opening the UI |
+| `INVENTRA_NO_UPDATE_CHECK=1` | Do not look for a newer CLI |
+
+Do not `export` any `POSTGRES_*` variable in the shell you deploy from: it overrides the deployment's own settings.
+
+## Work on the CLI
+
+It is a composition over [`@marinoscar/platform-cli`](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-cli/README.md). Commands and screens come from the package; what is Inventra's own is here:
+
+| File | What it holds |
+|---|---|
+| `src/app.ts` | The composition: theme, menu, update notice |
+| `src/menu.ts` | The menu tree |
+| `src/brand.ts` | Colours, the shelf mark, the help banner |
+| `src/deploy-target.ts` | Which deployment and which source `inventra deploy` uses |
+
+```bash
+npm run build --workspace=cli
+npm run test:run --workspace=cli
+node scripts/cli-screens.mjs       # redraw the images on this page (needs tmux and Playwright)
+```
+
+The install and update images are captures of a real run on a test server, drawn with `node scripts/cli-screens.mjs --from <capture>`.

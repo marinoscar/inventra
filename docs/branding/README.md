@@ -30,6 +30,7 @@ Four places, one lit: the thing you were looking for.
 
 - Keep clear space of one cell around it.
 - Use the full mark from 16 px up, and the lockup from 80 px wide up.
+- The app draws it in `apps/web/public/favicon.svg`, `apps/web/public/icons/source.svg` and `apps/web/src/brand/Brand.tsx`. Change them and `logo/` together.
 - Do not recolour the cells, rotate the mark, move the lit cell or add effects.
 
 ## Colour
@@ -53,11 +54,13 @@ Four places, one lit: the thing you were looking for.
 - **Crimson is for failures and overdue items.**
 - Never rely on colour alone; pair it with words.
 
+The app's tokens are in `apps/web/src/theme.ts`; the light primary and background come from `packages/shared/identity.json`. Change them and this table together.
+
 Dark is the theme for mocks, screenshots and marketing images. The app ships both.
 
 ## Type
 
-[Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License. Headings 800, labels and buttons 600, text 400. Sentence case everywhere.
+[Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License. Headings 800, labels and buttons 600, text 400. Sentence case everywhere. The app serves the font itself.
 
 ## Voice
 
