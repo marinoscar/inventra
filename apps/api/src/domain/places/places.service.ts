@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConflictException, Injectable, OnModuleInit } from '@nestjs/common';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Prisma } from '@prisma/client';
 import { randomInt } from 'node:crypto';
@@ -39,6 +39,16 @@ export function newLabelCode(): string {
 }
 
 /**
+ * PostgreSQL matches a UUID in any case, but the tree rules compare ids as
+ * strings, so every id from a caller takes the database's lowercase form first.
+ */
+const canonical = (id: string) => id.toLowerCase();
+
+/** The place changed property while this change waited for a lock: start over. */
+class PlaceMovedMeanwhile extends Error {}
+const ATTEMPTS = 3;
+
+/**
  * The tree of places. Every change to a tree locks its property first
  * (`lockProperties`), then reads, checks and writes in the same transaction.
  */
@@ -74,8 +84,8 @@ export class PlacesService implements OnModuleInit {
 
   create(principal: Principal, input: CreatePlaceDto): Promise<PlaceView> {
     return this.run(principal, async (tx, orgId) => {
-      const { propertyId } = input;
-      const parentId = input.parentId ?? null;
+      const propertyId = canonical(input.propertyId);
+      const parentId = input.parentId ? canonical(input.parentId) : null;
       await lockProperties(tx, [propertyId]);
       const map = await this.destination(tx, propertyId, parentId);
       if (parentId && lineage(map, parentId).length >= MAX_PLACE_DEPTH) throw placeConflict('PLACE_TOO_DEEP');
@@ -96,8 +106,9 @@ export class PlacesService implements OnModuleInit {
     });
   }
 
-  update(principal: Principal, id: string, patch: UpdatePlaceDto): Promise<PlaceView> {
-    return this.withPlace(principal, id, async (tx, place) => {
+  update(principal: Principal, placeId: string, patch: UpdatePlaceDto): Promise<PlaceView> {
+    return this.withPlace(principal, placeId, async (tx, place) => {
+      const { id } = place;
       if (patch.name !== undefined) await this.assertNameFree(tx, place.propertyId, place.parentId, patch.name, id);
       await tx.place.update({ where: { id }, data: patch });
       return this.view(tx, id, place.propertyId);
@@ -105,13 +116,15 @@ export class PlacesService implements OnModuleInit {
   }
 
   /** Moves a place and everything inside it, within a property or to another. */
-  move(principal: Principal, id: string, input: MovePlaceDto): Promise<PlaceView> {
+  move(principal: Principal, placeId: string, input: MovePlaceDto): Promise<PlaceView> {
+    const target = input.propertyId ? canonical(input.propertyId) : undefined;
+    const parentId = input.parentId ? canonical(input.parentId) : null;
     return this.withPlace(
       principal,
-      id,
+      placeId,
       async (tx, place) => {
-        const propertyId = input.propertyId ?? place.propertyId;
-        const { parentId } = input;
+        const { id } = place;
+        const propertyId = target ?? place.propertyId;
         const source = await tx.place.findMany({ where: { propertyId: place.propertyId }, select: SELECT });
         const branch = branchIds(source, id);
         if (parentId && branch.includes(parentId)) throw placeConflict('PLACE_CYCLE');
@@ -127,13 +140,14 @@ export class PlacesService implements OnModuleInit {
         }
         return this.view(tx, id, propertyId);
       },
-      input.propertyId,
+      target,
     );
   }
 
   /** Archiving hides a place and what is inside it, and changes nothing inside. */
-  setArchived(principal: Principal, id: string, archived: boolean): Promise<PlaceView> {
-    return this.withPlace(principal, id, async (tx, place) => {
+  setArchived(principal: Principal, placeId: string, archived: boolean): Promise<PlaceView> {
+    return this.withPlace(principal, placeId, async (tx, place) => {
+      const { id } = place;
       if (archived !== Boolean(place.archivedAt)) {
         await tx.place.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
       }
@@ -152,16 +166,17 @@ export class PlacesService implements OnModuleInit {
   }
 
   /** A new code for a place. The label printed before stops working. */
-  replaceLabel(principal: Principal, id: string): Promise<PlaceView> {
-    return this.withPlace(principal, id, async (tx, place) => {
+  replaceLabel(principal: Principal, placeId: string): Promise<PlaceView> {
+    return this.withPlace(principal, placeId, async (tx, place) => {
+      const { id } = place;
       await tx.place.update({ where: { id }, data: { labelCode: newLabelCode() } });
       return this.view(tx, id, place.propertyId);
     });
   }
 
   /** Only an empty place. */
-  remove(principal: Principal, id: string): Promise<void> {
-    return this.withPlace(principal, id, async (tx) => {
+  remove(principal: Principal, placeId: string): Promise<void> {
+    return this.withPlace(principal, placeId, async (tx, { id }) => {
       const holds = (await this.contents.count(tx, [id])).get(id) as PlaceContents;
       if (Object.values(holds).some((count) => count > 0)) throw placeConflict('PLACE_NOT_EMPTY', { ...holds });
       await tx.place.delete({ where: { id } });
@@ -175,25 +190,35 @@ export class PlacesService implements OnModuleInit {
 
   /**
    * One change to one place: finds it, locks its property (and the destination
-   * of a move), then reads it again, because another change may have moved it
-   * to another property while this one waited.
+   * of a move), then reads it again. If another change moved it to a property
+   * that is not locked, the transaction starts over, so locks are only ever
+   * taken together and in id order.
    */
-  private withPlace<R>(
+  private async withPlace<R>(
     principal: Principal,
-    id: string,
+    placeId: string,
     fn: (tx: Prisma.TransactionClient, place: PlaceRow) => Promise<R>,
     alsoLock?: string,
   ): Promise<R> {
-    return this.run(principal, async (tx) => {
-      const find = () => tx.place.findUnique({ where: { id }, select: SELECT });
-      const before = await find();
-      if (!before) throw placeNotFound();
-      await lockProperties(tx, alsoLock ? [before.propertyId, alsoLock] : [before.propertyId]);
-      const place = await find();
-      if (!place) throw placeNotFound();
-      if (place.propertyId !== before.propertyId) await lockProperties(tx, [place.propertyId]);
-      return fn(tx, place);
-    });
+    const id = canonical(placeId);
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      try {
+        return await this.run(principal, async (tx) => {
+          const find = () => tx.place.findUnique({ where: { id }, select: SELECT });
+          const before = await find();
+          if (!before) throw placeNotFound();
+          const locked = alsoLock ? [before.propertyId, alsoLock] : [before.propertyId];
+          await lockProperties(tx, locked);
+          const place = await find();
+          if (!place) throw placeNotFound();
+          if (!locked.includes(place.propertyId)) throw new PlaceMovedMeanwhile();
+          return fn(tx, place);
+        });
+      } catch (error) {
+        if (!(error instanceof PlaceMovedMeanwhile)) throw error;
+      }
+    }
+    throw new ConflictException('This place is being moved. Try again.');
   }
 
   /** The tree a place is about to join, refusing an archived or unknown target. */

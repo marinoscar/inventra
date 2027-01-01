@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -110,9 +110,13 @@ export function PropertiesPage() {
     }
   }, [api]);
 
+  // The property on screen. A reload that finishes late, for one already left, must not replace its places.
+  const openRef = useRef<string | undefined>(undefined);
+
   // The whole tree, archived places included: a link to an archived place must still open.
   const loadPlaces = useCallback(
     async (id: string) => {
+      if (openRef.current !== id) return;
       setPlacesState((current) => (current?.propertyId === id ? { ...current, error: undefined } : { propertyId: id }));
       try {
         const items = await client.listPlaces(api, id, true);
@@ -132,6 +136,7 @@ export function PropertiesPage() {
   const openId = property?.id;
 
   useEffect(() => {
+    openRef.current = openId;
     setActionError(null);
     setRelabelled(null);
     if (openId) void loadPlaces(openId);

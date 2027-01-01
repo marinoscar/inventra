@@ -259,6 +259,28 @@ describe('PropertiesPage', () => {
     await waitFor(() => expect(calls()).toEqual([{ call: 'POST /places/attic/restore', body: undefined }]));
   });
 
+  it('keeps the open property when a reload for the one just left finishes late', async () => {
+    const attic = place({ id: 'attic', name: 'Attic', path: ['Attic'], archivedAt: '2027-01-01T00:00:00.000Z' });
+    let finish = (_value: unknown) => {};
+    const { host } = renderPage({
+      path: '/properties/h/places/attic',
+      answers: {
+        'GET /properties/h/places': [...housePlaces, attic],
+        'POST /places/attic/restore': () => new Promise((resolve) => (finish = resolve)),
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Lake cabin' }));
+    await screen.findByRole('treeitem', { name: 'Loft' });
+
+    const loads = () => host.requests.filter((request) => request.method === 'GET').length;
+    const before = loads();
+    finish(attic);
+    // The property lists reload; the places of the property left behind do not.
+    await waitFor(() => expect(loads()).toBe(before + 2));
+    expect(screen.getByRole('treeitem', { name: 'Loft' })).toBeInTheDocument();
+  });
+
   it('shows archived properties when asked, and restores one', async () => {
     const old = { ...cabin, id: 'o', name: 'Old shed', archivedAt: '2027-01-01T00:00:00.000Z' };
     const { calls } = renderPage({

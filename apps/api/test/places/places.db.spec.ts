@@ -171,6 +171,19 @@ describe('properties and places', () => {
     expect((await call(home, 'DELETE', `/places/${closet.id}`)).statusCode).toBe(204);
   });
 
+  it('applies the tree rules to an id written in capitals', async () => {
+    const top = await place(hillside, 'Cellar');
+    const child = await place(hillside, 'Bench', top.id);
+    const upper = top.id.toUpperCase();
+    const refused = await call(home, 'DELETE', `/places/${upper}`);
+    expect(refused.json()).toMatchObject({ code: 'PLACE_NOT_EMPTY' });
+    const cycle = await call(home, 'POST', `/places/${upper}/move`, { parentId: child.id });
+    expect(code(cycle)).toBe('PLACE_CYCLE');
+    expect((await call(home, 'PATCH', `/places/${upper}`, { name: 'Wine cellar' })).statusCode).toBe(200);
+    const under = await call(home, 'POST', '/places', { propertyId: hillside.toUpperCase(), parentId: upper, name: 'Rack', kind: 'shelf' });
+    expect(under.statusCode).toBe(201);
+  });
+
   it('answers 404 to another household for every route, and changes nothing', async () => {
     const mine = await place(hillside, 'Study');
     const theirProperty = await property(other, 'Their house');
