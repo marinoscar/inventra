@@ -29,6 +29,11 @@ function renderAt(path: string, answers: Record<string, unknown>, permissions = 
 const open = (product = bulb(), permissions = WRITER, extra: Record<string, unknown> = {}) =>
   renderAt('/inventory/products/bulb', { 'GET /products/bulb': product, ...extra }, permissions);
 
+const edit = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+};
+
 const archive = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
@@ -99,7 +104,7 @@ describe('ItemPage', () => {
   it('saves only what was changed', async () => {
     const { calls } = open(bulb(), WRITER, { 'PATCH /products/bulb': bulb() });
     await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    edit();
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Name/ }), { target: { value: 'LED bulb, dim' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -182,7 +187,7 @@ describe('AssetPage', () => {
       'POST /assets/a1/archive': {},
     });
     await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    edit();
     let dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Serial number/ }), { target: { value: 'SN-2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Alert, Box, Container, Link, Stack } from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
 import { HistoryCard } from './HistoryCard';
@@ -33,6 +35,9 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
   // Archiving the product hides its things too, so either date means "archived".
   const archivedAt = asset.archivedAt ?? product.archivedAt;
 
+  const stock = useStockActions(() => void reload());
+  const thing = { assetId: asset.id, name: title, from: place ? { id: place.id, name: placeName(place.path) } : null };
+
   const restore = async () => {
     setFailure(null);
     try {
@@ -56,6 +61,8 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
         }
         archivedAt={archivedAt}
         canWrite={viewer.hasPermission('inventory:write')}
+        actions={archivedAt ? [] : [{ label: 'Move', icon: <ArrowForwardIcon />, onClick: () => stock.start({ type: 'moveThing', ...thing }) }]}
+        more={archivedAt ? [] : [{ label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         onRestore={() => void restore()}
@@ -81,6 +88,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
         </Stack>
         <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} />
       </Box>
+      {stock.element}
       {dialog === 'edit' && <EditItemDialog product={product} asset={asset} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

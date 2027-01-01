@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -12,7 +12,12 @@ import {
   MenuItem,
   Stack,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import AddIcon from '@mui/icons-material/Add';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import RemoveIcon from '@mui/icons-material/Remove';
 import BatteryFullOutlinedIcon from '@mui/icons-material/BatteryFullOutlined';
 import BlenderOutlinedIcon from '@mui/icons-material/BlenderOutlined';
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
@@ -32,6 +37,8 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 import { Link as RouterLink, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../properties/ConfirmDialog';
+import { pickOrder } from './actions/lots';
+import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
 import { HistoryCard } from './HistoryCard';
@@ -124,6 +131,14 @@ export function RecordState({ missing, error, onRetry }: { missing?: boolean; er
 
 const sentence = (text: string) => (/[.?]$/.test(text) ? text : `${text}.`);
 
+export interface HeaderAction {
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  /** On a phone this one is in the menu, so the others fit in one row. */
+  phoneMenu?: boolean;
+}
+
 export interface ItemHeaderProps {
   title: string;
   product: Product;
@@ -131,17 +146,30 @@ export interface ItemHeaderProps {
   aside: { label: string; value: string; note?: string; warn?: boolean };
   archivedAt: string | null;
   canWrite: boolean;
+  /** What happened to it, the main one first. */
+  actions?: HeaderAction[];
+  /** More entries of the menu. */
+  more?: Array<{ label: string; onClick: () => void }>;
   onEdit: () => void;
   onArchive: () => void;
   onRestore: () => void;
 }
 
-export function ItemHeader({ title, product, aside, archivedAt, canWrite, onEdit, onArchive, onRestore }: ItemHeaderProps) {
+export function ItemHeader({ title, product, aside, archivedAt, canWrite, actions = [], more = [], onEdit, onArchive, onRestore }: ItemHeaderProps) {
   const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const category = categoryOf(product.categoryId);
   const Icon = ICONS[category?.icon ?? 'general'] ?? CategoryOutlinedIcon;
   const about = product.usedFor ?? product.description;
   const subtitle = [about && sentence(about), category && sentence(category.label)].filter(Boolean).join(' ');
+  const buttons = actions.filter((each) => !(phone && each.phoneMenu));
+  const entries = [
+    ...actions.filter((each) => phone && each.phoneMenu),
+    { label: 'Edit', onClick: onEdit },
+    ...more,
+    { label: archivedAt ? 'Restore' : 'Archive', onClick: archivedAt ? onRestore : onArchive },
+  ];
 
   return (
     <Stack spacing={2} sx={{ mb: 3 }}>
@@ -159,38 +187,66 @@ export function ItemHeader({ title, product, aside, archivedAt, canWrite, onEdit
           Archived {timeLabel(archivedAt)}. It is hidden from your inventory.
         </Alert>
       )}
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} sx={{ alignItems: { md: 'center' } }}>
-        <Box sx={{ width: 120, height: 120, borderRadius: 4, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+      {/* A phone shows the picture beside the count, with the actions under them. */}
+      <Box
+        sx={{
+          display: 'grid',
+          columnGap: 3,
+          rowGap: 2,
+          alignItems: 'center',
+          gridTemplateColumns: { xs: 'auto minmax(0, 1fr)', md: 'auto minmax(0, 1fr) minmax(0, auto)' },
+          gridTemplateAreas: {
+            xs: '"title title" "picture aside" "actions actions"',
+            md: '"picture title aside" "picture actions aside"',
+          },
+        }}
+      >
+        <Box sx={{ gridArea: 'picture', width: 120, height: 120, borderRadius: 4, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}>
           <Icon sx={{ fontSize: 56 }} color="primary" aria-hidden />
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ gridArea: 'title', minWidth: 0, alignSelf: { md: 'end' } }}>
           <Typography variant="h4" component="h1" sx={{ overflowWrap: 'anywhere' }}>
             {title}
           </Typography>
           {subtitle && <Typography color="text.secondary">{subtitle}</Typography>}
+        </Box>
+        <Box sx={{ gridArea: 'actions', alignSelf: { md: 'start' }, minWidth: 0 }}>
           {canWrite && (
-            <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
-              <Button variant="contained" startIcon={<EditOutlinedIcon />} onClick={onEdit} sx={action}>
-                Edit
-              </Button>
+            <Stack direction="row" useFlexGap spacing={{ xs: 1, sm: 1.5 }} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              {buttons.map((each, index) => (
+                <Button
+                  key={each.label}
+                  variant={index === 0 ? 'contained' : 'outlined'}
+                  color={index === 0 ? 'primary' : 'inherit'}
+                  startIcon={each.icon}
+                  onClick={each.onClick}
+                  // Three of them and the menu fit one row of a 360 px phone.
+                  sx={{ ...action, flex: { xs: '1 1 0', sm: '0 0 auto' }, px: { xs: 0.5, sm: 2 }, '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } } }}
+                >
+                  {each.label}
+                </Button>
+              ))}
               <IconButton aria-label="More actions" onClick={(e) => setMenu(e.currentTarget)} sx={{ width: 44, height: 44 }}>
                 <MoreVertIcon />
               </IconButton>
               <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)}>
-                <MenuItem
-                  sx={action}
-                  onClick={() => {
-                    setMenu(null);
-                    (archivedAt ? onRestore : onArchive)();
-                  }}
-                >
-                  {archivedAt ? 'Restore' : 'Archive'}
-                </MenuItem>
+                {entries.map((entry) => (
+                  <MenuItem
+                    key={entry.label}
+                    sx={action}
+                    onClick={() => {
+                      setMenu(null);
+                      entry.onClick();
+                    }}
+                  >
+                    {entry.label}
+                  </MenuItem>
+                ))}
               </Menu>
             </Stack>
           )}
         </Box>
-        <Box sx={{ maxWidth: { md: '30%' }, overflowWrap: 'anywhere' }}>
+        <Box sx={{ gridArea: 'aside', maxWidth: { md: 260 }, overflowWrap: 'anywhere' }}>
           <Typography variant="body2" color="text.secondary">
             {aside.label}
           </Typography>
@@ -203,7 +259,7 @@ export function ItemHeader({ title, product, aside, archivedAt, canWrite, onEdit
             </Typography>
           )}
         </Box>
-      </Stack>
+      </Box>
     </Stack>
   );
 }
@@ -325,6 +381,30 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const [failure, setFailure] = useState<string | null>(null);
   const held = product.totalQuantity;
   const lots = heldLots(product);
+  const stock = useStockActions(() => void reload());
+
+  const ordered = pickOrder(product.lots);
+  const first = ordered[0]?.place;
+  const lotAction = (label: string, type: 'use' | 'move' | 'fix', icon: ReactNode, phoneMenu = false) => ({
+    label,
+    icon,
+    phoneMenu,
+    onClick: () => stock.start({ type, product, lots: ordered }),
+  });
+  const add = {
+    label: 'Add',
+    icon: <AddIcon />,
+    onClick: () => stock.start({ type: 'add', product, place: first ? { propertyId: first.propertyId, placeId: first.id } : null }),
+  };
+  // Nothing happens to an archived item until it is restored; a product that is
+  // only tracked one by one has no count to change.
+  const actions: HeaderAction[] = product.archivedAt
+    ? []
+    : ordered.length > 0
+      ? [lotAction('Use', 'use', <RemoveIcon />), add, lotAction('Move', 'move', <ArrowForwardIcon />), lotAction('Fix count', 'fix', <EditOutlinedIcon />, true)]
+      : product.assets.length === 0
+        ? [add]
+        : [];
 
   const restore = async () => {
     setFailure(null);
@@ -344,6 +424,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         aside={headline(product)}
         archivedAt={product.archivedAt}
         canWrite={viewer.hasPermission('inventory:write')}
+        actions={actions}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         onRestore={() => void restore()}
@@ -389,6 +470,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         </Stack>
         <Details rows={productRows(product, product.facts)} />
       </Box>
+      {stock.element}
       {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog
