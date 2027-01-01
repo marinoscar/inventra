@@ -1,0 +1,20 @@
+{
+  "id": "036-count-books",
+  "image": "images/036-count-books.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "book",
+        "books",
+        "hardcover book"
+      ],
+      "category": "general",
+      "count": 6,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "034-count-anchors",
+  "image": "images/034-count-anchors.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "wall anchor",
+        "anchor",
+        "wall plug",
+        "drywall anchor",
+        "plastic anchor"
+      ],
+      "category": "hardware",
+      "count": 6,
+      "attributes": {
+        "kind": "anchor"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

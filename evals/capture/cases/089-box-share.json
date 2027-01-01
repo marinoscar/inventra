@@ -1,0 +1,24 @@
+{
+  "id": "089-box-share",
+  "image": "images/089-box-share.jpg",
+  "tags": [
+    "instruction"
+  ],
+  "objects": [
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

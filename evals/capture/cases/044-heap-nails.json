@@ -1,0 +1,21 @@
+{
+  "id": "044-heap-nails",
+  "image": "images/044-heap-nails.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "nail",
+        "nails"
+      ],
+      "category": "hardware",
+      "count": null,
+      "attributes": {
+        "kind": "nail"
+      },
+      "shouldAsk": true
+    }
+  ]
+}

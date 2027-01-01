@@ -1,0 +1,109 @@
+{
+  "id": "047-shelf-kitchen",
+  "image": "images/047-shelf-kitchen.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "pot",
+        "cooking pot",
+        "saucepan",
+        "stockpot",
+        "pot with lid"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "mug",
+        "cup",
+        "coffee mug"
+      ],
+      "category": "kitchen",
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "kettle",
+        "electric kettle"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "toaster"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "bowl",
+        "mixing bowl"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "jar",
+        "glass jar",
+        "empty jar",
+        "storage jar"
+      ],
+      "category": [
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {
+        "material": "glass"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "blender"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

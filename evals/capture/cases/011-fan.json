@@ -1,0 +1,24 @@
+{
+  "id": "011-fan",
+  "image": "images/011-fan.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "fan",
+        "electric fan",
+        "pedestal fan",
+        "desk fan",
+        "table fan"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "014-chair",
+  "image": "images/014-chair.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "chair",
+        "wooden chair",
+        "dining chair"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ]
+}

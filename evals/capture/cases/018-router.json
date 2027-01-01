@@ -1,0 +1,21 @@
+{
+  "id": "018-router",
+  "image": "images/018-router.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "router",
+        "wifi router",
+        "wireless router",
+        "wi fi router"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

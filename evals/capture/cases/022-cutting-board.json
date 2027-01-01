@@ -1,0 +1,24 @@
+{
+  "id": "022-cutting-board",
+  "image": "images/022-cutting-board.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "cutting board",
+        "chopping board"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ]
+}

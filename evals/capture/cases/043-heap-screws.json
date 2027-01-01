@@ -1,0 +1,22 @@
+{
+  "id": "043-heap-screws",
+  "image": "images/043-heap-screws.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "screw",
+        "screws",
+        "wood screw"
+      ],
+      "category": "hardware",
+      "count": null,
+      "attributes": {
+        "kind": "screw"
+      },
+      "shouldAsk": true
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "080-dated-batteries",
+  "image": "images/080-dated-batteries.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "aa battery",
+        "battery",
+        "aa batteries",
+        "batteries",
+        "pack of aa batteries",
+        "battery pack"
+      ],
+      "category": "batteries",
+      "count": [
+        4,
+        1
+      ],
+      "attributes": {},
+      "expiresOn": "2031-09-30",
+      "shouldAsk": false
+    }
+  ]
+}

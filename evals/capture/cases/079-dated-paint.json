@@ -1,0 +1,21 @@
+{
+  "id": "079-dated-paint",
+  "image": "images/079-dated-paint.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2029-03-31",
+      "shouldAsk": false
+    }
+  ]
+}

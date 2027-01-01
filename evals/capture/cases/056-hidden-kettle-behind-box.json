@@ -1,0 +1,37 @@
+{
+  "id": "056-hidden-kettle-behind-box",
+  "image": "images/056-hidden-kettle-behind-box.jpg",
+  "tags": [
+    "half-hidden"
+  ],
+  "objects": [
+    {
+      "names": [
+        "kettle",
+        "electric kettle"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

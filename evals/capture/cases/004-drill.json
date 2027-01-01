@@ -1,0 +1,23 @@
+{
+  "id": "004-drill",
+  "image": "images/004-drill.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

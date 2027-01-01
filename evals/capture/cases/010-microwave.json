@@ -1,0 +1,19 @@
+{
+  "id": "010-microwave",
+  "image": "images/010-microwave.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "microwave",
+        "microwave oven"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

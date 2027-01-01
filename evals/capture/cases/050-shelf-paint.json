@@ -1,0 +1,128 @@
+{
+  "id": "050-shelf-paint",
+  "image": "images/050-shelf-paint.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "color": "red",
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "color": "blue",
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "color": "green",
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "tape",
+        "duct tape",
+        "tape roll",
+        "roll of tape",
+        "adhesive tape"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "color": "yellow",
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "utility knife",
+        "box cutter",
+        "knife"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "bottle"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "sponge",
+        "scouring sponge",
+        "kitchen sponge",
+        "scrub sponge"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

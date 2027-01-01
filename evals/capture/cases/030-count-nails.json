@@ -1,0 +1,21 @@
+{
+  "id": "030-count-nails",
+  "image": "images/030-count-nails.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "nail",
+        "nails"
+      ],
+      "category": "hardware",
+      "count": 5,
+      "attributes": {
+        "kind": "nail"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "035-count-mugs",
+  "image": "images/035-count-mugs.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "mug",
+        "cup",
+        "coffee mug"
+      ],
+      "category": "kitchen",
+      "count": 3,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "086-box-move-all",
+  "image": "images/086-box-move-all.jpg",
+  "tags": [
+    "instruction"
+  ],
+  "objects": [
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

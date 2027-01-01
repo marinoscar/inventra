@@ -1,0 +1,23 @@
+{
+  "id": "023-table-lamp",
+  "image": "images/023-table-lamp.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "lamp",
+        "table lamp",
+        "desk lamp"
+      ],
+      "category": [
+        "lighting",
+        "furniture"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "054-shelf-sparse-mixed",
+  "image": "images/054-shelf-sparse-mixed.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "ball",
+        "basketball"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "plant",
+        "potted plant",
+        "house plant",
+        "houseplant"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "umbrella"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "basket",
+        "wicker basket",
+        "storage basket"
+      ],
+      "category": [
+        "general",
+        "furniture"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "iron",
+        "clothes iron",
+        "steam iron"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

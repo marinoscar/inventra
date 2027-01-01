@@ -1,0 +1,21 @@
+{
+  "id": "066-dim-count-mugs",
+  "image": "images/066-dim-count-mugs.jpg",
+  "tags": [
+    "counting",
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "mug",
+        "cup",
+        "coffee mug"
+      ],
+      "category": "kitchen",
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": null
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "042-jar-of-screws",
+  "image": "images/042-jar-of-screws.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "screw",
+        "screws",
+        "jar of screws"
+      ],
+      "category": "hardware",
+      "count": null,
+      "attributes": {
+        "kind": "screw"
+      },
+      "shouldAsk": true
+    }
+  ],
+  "ignore": [
+    "jar",
+    "glass jar"
+  ]
+}

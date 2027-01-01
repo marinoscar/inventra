@@ -1,0 +1,83 @@
+{
+  "id": "051-shelf-hardware",
+  "image": "images/051-shelf-hardware.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "screw",
+        "screws",
+        "jar of screws"
+      ],
+      "category": "hardware",
+      "count": null,
+      "attributes": {
+        "kind": "screw"
+      },
+      "shouldAsk": true
+    },
+    {
+      "names": [
+        "pipe fitting",
+        "elbow",
+        "pipe elbow",
+        "elbow fitting",
+        "copper elbow"
+      ],
+      "category": "hardware",
+      "count": 2,
+      "attributes": {
+        "kind": "fitting"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "tape measure",
+        "measuring tape"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "saw",
+        "hand saw",
+        "handsaw",
+        "wood saw"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf",
+    "jar",
+    "glass jar"
+  ]
+}
