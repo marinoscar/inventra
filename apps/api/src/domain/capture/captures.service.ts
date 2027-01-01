@@ -1,0 +1,171 @@
+import { Injectable } from '@nestjs/common';
+import type { Attributes } from '@app/shared';
+import type { Principal } from '@marinoscar/platform-api/core';
+import { JobsService } from '@marinoscar/platform-api/jobs';
+import { Prisma } from '@prisma/client';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { attributesSchema, getCategory, productAttributes } from '../catalog/categories';
+import { inHousehold, lockActiveProduct, toDate } from '../catalog/catalog.scope';
+import { EvidenceService } from '../evidence/evidence.service';
+import { PlacesService } from '../places/places.service';
+import { captureError, captureNotFound, proposalNotFound, transition } from './capture.errors';
+import { CaptureReader } from './capture.reader';
+import { lockSession, settleSession } from './capture.scope';
+import {
+  EDITABLE_FIELDS,
+  type CreateCaptureInput,
+  type Question,
+  type UpdateCaptureInput,
+  type UpdateProposalInput,
+} from './capture.schemas';
+import type { CaptureView } from './capture.view';
+import { enqueueIdentify } from './identify.job';
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Starting, correcting, rejecting and retrying. Accepting is `CaptureAcceptService`. */
+@Injectable()
+export class CapturesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobs: JobsService,
+    private readonly places: PlacesService,
+    private readonly evidence: EvidenceService,
+    private readonly reader: CaptureReader,
+  ) {}
+
+  async create(principal: Principal, { evidenceIds, placeId }: CreateCaptureInput): Promise<CaptureView> {
+    const files = await this.evidence.describe(principal, evidenceIds);
+    for (const id of evidenceIds) {
+      const file = files.get(id);
+      // Another household's file answers the same as a missing one.
+      if (!file) throw captureNotFound();
+      if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId: id });
+    }
+    const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
+      if (placeId) await this.places.lockUsable(tx, placeId);
+      const { id } = await tx.captureSession.create({
+        data: { orgId, userId: principal.userId, placeId },
+        select: { id: true },
+      });
+      await tx.capturePhoto.createMany({
+        data: evidenceIds.map((evidenceId, index) => ({ orgId, sessionId: id, evidenceId, position: index + 1 })),
+      });
+      await enqueueIdentify(this.jobs, tx, orgId, id);
+      return id;
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** Where the things go, before they are added. */
+  async update(principal: Principal, sessionId: string, { placeId }: UpdateCaptureInput): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, async (tx) => {
+      if (placeId) await this.places.lockUsable(tx, placeId);
+      await lockSession(tx, sessionId);
+      await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** Only a failed capture is looked at again. */
+  async retry(principal: Principal, sessionId: string): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, async (tx, orgId) => {
+      await lockSession(tx, sessionId);
+      const { count } = await tx.captureSession.updateMany({
+        where: { id: sessionId, status: 'failed' },
+        data: { status: 'processing', failureCode: null, finishedAt: null, userId: principal.userId },
+      });
+      if (count === 0) throw captureError('CAPTURE_STATE');
+      await enqueueIdentify(this.jobs, tx, orgId, sessionId);
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** Corrects values, or answers the question. What the person changed is remembered. */
+  async updateProposal(principal: Principal, proposalId: string, patch: UpdateProposalInput): Promise<CaptureView> {
+    const sessionId = await inHousehold(this.prisma, principal, async (tx) => {
+      const row = await this.lockProposal(tx, proposalId);
+      const { answer, ...sent } = patch;
+      let values: Omit<UpdateProposalInput, 'answer'> = sent;
+      if (answer && 'optionId' in answer) {
+        const option = (row.question as Question | null)?.options.find((candidate) => candidate.id === answer.optionId);
+        if (!option) throw captureError('CAPTURE_UNKNOWN_ANSWER');
+        values = { ...option.values, ...sent };
+      }
+      const status = transition(row, answer ? 'answer' : 'edit');
+      if (values.placeId) await this.places.lockUsable(tx, values.placeId);
+      if (values.productId) await lockActiveProduct(tx, values.productId);
+
+      const current: Record<string, unknown> = {
+        ...row,
+        quantity: row.quantity.toNumber(),
+        expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null,
+      };
+      const edited = new Set(row.editedFields);
+      // A choice of "which product" counts even when it is what was suggested.
+      for (const field of EDITABLE_FIELDS) {
+        const value = values[field];
+        if (value === undefined) continue;
+        if (field === 'attributes') continue;
+        if (field === 'productId' || !same(value, current[field])) edited.add(field);
+      }
+
+      let attributes: Attributes | undefined;
+      const categoryId = values.categoryId === undefined ? row.categoryId : values.categoryId;
+      if (values.attributes !== undefined) {
+        attributes = productAttributes(categoryId, values.attributes).attributes;
+      } else if (categoryId !== row.categoryId) {
+        // Attributes of the old category that the new one does not know are dropped.
+        const category = categoryId ? getCategory(categoryId) : undefined;
+        const fits = category && attributesSchema(category).safeParse(row.attributes);
+        attributes = fits?.success ? fits.data : {};
+      }
+      if (attributes) {
+        const before = row.attributes as Attributes;
+        for (const key of new Set([...Object.keys(before), ...Object.keys(attributes)])) {
+          if (before[key] !== attributes[key]) edited.add(`attributes.${key}`);
+        }
+      }
+
+      const { expiresOn, ...columns } = values;
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: {
+          ...columns,
+          attributes,
+          expiresOn: toDate(expiresOn),
+          status,
+          question: answer ? Prisma.DbNull : undefined,
+          editedFields: [...edited],
+        },
+      });
+      return row.sessionId;
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  async reject(principal: Principal, proposalId: string): Promise<CaptureView> {
+    const sessionId = await inHousehold(this.prisma, principal, async (tx) => {
+      const row = await this.lockProposal(tx, proposalId);
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: { status: transition(row, 'reject'), decidedByUserId: principal.userId, decidedAt: new Date() },
+      });
+      await settleSession(tx, row.sessionId);
+      return row.sessionId;
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** The proposal as it is once its capture is locked. */
+  private async lockProposal(tx: Prisma.TransactionClient, proposalId: string) {
+    const find = () => tx.proposal.findUnique({ where: { id: proposalId } });
+    const seen = await find();
+    if (!seen) throw proposalNotFound();
+    await lockSession(tx, seen.sessionId);
+    const row = await find();
+    if (!row) throw proposalNotFound();
+    return row;
+  }
+}

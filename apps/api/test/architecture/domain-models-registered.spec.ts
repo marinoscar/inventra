@@ -13,6 +13,7 @@ import { domainModels, modelsIn, type DomainModel } from './domain-models';
 /** Columns the platform never exports, by its redaction rule. Each is argued. */
 const NOT_EXPORTED = [
   'InventoryMovement.requestHash', // A hash of the command, to answer a repeated key: not household data.
+  'CaptureAccept.requestHash', // The same, for an accept.
 ];
 
 const snake = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
@@ -53,7 +54,7 @@ async function problems(models: DomainModel[]): Promise<string[]> {
 describe('domain models', () => {
   it('are all registered and in the organization export, column by column', async () => {
     const models = domainModels();
-    expect(models.map((model) => model.name)).toEqual(expect.arrayContaining(['Property', 'StockLot', 'MovementLine', 'Evidence']));
+    expect(models.map((model) => model.name)).toEqual(expect.arrayContaining(['Property', 'StockLot', 'MovementLine', 'Evidence', 'Proposal']));
     expect(await problems(models)).toEqual([]);
   });
 

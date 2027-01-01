@@ -1,0 +1,154 @@
+// The capture context (src/domain/capture): what a photo may show, held apart
+// from inventory until a person decides. Household tables, as in places.prisma.
+// Nothing here is inventory: an accepted proposal becomes an item only through
+// the catalog and stock commands. Place ids are plain ids, not links, so an
+// empty place can still be deleted.
+model CaptureSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  /// Who started it; identification runs as this person.
+  userId      String?   @map("user_id") @db.Uuid
+  /// `items` or `place` (a place from a photo, #63).
+  purpose     String    @default("items") @db.VarChar(5)
+  placeId     String?   @map("place_id") @db.Uuid
+  /// `processing`, `ready`, `done` or `failed`.
+  status      String    @default("processing") @db.VarChar(10)
+  failureCode String?   @map("failure_code") @db.VarChar(40)
+  /// The AI model that answered, and what it cost.
+  model       String?   @db.VarChar(120)
+  costUsd     Decimal?  @map("cost_usd") @db.Decimal(12, 6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  photos    CapturePhoto[]
+  proposals Proposal[]
+  accepts   CaptureAccept[]
+
+  @@unique([orgId, id])
+  @@index([orgId, status, createdAt])
+  @@map("capture_sessions")
+}
+
+// Deleting the photo (the evidence) takes what was seen in it with it.
+model CapturePhoto {
+  id         String   @id @default(uuid()) @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  sessionId  String   @map("session_id") @db.Uuid
+  evidenceId String   @map("evidence_id") @db.Uuid
+  position   Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session   CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  evidence  Evidence       @relation(fields: [orgId, evidenceId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  proposals Proposal[]
+
+  @@unique([orgId, id])
+  @@unique([orgId, sessionId, position])
+  @@unique([orgId, sessionId, evidenceId])
+  @@index([orgId, evidenceId])
+  @@map("capture_photos")
+}
+
+model Proposal {
+  id                String    @id @default(uuid()) @db.Uuid
+  orgId             String    @map("org_id") @db.Uuid
+  sessionId         String    @map("session_id") @db.Uuid
+  photoId           String?   @map("photo_id") @db.Uuid
+  /// The number shown on the photo and in the list, from 1.
+  position          Int
+  /// `ready`, `needs_answer`, `accepted` or `rejected` (proposal-state.ts).
+  status            String    @default("ready") @db.VarChar(12)
+  name              String    @db.VarChar(200)
+  description       String?   @db.VarChar(2000)
+  looks             String?   @db.VarChar(500)
+  usedFor           String?   @map("used_for") @db.VarChar(500)
+  alsoCalled        String[]  @default([]) @map("also_called")
+  labelText         String?   @map("label_text") @db.VarChar(1000)
+  brand             String?   @db.VarChar(120)
+  model             String?   @db.VarChar(120)
+  categoryId        String?   @map("category_id") @db.VarChar(40)
+  attributes        Json      @default("{}") @db.JsonB
+  extraDetails      Json      @default("[]") @map("extra_details") @db.JsonB
+  quantity          Decimal   @default(1) @db.Decimal(12, 3)
+  countIsCertain    Boolean   @default(true) @map("count_is_certain")
+  /// `stock` or `asset`; null: as the category is usually tracked.
+  trackAs           String?   @map("track_as") @db.VarChar(5)
+  /// Null: the session's place.
+  placeId           String?   @map("place_id") @db.Uuid
+  expiresOn         DateTime? @map("expires_on") @db.Date
+  /// `{ x, y, w, h }` from 0 to 1, on the photo.
+  box               Json?     @db.JsonB
+  confidence        Float?
+  /// How it was matched to what the household has (#34).
+  match             Json?     @db.JsonB
+  /// The known product accepting adds to; null: a new one.
+  productId         String?   @map("product_id") @db.Uuid
+  /// `{ text, detail, options }`, while the status is `needs_answer`.
+  question          Json?     @db.JsonB
+  /// The fields a person changed: stored as stated, the rest as inferred.
+  editedFields      String[]  @default([]) @map("edited_fields")
+  /// What accepting made.
+  acceptId          String?   @map("accept_id") @db.Uuid
+  acceptedProductId String?   @map("accepted_product_id") @db.Uuid
+  acceptedLotId     String?   @map("accepted_lot_id") @db.Uuid
+  acceptedAssetIds  String[]  @default([]) @map("accepted_asset_ids") @db.Uuid
+  acceptedMovementId String?  @map("accepted_movement_id") @db.Uuid
+  /// Whether accepting created the product (undo then archives it).
+  createdProduct    Boolean   @default(false) @map("created_product")
+  decidedByUserId   String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session   CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  photo     CapturePhoto?  @relation(fields: [orgId, photoId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  product   Product?       @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  decidedBy User?          @relation(fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@unique([orgId, sessionId, position])
+  @@index([orgId, photoId])
+  @@index([orgId, productId])
+  @@map("proposals")
+}
+
+// One `accept` call: what makes the same Idempotency-Key answer the same, and
+// what an undo of the whole of it reverses.
+model CaptureAccept {
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  sessionId      String    @map("session_id") @db.Uuid
+  idempotencyKey String    @map("idempotency_key") @db.VarChar(80)
+  requestHash    String    @map("request_hash") @db.VarChar(64)
+  /// What was made, one entry per proposal.
+  result         Json      @default("[]") @db.JsonB
+  undoneAt       DateTime? @map("undone_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org     Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([orgId, id])
+  @@unique([orgId, idempotencyKey])
+  @@index([orgId, sessionId])
+  @@map("capture_accepts")
+}
+
+extend model Organization {
+  captureSessions CaptureSession[]
+  capturePhotos   CapturePhoto[]
+  proposals       Proposal[]
+  captureAccepts  CaptureAccept[]
+}
+
+extend model User {
+  captureSessions  CaptureSession[]
+  proposalsDecided Proposal[]
+}

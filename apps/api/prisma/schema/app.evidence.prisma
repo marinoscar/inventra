@@ -42,6 +42,8 @@ model Evidence {
   /// Restrict: a file that is still evidence cannot lose its storage row.
   object    StorageObject @relation(fields: [storageObjectId, orgId], references: [id, orgId], onDelete: Restrict, onUpdate: NoAction)
   links     EvidenceLink[]
+  /// Captures that look at this photo (capture context).
+  capturePhotos CapturePhoto[]
 
   @@unique([orgId, id])
   @@unique([orgId, sha256])

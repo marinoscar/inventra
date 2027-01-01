@@ -9,6 +9,7 @@ import { Readable } from 'node:stream';
 import { ResolvingStorageProvider, type StorageProvider } from '@marinoscar/platform-api/storage';
 import sharp from 'sharp';
 
+import { CaptureResults } from '../../src/domain/capture/capture.results';
 import { PrismaSystemService } from '../../src/prisma/prisma-system.service';
 import { call, data } from '../places/households';
 import { domainModels } from '../architecture/domain-models';
@@ -139,6 +140,27 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   for (const target of [{ productId: product.id }, { assetId: asset.assetId, field: 'serialNumber' }, { lotId }, { placeId: room.id }, { movementId: received.movement.id }]) {
     await post(`/evidence/${evidence.id}/links`, target);
   }
+
+  // A capture with its photo, a proposal and what accepting it made. The job is
+  // let finish first, then the capture is put back to take the proposal.
+  const capture = await post<{ id: string; photos: Array<{ id: string }> }>('/captures', { evidenceIds: [evidence.id], placeId: room.id });
+  const statusOf = async () => data<{ status: string }>(await call(app, token, 'GET', `/captures/${capture.id}`)).status;
+  await until(async () => (await statusOf()) !== 'processing', 'the capture');
+  const { orgId } = await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
+    await tx.captureSession.update({ where: { id: capture.id }, data: { status: 'processing' } });
+    return tx.captureSession.findUniqueOrThrow({ where: { id: capture.id }, select: { orgId: true } });
+  });
+  await app
+    .get(CaptureResults, { strict: false })
+    .ready(orgId, capture.id, [{ photoId: capture.photos[0]!.id, name: `${mark} jar`, box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }]);
+  const [proposal] = data<{ proposals: Array<{ id: string }> }>(await call(app, token, 'GET', `/captures/${capture.id}`)).proposals;
+  const added = await app.inject({
+    method: 'POST',
+    url: `/api/captures/${capture.id}/accept`,
+    headers: { authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
+    payload: { proposalIds: [proposal!.id] },
+  });
+  expect([added.statusCode, added.statusCode === 201 ? '' : added.body]).toEqual([201, '']);
 
   const detail = await call(app, token, 'GET', `/products/${product.id}`);
   expect(detail.statusCode).toBe(200);
