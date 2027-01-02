@@ -17,9 +17,11 @@ import { OPEN_STATUSES } from './proposal-state';
 
 /**
  * Waiting for the system or for a person. A `ready` capture where nothing was
- * found (no open proposal, no place seen) has nothing to come back to.
+ * found (no open proposal, no place seen) has nothing to come back to, and
+ * neither has one whose photos were all deleted.
  */
 const OPEN: Prisma.CaptureSessionWhereInput = {
+  photos: { some: {} },
   OR: [
     { status: { in: ['processing', 'failed'] } },
     { status: 'ready', purpose: 'items', proposals: { some: { status: { in: [...OPEN_STATUSES] } } } },
