@@ -10,8 +10,8 @@ Inventra is a second memory for the things a household owns: what you have, how 
 
 - **Snap to add.** Photograph a drill, and AI fills in what it is. Say "I'll keep it in the garage", approve, done. A photo of a room becomes a storage place the same way.
 - **Find it by describing it, or by picture.** "The thing I use to hang pictures" finds the stud finder. So does a photo of one.
-- **Know where it came from.** Share an invoice as a PDF or screenshot to record the items, store, date, price, order number and return date.
-- **Let it fill the gaps.** Add another photo or document at any time, or let it look online. It proposes the missing details with their source.
+- **Know where it came from** (planned, [#60](https://github.com/marinoscar/inventra/issues/60)). Share an invoice as a PDF or screenshot to record the items, store, date, price, order number and return date.
+- **Let it fill the gaps** (planned, [#61](https://github.com/marinoscar/inventra/issues/61)). Add another photo or document at any time, or let it look online. It proposes the missing details with their source.
 - **Just say it.** "I moved the drill to the attic" gets done, with Undo. One agent does everything the screens do, in the app or from your own AI assistant through MCP.
 
 It runs on your own server, and everyday lookups and edits work with AI switched off.
@@ -24,13 +24,13 @@ It runs on your own server, and everyday lookups and edits work with AI switched
 <img src="docs/images/mock/phone-picture-main.png" alt="Design mock: choosing the main picture of a thing" width="270">
 </p>
 
-*These are approved design mocks. The screens shown are not built yet. [See them all](docs/images/mock/src/README.md).*
+*These are approved design mocks, not screenshots; some of what they show is not built. [See them all](docs/images/mock/src/README.md).*
 
 ## Status
 
-**Foundation and places.** Sign-in, user management, settings, jobs, storage, AI configuration, backups and the admin console come from the platform and work today. So do Properties: your homes, the places inside them, and printed QR labels that open a place. Inventory lists what the household has, with search by name and filters, and you can add, edit and archive items by hand. Ask is marked "Not built yet" in the app.
+**The MVP is partly built and has not been through its trial.** Sign-in, settings, storage, AI configuration, backups and the admin console come from the platform. Inventra adds properties and places with labels, items and stock with history and undo, photos and documents, capture from photos, search, Ask (in the app and through MCP), inventory commands in the CLI and first-run setup. [What works where](docs/CAPABILITIES.md).
 
-The first release covers adding, finding and talking. Food, expiry and low-stock alerts and barcodes come later. Progress is in the [roadmap](docs/ROADMAP.md) and the [MVP issues](https://github.com/marinoscar/inventra/issues?q=is%3Aissue+label%3Amvp).
+Not built: receipts and invoices ([#60](https://github.com/marinoscar/inventra/issues/60)), looking items up on the web ([#61](https://github.com/marinoscar/inventra/issues/61)) and a proven backup and restore ([#54](https://github.com/marinoscar/inventra/issues/54)). Food, expiry and low-stock alerts and barcodes come later. See the [draft release notes](docs/releases/0.2.md) and the [roadmap](docs/ROADMAP.md).
 
 ## What makes it different
 
@@ -98,6 +98,7 @@ npm run test:db --workspace=api   # against a migrated, seeded PostgreSQL
 | Read | For |
 |---|---|
 | [VISION.md](VISION.md) | Where the product is going |
+| [docs/CAPABILITIES.md](docs/CAPABILITIES.md) | What works in the web app, CLI, Ask and MCP |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | MVP epics, their order and what comes later |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Contexts, the rules between them and how a change is written |
 | [docs/DOMAIN-MODEL.md](docs/DOMAIN-MODEL.md) | The vocabulary: what each word means here |

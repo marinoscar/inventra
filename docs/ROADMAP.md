@@ -26,6 +26,12 @@ E01 to E03 use no AI: they give capture and the agent correct rules to call, and
 
 **Web search** uses the AI provider's own. The platform offers it with OpenAI models today; other providers need a change in EnterpriseAppBase first ([#61](https://github.com/marinoscar/inventra/issues/61)).
 
+## Where it stands
+
+- **Built:** E00 to E03, E04, and the main parts of E05 to E07; CLI commands, first-run setup and the [capability registry](CAPABILITIES.md) from E08.
+- **Not built:** purchases, receipts and invoices ([#60](https://github.com/marinoscar/inventra/issues/60)), web lookup ([#61](https://github.com/marinoscar/inventra/issues/61)) and the rest of E10; the proof of backup and restore ([#54](https://github.com/marinoscar/inventra/issues/54)); the end-to-end test ([#47](https://github.com/marinoscar/inventra/issues/47)); barcode scan ([#36](https://github.com/marinoscar/inventra/issues/36)).
+- **Not done:** the owner's trial and release 0.2 ([#51](https://github.com/marinoscar/inventra/issues/51), [draft notes](releases/0.2.md)). Phase 2 is not confirmed until its numbers are in.
+
 ## Later phases
 
 Not filed as issues until the MVP trial confirms them. Scope is in [VISION.md §11](../VISION.md).
