@@ -116,6 +116,50 @@ describe('stock alerts', () => {
     expect(rows).toEqual([]);
   });
 
+  it('does not tell again about a split lot, and keeps it dismissed', async () => {
+    const rice = await stock('Invented rice', 4, { expiresOn: '2026-04-10' });
+    const shelf = (await post('/places', { propertyId: (await post('/properties', { name: 'Lake cabin', kind: 'home', timeZone: 'America/New_York' })).id, parentId: null, name: 'Shelf', kind: 'room' })).id;
+    const move = (lotId: string, quantity: number) => post<{ lots: Array<{ id: string }> }>('/movements/move', { lotId, quantity, toPlaceId: shelf });
+    const rows = async () => (await list()).filter((a) => a.name === 'Invented rice');
+    expect((await alerts.run(orgId, NOON('2026-04-05'))).expiring).toEqual(['Invented rice']);
+
+    await move(rice.lotId, 1);
+    expect((await alerts.run(orgId, NOON('2026-04-06'))).expiring).toEqual([]);
+    expect((await rows()).map((a) => a.place).sort()).toEqual(['Pantry', 'Shelf']);
+
+    for (const alert of await rows()) await call(app, home, 'POST', `/alerts/${alert.id}/dismiss`);
+    await move(rice.lotId, 1);
+    expect((await alerts.run(orgId, NOON('2026-04-07'))).expiring).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('carries the dismissal when the source lot empties before the run', async () => {
+    const oats = await stock('Invented oats', 2, { expiresOn: '2026-05-10' });
+    const property = await post('/properties', { name: 'Town flat', kind: 'home', timeZone: 'America/New_York' });
+    const shelf = (await post('/places', { propertyId: property.id, parentId: null, name: 'Cupboard', kind: 'room' })).id;
+    expect((await alerts.run(orgId, NOON('2026-05-05'))).expiring).toContain('Invented oats');
+    const alert = (await list()).find((a) => a.name === 'Invented oats')!;
+    await call(app, home, 'POST', `/alerts/${alert.id}/dismiss`);
+
+    await post('/movements/move', { lotId: oats.lotId, quantity: 1, toPlaceId: shelf });
+    await post('/movements/use', { lotId: oats.lotId, quantity: 1 });
+    // Before the hour, so only the closing happens; then the day's check.
+    await alerts.run(orgId, new Date('2026-05-06T06:00:00Z'));
+    expect((await alerts.run(orgId, NOON('2026-05-06'))).expiring).not.toContain('Invented oats');
+    expect((await list()).filter((a) => a.name === 'Invented oats')).toEqual([]);
+  });
+
+  it('tells a stage once for a product and date, across time zones', async () => {
+    const property = await post('/properties', { name: 'Far bach', kind: 'home', timeZone: 'Pacific/Auckland' });
+    const shelf = (await post('/places', { propertyId: property.id, parentId: null, name: 'Bench', kind: 'room' })).id;
+    const tea = await stock('Invented tea', 2, { expiresOn: '2026-06-10' });
+    await post('/movements/move', { lotId: tea.lotId, quantity: 1, toPlaceId: shelf });
+    expect((await alerts.run(orgId, NOON('2026-06-05'))).expiring).toContain('Invented tea');
+    // June 10 has begun in Auckland, not yet in New York.
+    expect((await alerts.run(orgId, new Date('2026-06-09T21:00:00Z'))).expiring).toContain('Invented tea');
+    expect((await alerts.run(orgId, NOON('2026-06-10'))).expiring).not.toContain('Invented tea');
+  });
+
   it('sends one message per person, naming five, and honours a channel turned off', async () => {
     for (let n = 1; n <= 7; n += 1) await post('/products', { name: `Invented jar ${n}`, keepAtLeast: 2 });
     // The viewer turns the bell off; the owner keeps it.

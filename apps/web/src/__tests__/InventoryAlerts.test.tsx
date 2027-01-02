@@ -35,6 +35,15 @@ describe('inventory alerts', () => {
     expect(screen.getByRole('link', { name: /Invented batteries is low/ })).toHaveTextContent('3 left, you keep 8');
   });
 
+  it('counts what does not fit in one row for each kind, each opening its own list', async () => {
+    const expiring = Array.from({ length: 7 }, (_, n) => ({ ...alert, id: `e${n}`, kind: 'expiring', name: `Invented tin ${n}`, quantity: 1, expiresOn: '2026-01-09' }));
+    show(<NeedsAttention />, ['inventory:read'], {
+      'GET /alerts': { daysBefore: 7, items: [...expiring, { ...alert, id: 'l', kind: 'low', name: 'Invented salt', quantity: 0, keepAtLeast: 1 }] },
+    });
+    expect(await screen.findByRole('link', { name: /2 more expiring/ })).toHaveAttribute('href', '/inventory?expiringWithinDays=8');
+    expect(screen.getByRole('link', { name: /1 more running low/ })).toHaveAttribute('href', '/inventory?low=true');
+  });
+
   it('saves the two settings', async () => {
     const document = { version: 1, inventoryAlerts: { daysBefore: 7, hour: 8 } };
     const host = show(<InventoryAlertsPage />, ['system_settings:read', 'system_settings:write'], {

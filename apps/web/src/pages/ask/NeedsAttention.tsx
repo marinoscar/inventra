@@ -14,8 +14,10 @@ import { listToReview } from '../capture/api';
 import { listInventory } from '../inventory/api';
 import { listAlerts, type Alert } from '../inventory/alertsApi';
 
-/** Alerts named here; the rest are counted in one row. */
+/** Alerts named here; the rest are counted in one row for each kind. */
 const ALERTS_SHOWN = 5;
+
+const MORE: Record<Alert['kind'], string> = { expired: 'more expired', expiring: 'more expiring', low: 'more running low' };
 
 const shortDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const amount = (quantity: number, unit: string) => (unit === 'each' ? `${quantity}` : `${quantity} ${unit}`);
@@ -75,13 +77,16 @@ export function NeedsAttention({ version = 0 }: { version?: number }) {
       }
       const open = alerts?.items ?? [];
       const due = open.slice(0, ALERTS_SHOWN).map(alertEntry);
-      if (open.length > ALERTS_SHOWN) {
+      const rest = open.slice(ALERTS_SHOWN);
+      for (const kind of ['expired', 'expiring', 'low'] as const) {
+        const count = rest.filter((alert) => alert.kind === kind).length;
+        if (!count) continue;
         due.push({
-          key: 'more-alerts',
-          to: open.slice(ALERTS_SHOWN).some((alert) => alert.kind === 'low') ? '/inventory?low=true' : `/inventory?expiringWithinDays=${alerts!.daysBefore + 1}`,
-          title: `${open.length - ALERTS_SHOWN} more to look at`,
-          detail: 'Expiring or low',
-          Icon: AccessTimeIcon,
+          key: `more-${kind}`,
+          to: kind === 'low' ? '/inventory?low=true' : `/inventory?expiringWithinDays=${alerts!.daysBefore + 1}`,
+          title: `${count} ${MORE[kind]}`,
+          detail: 'Open the list',
+          Icon: kind === 'low' ? Inventory2OutlinedIcon : AccessTimeIcon,
         });
       }
       setEntries([...due, ...questions]);
