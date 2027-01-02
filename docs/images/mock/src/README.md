@@ -33,11 +33,11 @@ It needs Playwright with Chromium on the machine. Names that start with `phone-`
 | `phone-find-photo`, `find` | Find by picture, and by a full sentence | Approved Jan 1, 2027 |
 | `inventory-pictures`, `picture-rules`, `phone-picture-view`, `phone-picture-main` | How photos of any shape are shown: browsing, the rules, the viewer, choosing the main picture | Approved Jan 1, 2027 |
 | `invoice-review` | Things and purchase from an invoice | Approved Jan 1, 2027 |
-| `receipt-review`, `phone-receipt-review`, `phone-receipt-item` | A shop receipt: no place yet, quantities worked out, details from the web | Waiting for approval |
-| `phone-put-away`, `phone-put-away-photo` | Put away what has no place yet, without counting it twice | Waiting for approval |
-| `phone-working`, `phone-to-review`, `phone-review-many`, `phone-review-one`, `review-many` | Many photos or a long invoice: runs in the background, waits in To review, add many at once or one by one | Waiting for approval |
-| `phone-capture-choose`, `phone-one-thing`, `phone-photo-groups`, `phone-move-photo` | Several photos of one thing, or of several things, with details from the web | Waiting for approval |
-| `phone-place-add`, `phone-place-photos`, `phone-place-review`, `place-add` | Add things from a place: many photos, by hand, a receipt, without adding again what is already there | Waiting for approval |
+| `receipt-review`, `phone-receipt-review`, `phone-receipt-item` | A shop receipt: no place yet, quantities worked out, details from the web | Approved Jan 2, 2027 |
+| `phone-put-away`, `phone-put-away-photo` | Put away what has no place yet, without counting it twice | Approved Jan 2, 2027 |
+| `phone-working`, `phone-to-review`, `phone-review-many`, `phone-review-one`, `review-many` | Many photos or a long invoice: runs in the background, waits in To review, add many at once or one by one | Approved Jan 2, 2027 |
+| `phone-capture-choose`, `phone-one-thing`, `phone-photo-groups`, `phone-move-photo` | Several photos of one thing, or of several things, with details from the web | Approved Jan 2, 2027 |
+| `phone-place`, `phone-place-add`, `phone-place-photos`, `phone-place-review`, `place-add` | Add things from a place: many photos, by hand, a receipt, without adding again what is already there | Approved Jan 2, 2027 |
 | `item-story` | One thing: where it is, where it came from, details found | Approved Jan 1, 2027 |
 | `item-count` | Things you count: how many and where | Approved Jan 1, 2027 |
 | `connected-assistants` | Use Inventra from another assistant (MCP) | Approved Jan 1, 2027 |
