@@ -9,14 +9,17 @@ import { attributesSchema, getCategory, productAttributes } from '../catalog/cat
 import { inHousehold, lockActiveProduct, toDate } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
-import { captureError, captureNotFound, photoNotFound, proposalNotFound, transition } from './capture.errors';
+import { captureError, captureNotFound, naming, photoNotFound, proposalNotFound, transition } from './capture.errors';
+import { dropFailedGroups, queueGroups, startLooking } from './capture.groups';
 import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
 import { LIMITS, lockSession, settleSession } from './capture.scope';
 import {
   EDITABLE_FIELDS,
+  type BulkInput,
   type CapturePurpose,
+  type CaptureSubject,
   type CreateCaptureInput,
   type LabelPhotoInput,
   type Match,
@@ -29,15 +32,17 @@ import { ProposalPhotosService } from './proposal-photos.service';
 import { followUpQuestion } from './identify.map';
 import { enqueueLabel } from './label.job';
 import { enqueueReread } from './photo-reread';
-import { enqueueLook } from './place.job';
+import { enqueuePlace } from './place.job';
 import { isMatchQuestion } from './matcher';
 
 /** A change of one of these is matched again. */
 const MATCHED_FIELDS = ['name', 'brand', 'model', 'categoryId', 'attributes', 'extraDetails', 'labelText', 'productId'] as const;
 
+type Proposal = Prisma.ProposalGetPayload<object>;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Starting, correcting, rejecting and retrying. Accepting is `CaptureAcceptService`. */
+/** Starting, correcting, rejecting and retrying, one proposal or many. Accepting is `CaptureAcceptService`. */
 @Injectable()
 export class CapturesService {
   constructor(
@@ -68,7 +73,7 @@ export class CapturesService {
       await tx.capturePhoto.createMany({
         data: evidenceIds.map((evidenceId, index) => ({ orgId, sessionId: id, evidenceId, position: index + 1 })),
       });
-      await enqueueLook(this.jobs, tx, orgId, id, purpose);
+      await startLooking(this.jobs, tx, orgId, id, purpose, subject);
       return id;
     });
     return this.reader.get(principal, sessionId);
@@ -112,7 +117,7 @@ export class CapturesService {
   ): Promise<void> {
     const session = await tx.captureSession.findUniqueOrThrow({
       where: { id: sessionId },
-      select: { purpose: true, status: true, placeResult: true, _count: { select: { proposals: true } } },
+      select: { purpose: true, subject: true, status: true, placeResult: true, _count: { select: { proposals: true } } },
     });
     if (session.purpose === purpose) return;
     const saved = await tx.captureAccept.count({ where: { sessionId, undoneAt: null } });
@@ -130,22 +135,49 @@ export class CapturesService {
         : { purpose, status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
     });
     if (found) await settleSession(tx, sessionId);
-    else await enqueueLook(this.jobs, tx, orgId, sessionId, purpose);
+    else await startLooking(this.jobs, tx, orgId, sessionId, purpose, session.subject as CaptureSubject);
   }
 
-  /** Only a failed capture, or one whose job is gone, is looked at again. */
+  /**
+   * Looks again at what failed, or whose job is gone: the failed groups of an
+   * items capture, whatever the others are doing, or a failed place.
+   */
   async retry(principal: Principal, sessionId: string): Promise<CaptureView> {
     await inHousehold(this.prisma, principal, async (tx, orgId) => {
       await lockSession(tx, sessionId);
       await this.recovery.failAbandonedCapture(tx, sessionId);
-      const { count } = await tx.captureSession.updateMany({
-        where: { id: sessionId, status: 'failed' },
+      const { purpose, status } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true, status: true } });
+      if (purpose === 'items') {
+        if (!(await queueGroups(this.jobs, tx, orgId, sessionId, { status: 'failed' }))) throw captureError('CAPTURE_STATE');
+      } else {
+        if (status !== 'failed') throw captureError('CAPTURE_STATE');
+        await enqueuePlace(this.jobs, tx, orgId, sessionId);
+      }
+      await tx.captureSession.update({
+        where: { id: sessionId },
         data: { status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
       });
-      if (count === 0) throw captureError('CAPTURE_STATE');
+    }, undefined, LIMITS);
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** Stops waiting for what failed: its groups leave the open work, and a failed place is done. */
+  async dismissFailed(principal: Principal, sessionId: string): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, async (tx) => {
+      await lockSession(tx, sessionId);
+      await this.recovery.failAbandonedCapture(tx, sessionId);
       const { purpose } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true } });
-      await enqueueLook(this.jobs, tx, orgId, sessionId, purpose as CapturePurpose);
-    });
+      if (purpose === 'items') {
+        if (!(await dropFailedGroups(tx, sessionId))) throw captureError('CAPTURE_STATE');
+        await settleSession(tx, sessionId);
+        return;
+      }
+      const { count } = await tx.captureSession.updateMany({
+        where: { id: sessionId, status: 'failed' },
+        data: { status: 'done', failureCode: null },
+      });
+      if (count === 0) throw captureError('CAPTURE_STATE');
+    }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
   }
 
@@ -153,92 +185,9 @@ export class CapturesService {
   async updateProposal(principal: Principal, proposalId: string, patch: UpdateProposalInput): Promise<CaptureView> {
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       const row = await this.lockProposal(tx, proposalId);
-      const { answer: given, ...sent } = patch;
-      // A question about the photos is not answered with values: `ProposalPhotosService` does it.
-      const asked = row.question as Question | null;
-      const aboutPhotos = given && asked && (asked.kind ?? 'choice') !== 'choice';
-      if (aboutPhotos && !('optionId' in given && asked.options.some((option) => option.id === given.optionId))) {
-        throw captureError('CAPTURE_UNKNOWN_ANSWER');
-      }
-      const answer = aboutPhotos ? undefined : given;
-      let values: Omit<UpdateProposalInput, 'answer'> = sent;
-      if (answer && 'optionId' in answer) {
-        const option = (row.question as Question | null)?.options.find((candidate) => candidate.id === answer.optionId);
-        if (!option) throw captureError('CAPTURE_UNKNOWN_ANSWER');
-        values = { ...option.values, ...sent };
-      } else if (answer && isMatchQuestion(row.question as Question | null) && values.productId === undefined) {
-        // "Something else": none of the products offered.
-        values = { ...sent, productId: null };
-      }
-      const status = transition(row, answer ? 'answer' : 'edit');
-      if (values.placeId) await this.places.lockUsable(tx, values.placeId);
-      if (values.productId) await lockActiveProduct(tx, values.productId);
-
-      const current: Record<string, unknown> = {
-        ...row,
-        quantity: row.quantity.toNumber(),
-        expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null,
-      };
-      const edited = new Set(row.editedFields);
-      // A choice of "which product" counts even when it is what was suggested.
-      for (const field of EDITABLE_FIELDS) {
-        const value = values[field];
-        if (value === undefined) continue;
-        if (field === 'attributes') continue;
-        if (field === 'productId' || !same(value, current[field])) edited.add(field);
-      }
-
-      let attributes: Attributes | undefined;
-      const categoryId = values.categoryId === undefined ? row.categoryId : values.categoryId;
-      if (values.attributes !== undefined) {
-        attributes = productAttributes(categoryId, values.attributes).attributes;
-      } else if (categoryId !== row.categoryId) {
-        // Attributes of the old category that the new one does not know are dropped.
-        const category = categoryId ? getCategory(categoryId) : undefined;
-        const fits = category && attributesSchema(category).safeParse(row.attributes);
-        attributes = fits?.success ? fits.data : {};
-      }
-      if (attributes) {
-        const before = row.attributes as Attributes;
-        for (const key of new Set([...Object.keys(before), ...Object.keys(attributes)])) {
-          if (before[key] !== attributes[key]) edited.add(`attributes.${key}`);
-        }
-      }
-
-      // A count given by a person is certain.
-      const countIsCertain = row.countIsCertain || values.quantity !== undefined;
-      const next =
-        answer && row.question
-          ? followUpQuestion(row.question as Question, {
-              name: values.name ?? row.name,
-              categoryId: categoryId ?? null,
-              quantity: values.quantity ?? row.quantity.toNumber(),
-              countIsCertain,
-              confidence: row.confidence ?? 1,
-              editedFields: [...edited],
-            })
-          : null;
-
-      const { expiresOn, ...columns } = values;
-      const after = await tx.proposal.update({
-        where: { id: row.id },
-        data: {
-          ...columns,
-          attributes,
-          expiresOn: toDate(expiresOn),
-          status: next ? transition({ id: row.id, status }, 'ask') : status,
-          countIsCertain,
-          question: answer ? (next ?? Prisma.DbNull) : undefined,
-          editedFields: [...edited],
-        },
-      });
-      // "It is different": what was offered is not offered for this thing again.
-      if (values.productId === null) {
-        const offered = ((row.match as Match | null)?.candidates ?? []).map((candidate) => candidate.productId);
-        if (offered.length) await this.matching.reject(tx, orgId, principal.userId, offered, after, row);
-      }
-      if (answer || MATCHED_FIELDS.some((field) => values[field] !== undefined)) await this.matching.run(tx, { id: row.id });
-      if (aboutPhotos && 'optionId' in given) await this.photos.answer(tx, orgId, principal.userId, row.id, given.optionId);
+      const { rematch, photoAnswer } = await this.correct(tx, orgId, principal, row, patch);
+      if (rematch) await this.matching.run(tx, { id: row.id });
+      if (photoAnswer) await this.photos.answer(tx, orgId, principal.userId, row.id, photoAnswer);
       return row.sessionId;
     }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
@@ -247,14 +196,138 @@ export class CapturesService {
   async reject(principal: Principal, proposalId: string): Promise<CaptureView> {
     const sessionId = await inHousehold(this.prisma, principal, async (tx) => {
       const row = await this.lockProposal(tx, proposalId);
-      await tx.proposal.update({
-        where: { id: row.id },
-        data: { status: transition(row, 'reject'), labelReading: null, photoReading: null, decidedByUserId: principal.userId, decidedAt: new Date() },
-      });
+      await this.refuse(tx, principal, row);
       await settleSession(tx, row.sessionId);
       return row.sessionId;
     });
     return this.reader.get(principal, sessionId);
+  }
+
+  /** One change to many proposals of one capture, by the rules of the single ones: all or nothing. */
+  async bulk(principal: Principal, sessionId: string, { proposalIds, change }: BulkInput): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, async (tx, orgId) => {
+      await lockSession(tx, sessionId);
+      const rows = await tx.proposal.findMany({ where: { id: { in: proposalIds }, sessionId }, orderBy: { position: 'asc' } });
+      if (rows.length !== proposalIds.length) throw proposalNotFound();
+      const rematch: string[] = [];
+      for (const row of rows) {
+        await naming(row.id, async () => {
+          if ('reject' in change) await this.refuse(tx, principal, row);
+          else if ((await this.correct(tx, orgId, principal, row, change)).rematch) rematch.push(row.id);
+        });
+      }
+      if (rematch.length) await this.matching.run(tx, { id: { in: rematch } });
+      await settleSession(tx, sessionId);
+    }, undefined, LIMITS);
+    return this.reader.get(principal, sessionId);
+  }
+
+  private async refuse(tx: Prisma.TransactionClient, principal: Principal, row: Proposal): Promise<void> {
+    await tx.proposal.update({
+      where: { id: row.id },
+      data: { status: transition(row, 'reject'), labelReading: null, photoReading: null, decidedByUserId: principal.userId, decidedAt: new Date() },
+    });
+  }
+
+  /**
+   * Writes a person's values or answer on one proposal. The caller then matches
+   * it again (`rematch`) and applies an answer about its photos (`photoAnswer`).
+   */
+  private async correct(
+    tx: Prisma.TransactionClient,
+    orgId: string,
+    principal: Principal,
+    row: Proposal,
+    patch: UpdateProposalInput,
+  ): Promise<{ rematch: boolean; photoAnswer?: string }> {
+    const { answer: given, ...sent } = patch;
+    // A question about the photos is not answered with values: `ProposalPhotosService` does it.
+    const asked = row.question as Question | null;
+    const aboutPhotos = given && asked && (asked.kind ?? 'choice') !== 'choice';
+    if (aboutPhotos && !('optionId' in given && asked.options.some((option) => option.id === given.optionId))) {
+      throw captureError('CAPTURE_UNKNOWN_ANSWER');
+    }
+    const answer = aboutPhotos ? undefined : given;
+    let values: Omit<UpdateProposalInput, 'answer'> = sent;
+    if (answer && 'optionId' in answer) {
+      const option = (row.question as Question | null)?.options.find((candidate) => candidate.id === answer.optionId);
+      if (!option) throw captureError('CAPTURE_UNKNOWN_ANSWER');
+      values = { ...option.values, ...sent };
+    } else if (answer && isMatchQuestion(row.question as Question | null) && values.productId === undefined) {
+      // "Something else": none of the products offered.
+      values = { ...sent, productId: null };
+    }
+    const status = transition(row, answer ? 'answer' : 'edit');
+    if (values.placeId) await this.places.lockUsable(tx, values.placeId);
+    if (values.productId) await lockActiveProduct(tx, values.productId);
+
+    const current: Record<string, unknown> = {
+      ...row,
+      quantity: row.quantity.toNumber(),
+      expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null,
+    };
+    const edited = new Set(row.editedFields);
+    // A choice of "which product" counts even when it is what was suggested.
+    for (const field of EDITABLE_FIELDS) {
+      const value = values[field];
+      if (value === undefined) continue;
+      if (field === 'attributes') continue;
+      if (field === 'productId' || !same(value, current[field])) edited.add(field);
+    }
+
+    let attributes: Attributes | undefined;
+    const categoryId = values.categoryId === undefined ? row.categoryId : values.categoryId;
+    if (values.attributes !== undefined) {
+      attributes = productAttributes(categoryId, values.attributes).attributes;
+    } else if (categoryId !== row.categoryId) {
+      // Attributes of the old category that the new one does not know are dropped.
+      const category = categoryId ? getCategory(categoryId) : undefined;
+      const fits = category && attributesSchema(category).safeParse(row.attributes);
+      attributes = fits?.success ? fits.data : {};
+    }
+    if (attributes) {
+      const before = row.attributes as Attributes;
+      for (const key of new Set([...Object.keys(before), ...Object.keys(attributes)])) {
+        if (before[key] !== attributes[key]) edited.add(`attributes.${key}`);
+      }
+    }
+
+    // A count given by a person is certain.
+    const countIsCertain = row.countIsCertain || values.quantity !== undefined;
+    const next =
+      answer && row.question
+        ? followUpQuestion(row.question as Question, {
+            name: values.name ?? row.name,
+            categoryId: categoryId ?? null,
+            quantity: values.quantity ?? row.quantity.toNumber(),
+            countIsCertain,
+            confidence: row.confidence ?? 1,
+            editedFields: [...edited],
+          })
+        : null;
+
+    const { expiresOn, ...columns } = values;
+    const after = await tx.proposal.update({
+      where: { id: row.id },
+      data: {
+        ...columns,
+        attributes,
+        expiresOn: toDate(expiresOn),
+        status: next ? transition({ id: row.id, status }, 'ask') : status,
+        countIsCertain,
+        question: answer ? (next ?? Prisma.DbNull) : undefined,
+        editedFields: [...edited],
+      },
+    });
+    // "It is different": what was offered is not offered for this thing again.
+    if (values.productId === null) {
+      const offered = ((row.match as Match | null)?.candidates ?? []).map((candidate) => candidate.productId);
+      if (offered.length) await this.matching.reject(tx, orgId, principal.userId, offered, after, row);
+    }
+    return {
+      rematch: Boolean(answer) || MATCHED_FIELDS.some((field) => values[field] !== undefined),
+      photoAnswer: aboutPhotos && 'optionId' in given ? given.optionId : undefined,
+    };
   }
 
   /**

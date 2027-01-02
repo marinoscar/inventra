@@ -47,11 +47,10 @@ function harnessOf(options: AiRuntimeHarnessOptions = {}): AiRuntimeHarness {
 
 async function identify(harness: AiRuntimeHarness) {
   const results = {
-    pending: jest.fn().mockResolvedValue({ userId: HARNESS_USER, photos: [{ id: 'p', evidenceId: 'e' }] }),
+    claim: jest.fn().mockResolvedValue({ id: 'g', userId: HARNESS_USER, subject: 'several', photos: [{ id: 'p', evidenceId: 'e', position: 1 }] }),
     watchedAt: jest.fn().mockResolvedValue(new Date()),
-    ready: jest.fn().mockResolvedValue(true),
-    place: jest.fn().mockResolvedValue(true),
-    fail: jest.fn().mockResolvedValue(true),
+    ready: jest.fn().mockResolvedValue({ status: 'ready', ended: true, found: 0, userId: HARNESS_USER }),
+    failGroup: jest.fn().mockResolvedValue(null),
   };
   const evidence = { forModel: jest.fn().mockResolvedValue([{ evidenceId: 'e', mimeType: 'image/webp', bytes: Buffer.from('invented') }]) };
   const handler = new CaptureIdentifyHandler(
@@ -68,7 +67,7 @@ async function identify(harness: AiRuntimeHarness) {
     payload: { sessionId: '44444444-4444-4444-8444-444444444444', orgId: HARNESS_ORG },
   } as unknown as Job);
   const used = harness.fake.callsTo('responses.create')[0]?.request?.model;
-  return { used, failed: results.fail.mock.calls[0]?.[2] as string | undefined, results };
+  return { used, failed: results.failGroup.mock.calls[0]?.[2] as string | undefined, results };
 }
 
 describe('the model of a capture', () => {

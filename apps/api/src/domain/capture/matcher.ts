@@ -127,6 +127,10 @@ export function codesOf(subject: Pick<MatchSubject, 'labelText' | 'extraDetails'
   return found;
 }
 
+/** Only the digit codes of `codesOf`: a detail such as a material is no barcode between two things seen. */
+export const barcodesOf = (subject: Pick<MatchSubject, 'labelText' | 'extraDetails'>): string[] =>
+  [...codesOf(subject)].filter((code) => /^\d{14}$/.test(code));
+
 const tight = (value: string | null | undefined) => (value ?? '').toLowerCase().replace(/[\s\p{Pd}]+/gu, '');
 
 const plainValue = (value: string | number | boolean) => (typeof value === 'string' ? value.trim().toLowerCase() : value);

@@ -88,15 +88,33 @@ const FAILURES: Record<string, string> = {
 
 export function failureText(code: string | null): string {
   if (code && FAILURES[code]) return FAILURES[code];
-  if (code && /LIMIT|BUDGET|QUOTA/.test(code)) return 'The AI limit has been reached. Try again later.';
+  if (isLimit(code)) return 'The AI limit has been reached. Try again later.';
   return 'Something went wrong while looking at the photos.';
 }
 
 export const isReading = (proposal: Proposal) => proposal.photoReading === 'reading';
 
 /** The photos no item holds: the reading named none of them, so they are the person's to place. */
-export const unassigned = (capture: Capture) =>
-  capture.photos.length > 1 ? capture.photos.filter((photo) => !capture.proposals.some((each) => each.photos.some((mine) => mine.photoId === photo.id))) : [];
+export function unassigned(capture: Capture) {
+  if (capture.photos.length <= 1) return [];
+  // A photo still to be read, or one that could not be, is not left over.
+  const unread = new Set(capture.groups.filter((each) => each.status !== 'done').flatMap((each) => each.photoIds));
+  return capture.photos.filter((photo) => !unread.has(photo.id) && !capture.proposals.some((each) => each.photos.some((mine) => mine.photoId === photo.id)));
+}
+
+/** Whether the photos are still being read. */
+export const isWorking = (capture: Capture) =>
+  capture.status === 'processing' || capture.groups.some((each) => each.status === 'waiting' || each.status === 'working');
+
+/** What a capture may be added from: the API takes nothing else. */
+export const isAddable = (proposal: Proposal) => proposal.status === 'ready' && !isArchived(proposal) && !isReading(proposal);
+
+/** Too much for one screen of cards: it gets the list with filters and bulk actions. */
+export const isLarge = (capture: Capture) => capture.proposals.length > 5 || capture.groups.length > 1;
+
+export const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+export const isLimit = (code: string | null) => Boolean(code && /LIMIT|BUDGET|QUOTA/.test(code));
 
 /** A photo's number, as the questions and sources say it. */
 export const photoNumber = (capture: Capture, photoId: string) => capture.photos.find((each) => each.id === photoId)?.position;
@@ -108,14 +126,14 @@ export function detailCount(proposal: Proposal): number {
 }
 
 /** The line on a grouped card; anything to look at is said as the list says it. */
-export function cardLine(proposal: Proposal): string {
+export function cardLine(proposal: Proposal, { category: always = false } = {}): string {
   if (proposal.labelReading === 'reading' || isDoubtful(proposal)) return lineOf(proposal);
   const { product, match } = proposal;
   const category = CATEGORIES.find((each) => each.id === proposal.categoryId)?.label;
   const maybe = !product && match && match.outcome !== 'none' ? match.candidates[0] : undefined;
   const first = product
     ? product.held > 0
-      ? `You have ${product.held}`
+      ? [`You have ${product.held}`, always && category].filter(Boolean).join('. ')
       : 'Matches what you have'
     : maybe
       ? `Might be ${maybe.name}`

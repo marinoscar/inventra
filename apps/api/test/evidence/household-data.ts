@@ -148,6 +148,7 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   await until(async () => (await statusOf()) !== 'processing', 'the capture');
   const { orgId } = await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
     await tx.captureSession.update({ where: { id: capture.id }, data: { status: 'processing' } });
+    await tx.captureGroup.updateMany({ where: { sessionId: capture.id }, data: { status: 'waiting' } });
     return tx.captureSession.findUniqueOrThrow({ where: { id: capture.id }, select: { orgId: true } });
   });
   await app

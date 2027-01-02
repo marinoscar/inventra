@@ -7,7 +7,20 @@ import { idempotencyKeySchema } from '../stock/movements.schemas';
 import { stockError } from '../stock/stock.errors';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureReader } from './capture.reader';
-import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, LabelPhotoDto, ListCapturesQueryDto, MovePhotoDto, ProposalPhotosDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
+import {
+  AcceptDto,
+  AcceptPlaceDto,
+  BulkDto,
+  CreateCaptureDto,
+  LabelPhotoDto,
+  ListCapturesQueryDto,
+  MovePhotoDto,
+  ProposalPhotosDto,
+  ToReviewQueryDto,
+  UpdateCaptureDto,
+  UpdateProposalDto,
+} from './capture.schemas';
+import { CaptureToReview } from './capture.to-review';
 import { CapturesService } from './captures.service';
 import { PlaceAcceptService } from './place-accept.service';
 import { ProposalPhotosService } from './proposal-photos.service';
@@ -24,6 +37,7 @@ export class CapturesController {
     private readonly reader: CaptureReader,
     private readonly placeAccepts: PlaceAcceptService,
     private readonly photos: ProposalPhotosService,
+    private readonly reviews: CaptureToReview,
   ) {}
 
   @Post()
@@ -37,6 +51,13 @@ export class CapturesController {
   @Auth({ permissions: ['capture:use'] })
   list(@CurrentPrincipal() principal: Principal, @Query() query: ListCapturesQueryDto) {
     return this.reader.list(principal, query);
+  }
+
+  @Get('to-review')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'The open captures, one entry each: ready, still working, needing a hand' })
+  toReview(@CurrentPrincipal() principal: Principal, @Query() query: ToReviewQueryDto) {
+    return this.reviews.list(principal, query);
   }
 
   @Get(':id')
@@ -66,8 +87,25 @@ export class CapturesController {
 
   @Post(':id/retry')
   @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Look again at what failed' })
   retry(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
     return this.captures.retry(principal, uuid(id));
+  }
+
+  @Post(':id/dismiss-failed')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Stop waiting for what failed' })
+  dismissFailed(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.captures.dismissFailed(principal, uuid(id));
+  }
+
+  @Post(':id/bulk')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Set a place or a category on many proposals, or reject them, all or nothing' })
+  bulk(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: BulkDto) {
+    return this.captures.bulk(principal, uuid(id), body);
   }
 
   @Post(':id/accept')

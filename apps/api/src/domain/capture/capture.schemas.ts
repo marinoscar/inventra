@@ -2,16 +2,15 @@
  * The capture context's input and answer shapes. The answer schemas are the
  * contract the web app is built against; the types come from them.
  */
-import { EXTRA_DETAIL_LIMITS } from '@app/shared';
+import { CATEGORIES, EXTRA_DETAIL_LIMITS, MAX_PHOTOS, MAX_PROPOSALS } from '@app/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-
-import { CATEGORIES } from '@app/shared';
 
 import { extraDetailsSchema } from '../catalog/categories';
 import { amount, date, id, text } from '../catalog/fields';
 import { regionSchema } from '../evidence/evidence.schemas';
 import { PLACE_KINDS, createPlaceSchema } from '../places/places.schemas';
+import { GROUP_STATUSES } from './group-state';
 import { PROPOSAL_STATUSES } from './proposal-state';
 
 export const CAPTURE_PURPOSES = ['items', 'place'] as const;
@@ -25,9 +24,6 @@ export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 export const TRACK_AS = ['stock', 'asset'] as const;
 export const MATCH_OUTCOMES = ['match', 'likely', 'possible', 'none'] as const;
 export const MATCH_RULES = ['barcode', 'model', 'attributes', 'name'] as const;
-
-export const MAX_PHOTOS = 10;
-export const MAX_PROPOSALS = 40;
 
 const attributes = z
   .record(z.string().min(1).max(64), z.union([z.string().max(300), z.number(), z.boolean()]))
@@ -84,7 +80,15 @@ export const questionViewSchema = z.object(shownQuestion);
 export const questionSchema = z.strictObject({
   ...shownQuestion,
   /** `same_thing`: the photos of the second one, and how many of it were seen. */
-  split: z.strictObject({ photoIds: z.array(id), quantity: z.number().positive(), countIsCertain: z.boolean() }).optional(),
+  split: z
+    .strictObject({
+      photoIds: z.array(id),
+      quantity: z.number().positive(),
+      countIsCertain: z.boolean(),
+      /** The first one's own count, before both were shown as one. */
+      kept: z.strictObject({ quantity: z.number().positive(), countIsCertain: z.boolean() }).optional(),
+    })
+    .optional(),
   /** `stray_photo`: the ones still to ask about, the first being asked. */
   strays: z.array(z.strictObject({ photoId: id, number: z.number().int(), looksLike: text(80) })).optional(),
 });
@@ -127,6 +131,7 @@ export const newProposalSchema = z.strictObject({
   question: questionSchema.nullable().default(null),
 });
 export type NewProposal = z.input<typeof newProposalSchema>;
+export type ParsedProposal = z.output<typeof newProposalSchema>;
 
 export const createCaptureSchema = z.strictObject({
   evidenceIds: z
@@ -211,16 +216,37 @@ export const updateProposalSchema = z
   })
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), { message: 'Nothing to update' });
 
+const chosenProposals = z
+  .array(id)
+  .min(1)
+  .max(MAX_PROPOSALS)
+  .refine((list) => new Set(list).size === list.length, { message: 'The same proposal twice' });
+
 export const acceptSchema = z.strictObject({
-  proposalIds: z
-    .array(id)
-    .min(1)
-    .max(MAX_PROPOSALS)
-    .refine((list) => new Set(list).size === list.length, { message: 'The same proposal twice' }),
+  proposalIds: chosenProposals,
   /** For the proposals without a place of their own; left out, the capture's. */
   placeId: id.nullable().optional(),
 });
 
+/** One change to many proposals: where they go, what they are, or "do not add". */
+export const bulkSchema = z.strictObject({
+  proposalIds: chosenProposals,
+  change: z.union([
+    z.strictObject({ placeId: values.placeId }),
+    z.strictObject({ categoryId: values.categoryId }),
+    z.strictObject({ reject: z.literal(true) }),
+  ]),
+});
+
+export const toReviewQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  /** Only the captures of things going to this place. */
+  placeId: id.optional(),
+});
+
+export type BulkInput = z.infer<typeof bulkSchema>;
+export type ToReviewQuery = z.infer<typeof toReviewQuerySchema>;
 export type CreateCaptureInput = z.infer<typeof createCaptureSchema>;
 export type UpdateCaptureInput = z.infer<typeof updateCaptureSchema>;
 export type ListCapturesQuery = z.infer<typeof listCapturesQuerySchema>;
@@ -242,6 +268,8 @@ export class MovePhotoDto extends createZodDto(movePhotoSchema) {}
 export class ProposalPhotosDto extends createZodDto(proposalPhotosSchema) {}
 export class AcceptDto extends createZodDto(acceptSchema) {}
 export class AcceptPlaceDto extends createZodDto(acceptPlaceSchema) {}
+export class BulkDto extends createZodDto(bulkSchema) {}
+export class ToReviewQueryDto extends createZodDto(toReviewQuerySchema) {}
 
 // ---------------------------------------------------------------------------
 // Answers (dates as the JSON holds them: ISO strings)
@@ -292,7 +320,7 @@ export const proposalViewSchema = z.object({
   sources: z.array(z.object({ field: z.string(), photoId: z.uuid() })),
   /** It is being read again after its photos changed, or that failed. */
   photoReading: z.enum(['reading', 'failed']).nullable(),
-  /** The number on the photo and in the list. */
+  /** The number on the photo and in the list, from 1. */
   position: z.number().int(),
   status: z.enum(PROPOSAL_STATUSES),
   name: z.string(),
@@ -337,6 +365,13 @@ export const proposalViewSchema = z.object({
   decidedAt: timestamp.nullable(),
 });
 
+const progress = z.object({
+  donePhotos: z.number().int(),
+  totalPhotos: z.number().int(),
+  /** Things found so far. */
+  found: z.number().int(),
+});
+
 export const captureViewSchema = z.object({
   id: z.uuid(),
   purpose: z.enum(CAPTURE_PURPOSES),
@@ -361,6 +396,20 @@ export const captureViewSchema = z.object({
       picture: pictureViewSchema.nullable(),
     })),
   proposals: z.array(proposalViewSchema),
+  /** The photos looked at together; none for a place. */
+  groups: z.array(
+    z.object({
+      id: z.uuid(),
+      position: z.number().int(),
+      status: z.enum(GROUP_STATUSES),
+      failureCode: z.string().nullable(),
+      /** `photos[].id`. */
+      photoIds: z.array(z.uuid()),
+    }),
+  ),
+  progress,
+  /** Things found over the capture's limit, which are not listed. */
+  notShown: z.number().int(),
   accepts: z.array(
     z.object({
       id: z.uuid(),
@@ -372,6 +421,46 @@ export const captureViewSchema = z.object({
     }),
   ),
 });
+
+/** One open batch in "To review", in the order of the sections. */
+export const REVIEW_SECTIONS = ['ready', 'working', 'needs_hand'] as const;
+export type ReviewSection = (typeof REVIEW_SECTIONS)[number];
+
+export const toReviewItemSchema = z.object({
+  id: z.uuid(),
+  section: z.enum(REVIEW_SECTIONS),
+  purpose: z.enum(CAPTURE_PURPOSES),
+  subject: z.enum(CAPTURE_SUBJECTS),
+  createdAt: timestamp,
+  place: placeRefSchema.nullable(),
+  photoCount: z.number().int(),
+  cover: pictureViewSchema.nullable(),
+  /** The first item's name. */
+  title: z.string().nullable(),
+  counts: z.object({
+    total: z.number().int(),
+    open: z.number().int(),
+    ready: z.number().int(),
+    questions: z.number().int(),
+    accepted: z.number().int(),
+  }),
+  progress,
+  /** What could not be looked at. */
+  failed: z.object({ photos: z.number().int(), code: z.string().nullable() }).nullable(),
+  /** No group has been started: it waits its turn. */
+  waiting: z.boolean(),
+});
+
+export const toReviewViewSchema = z.object({
+  items: z.array(toReviewItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  totalPages: z.number().int(),
+  readyCount: z.number().int(),
+});
+
+export type ToReviewItem = z.infer<typeof toReviewItemSchema>;
 
 export const acceptedItemSchema = z.object({
   proposalId: z.uuid(),

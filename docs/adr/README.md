@@ -7,3 +7,4 @@ One file per decision that is costly to reverse: context, decision, consequences
 | [0001 Start from the EAB starter](0001-start-from-the-eab-starter.md) | Accepted |
 | [0002 A household is an organization](0002-household-is-an-organization.md) | Accepted |
 | [0003 The model that identifies photos](0003-identification-model.md) | Proposed |
+| [0004 Many photos are looked at in groups](0004-capture-groups.md) | Proposed |

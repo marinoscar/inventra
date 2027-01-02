@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Capture } from '../pages/capture/api';
 import { ReviewPage } from '../pages/capture/ReviewPage';
 import { batteries, bulb, capture, flour, pantry, proposal } from './captureFixtures';
+import { large } from './reviewFixtures';
 import { responses } from './propertiesFixtures';
 
 vi.mock('../uploads/uploadObject', () => ({
@@ -18,12 +19,13 @@ vi.mock('../uploads/preparePhoto', async (original) => ({
 
 const WRITER = ['capture:use', 'inventory:read', 'inventory:write', 'places:read', 'places:write'];
 
-function renderPage(first: Capture, answers: Record<string, unknown> = {}, permissions = WRITER) {
+function renderPage(first: Capture | (() => Capture), answers: Record<string, unknown> = {}, permissions = WRITER) {
   const host = createTestPlatformHost({ permissions, responses: { ...responses, 'GET /captures/c1': first, ...answers } });
   render(
     <PlatformHostProvider host={host}>
       <MemoryRouter initialEntries={['/capture/c1']}>
         <Routes>
+          <Route path="/review" element={<h1>To review</h1>} />
           <Route path="/capture/:id" element={<ReviewPage />} />
         </Routes>
       </MemoryRouter>
@@ -368,7 +370,7 @@ describe('ReviewPage', () => {
   it('says it is working, then shows what was found', async () => {
     let now = capture({ status: 'processing', proposals: [] });
     renderPage(now, { 'GET /captures/c1': () => now });
-    expect(await screen.findByText('Looking at 1 photo')).toBeInTheDocument();
+    expect(await screen.findByText('Looking at your photos')).toBeInTheDocument();
     now = capture();
     expect(await screen.findByRole('list', { name: 'What I found' }, { timeout: 4000 })).toBeInTheDocument();
   });
@@ -381,7 +383,7 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('link', { name: 'Add by hand' })).toHaveAttribute('href', '/inventory/new');
     press('Retry');
     await waitFor(() => expect(sent('POST')).toHaveLength(1));
-    expect(await screen.findByText('Looking at 1 photo')).toBeInTheDocument();
+    expect(await screen.findByText('Looking at your photos')).toBeInTheDocument();
   });
 
   it('has words for nothing found, a code it does not know, and a capture that is not here', async () => {
@@ -401,5 +403,246 @@ describe('ReviewPage', () => {
       },
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('This capture is not here.');
+  });
+});
+
+// ---------------------------------------------------------------- Many at once
+
+const many = () => screen.findByRole('list', { name: 'What I found' });
+const tick = (name: string) => screen.getByRole('checkbox', { name: `Add ${name}` });
+const adding = (over: Partial<Capture> = {}) => ({ accept: { id: 'a1', items: [] }, capture: large(over) });
+
+describe('ReviewPage with many things', () => {
+  it('starts with the ready ones selected and never a question, and the button says how many', async () => {
+    const { sent } = renderPage(large(), { 'POST /captures/c1/accept': adding() });
+    await many();
+    expect(screen.getByRole('heading', { level: 1, name: '9 things from 12 photos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All 9' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Ready 7' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Questions 2' })).toBeInTheDocument();
+    expect(tick('Drill bit set')).toBeChecked();
+    expect(tick('paint')).not.toBeChecked();
+    expect(tick('paint')).toBeDisabled();
+
+    fireEvent.click(tick('Work gloves'));
+    press('Add 6 selected');
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(sent('POST')[0]!.body).toEqual({ proposalIds: ['r1', 'r2', 'r4', 'r5', 'r6', 'r7'], placeId: 'pantry' });
+  });
+
+  it('"Select all" skips questions, and the header box unticks and ticks all the ready ones', async () => {
+    renderPage(large());
+    await many();
+    const header = () => screen.getByRole('checkbox', { name: 'Select all 7 that are ready' });
+    fireEvent.click(header());
+    expect(screen.getByRole('button', { name: 'Add 0 selected' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Set a place' })).toBeDisabled();
+    fireEvent.click(header());
+    expect(screen.getByRole('button', { name: 'Add 7 selected' })).toBeEnabled();
+    expect(tick('screws')).not.toBeChecked();
+  });
+
+  it('filters to the questions and back', async () => {
+    renderPage(large());
+    await many();
+    press('Questions 2');
+    const rows = within(screen.getByRole('list', { name: 'What I found' })).getAllByRole('listitem');
+    expect(rows.map((each) => each.getAttribute('aria-label'))).toEqual(['paint', 'screws']);
+    expect(screen.getByRole('button', { name: 'Add 7 selected' })).toBeInTheDocument();
+  });
+
+  it('sets a category and says "Do not add" for all that are selected at once', async () => {
+    const { sent } = renderPage(large(), { 'POST /captures/c1/bulk': large() });
+    await many();
+    press('Category');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Category' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Tools' }));
+    press('Set category');
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(sent('POST')[0]!.body).toEqual({ proposalIds: ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'], change: { categoryId: 'tools' } });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Do not add' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Do not add 7 things?' })).getByRole('button', { name: 'Do not add' }));
+    await waitFor(() => expect(sent('POST')).toHaveLength(2));
+    expect(sent('POST')[1]!.body).toMatchObject({ change: { reject: true } });
+  });
+
+  it('adds nothing when one cannot be added, and names it', async () => {
+    renderPage(large(), {
+      'POST /captures/c1/accept': () => {
+        throw createTestApiError(409, 'Stud finder cannot be added.', 'PROPOSAL_STATE', { proposalId: 'r5' });
+      },
+    });
+    await many();
+    press('Add 7 selected');
+    expect(await screen.findByText('Not added: Stud finder cannot be added.')).toBeInTheDocument();
+  });
+
+  it('comes back part-way: what was added is done, and only the rest is offered, with Undo', async () => {
+    const half = large();
+    half.proposals = half.proposals.map((each) =>
+      ['r1', 'r2', 'r3'].includes(each.id) ? { ...each, status: 'accepted', accepted: { acceptId: 'a1', productId: each.id, assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } } : each,
+    );
+    half.accepts = [{ id: 'a1', proposalIds: ['r1', 'r2', 'r3'], placeId: 'pantry', createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    const { sent } = renderPage(half, { 'POST /captures/c1/accepts/a1/undo': large() });
+    await many();
+    expect(screen.getByText('Added 3 items')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '6 things from 12 photos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 4 selected' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Add Drill bit set' })).not.toBeInTheDocument();
+    press('Undo');
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(await screen.findByRole('checkbox', { name: 'Add Drill bit set' })).toBeChecked();
+  });
+
+  it('goes one by one: questions first, then the rest, with Skip', async () => {
+    const answered = large();
+    answered.proposals = answered.proposals.map((each) => (each.id === 'q2' ? { ...each, status: 'ready', question: null } : each));
+    const { sent } = renderPage(large(), { 'PATCH /proposals/q2': answered });
+    await many();
+    press('One by one');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Question 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'paint' })).toBeInTheDocument();
+    press('Skip');
+    expect(screen.getByRole('heading', { level: 1, name: 'Question 2 of 2' })).toBeInTheDocument();
+    press('This one');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Item 1 of 7' })).toBeInTheDocument();
+    expect(sent('PATCH')[0]!.body).toEqual({ answer: { optionId: 'a' } });
+    expect(screen.getByRole('button', { name: 'Add this one' })).toBeInTheDocument();
+    press('Back to the list');
+    expect(await screen.findByRole('button', { name: 'Add 8 selected' })).toBeInTheDocument();
+  });
+
+  it('a capture of more than one group gets the list even with few things', async () => {
+    const two = large();
+    two.proposals = two.proposals.slice(0, 2);
+    renderPage(two);
+    await many();
+    expect(screen.getByRole('button', { name: 'Ready 2' })).toBeInTheDocument();
+  });
+
+  it('says which photos could not be read, and tries them again or sets them aside', async () => {
+    const part = large();
+    part.groups[2] = { ...part.groups[2]!, status: 'failed', failureCode: 'AI_LIMIT_REACHED' };
+    part.notShown = 4;
+    const { sent } = renderPage(part, { 'POST /captures/c1/retry': large(), 'POST /captures/c1/dismiss-failed': large() });
+    await many();
+    expect(screen.getByText(/2 photos could not be read. The AI limit has been reached/)).toBeInTheDocument();
+    expect(screen.getByText(/4 more things were seen than one capture can hold/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /with no item/ })).not.toHaveTextContent('5 photos');
+    press('Try the rest again');
+    await waitFor(() => expect(sent('POST').map((r) => r.path)).toEqual(['/captures/c1/retry']));
+  });
+
+  it('stays on the list while the photos that failed are tried again', async () => {
+    const part = large();
+    part.groups[2] = { ...part.groups[2]!, status: 'failed', failureCode: 'UNREADABLE_RESULT' };
+    const again = large({ status: 'processing' });
+    again.groups[2] = { ...again.groups[2]!, status: 'waiting' };
+    renderPage(part, { 'POST /captures/c1/retry': again });
+    await many();
+    press('Try again');
+    expect(await screen.findByText(/Still looking/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leave it running' })).not.toBeInTheDocument();
+  });
+
+  it('shows how far it is while it works, and lets what was found be reviewed', async () => {
+    const running = large({ status: 'processing', progress: { donePhotos: 5, totalPhotos: 12, found: 9 } });
+    running.groups[1] = { ...running.groups[1]!, status: 'working' };
+    renderPage(running);
+    expect(await screen.findByRole('heading', { level: 1, name: '12 photos' })).toBeInTheDocument();
+    expect(screen.getByText('5 of 12 done. 9 things found so far.')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Photos looked at' })).toHaveAttribute('aria-valuetext', '5 of 12');
+    expect(screen.getByRole('heading', { name: 'You can leave now' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Found so far' })).toBeInTheDocument();
+    expect(screen.getByText('+9')).toBeInTheDocument();
+
+    press('Review 9 now');
+    expect(await screen.findByRole('button', { name: 'Add 7 selected' })).toBeEnabled();
+    expect(screen.getByText(/Still looking: 5 of 12 photos done/)).toBeInTheDocument();
+  });
+
+  it('"Leave it running" goes to To review', async () => {
+    renderPage(large({ status: 'processing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave it running' }));
+    expect(await screen.findByRole('heading', { name: 'To review' })).toBeInTheDocument();
+  });
+
+  /** The capture as first loaded, then as the polls have it: one more thing found. */
+  function arriving() {
+    const first = large({ status: 'processing' });
+    first.groups[2] = { ...first.groups[2]!, status: 'working' };
+    const later = large({ status: 'processing' });
+    later.groups[2] = { ...later.groups[2]!, status: 'working' };
+    later.proposals = [...later.proposals, proposal('n1', 10, 'Late kettle')];
+    return { first, later };
+  }
+  const reviewNow = async () => fireEvent.click(await screen.findByRole('button', { name: /Review \d+ now/ }));
+
+  it('does not tick what is found after the list was shown, and offers it', async () => {
+    const { first, later } = arriving();
+    let calls = 0;
+    renderPage(() => ((calls += 1) === 1 ? first : later));
+    await reviewNow();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all 7 that are ready' }));
+    expect(await screen.findByRole('checkbox', { name: 'Add Late kettle' }, { timeout: 4000 })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 0 selected' })).toBeInTheDocument();
+    press('1 new, select them');
+    expect(tick('Late kettle')).toBeChecked();
+    expect(tick('Drill bit set')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 1 selected' })).toBeInTheDocument();
+  });
+
+  it('reads again and drops a selected thing that was joined with another', async () => {
+    const joined = large();
+    joined.proposals = joined.proposals.filter((each) => each.id !== 'r7');
+    let calls = 0;
+    const { sent } = renderPage(() => ((calls += 1) === 1 ? large() : joined), {
+      'POST /captures/c1/accept': () => {
+        throw createTestApiError(404, 'Proposal not found');
+      },
+    });
+    await many();
+    press('Add 7 selected');
+    expect(await screen.findByText(/was joined with another thing or removed/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 6 selected' })).toBeEnabled();
+    expect(sent('POST')).toHaveLength(1);
+  });
+
+  it('one by one stays on a thing while it still asks', async () => {
+    const again = large();
+    again.proposals = again.proposals.map((each) =>
+      each.id === 'q1' ? { ...each, question: { kind: 'choice' as const, text: 'How many are there?', detail: null, options: [{ id: 'b', label: 'Two of them' }] } } : each,
+    );
+    renderPage(large(), { 'PATCH /proposals/q1': again });
+    await many();
+    press('One by one');
+    fireEvent.click(await screen.findByRole('button', { name: 'This one' }));
+    expect(await screen.findByRole('button', { name: 'Two of them' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Question 1 of 2' })).toBeInTheDocument();
+  });
+
+  it('keeps what was added, with its Undo, when all found so far is added and the rest still runs', async () => {
+    const { first } = arriving();
+    first.proposals = first.proposals.map((each) => ({ ...each, status: 'accepted' as const, question: null, accepted: { acceptId: 'a1', productId: each.id, assetIds: [] } }));
+    first.accepts = [{ id: 'a1', proposalIds: first.proposals.map((each) => each.id), placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    renderPage(first);
+    expect(await screen.findByText('Added 9 items')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You can leave now' })).toBeInTheDocument();
+  });
+
+  it('ticks the second of two that the person made, when nothing is still read', async () => {
+    const asked = large();
+    asked.proposals[0] = { ...asked.proposals[0]!, status: 'needs_answer', question: { kind: 'same_thing', text: 'One set or two?', detail: null, options: [{ id: 'two', label: 'Two sets' }] } };
+    const split = large();
+    split.proposals = [...split.proposals, proposal('n1', 10, 'Second set')];
+    renderPage(asked, { 'PATCH /proposals/r1': split });
+    await many();
+    fireEvent.click(row(/Drill bit set/));
+    fireEvent.click(await screen.findByRole('button', { name: 'Two sets' }));
+    expect(await screen.findByRole('checkbox', { name: 'Add Second set' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /new, select them/ })).not.toBeInTheDocument();
   });
 });

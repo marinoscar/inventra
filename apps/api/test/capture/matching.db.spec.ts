@@ -41,7 +41,7 @@ const product = (token: string, body: object) => made<{ id: string }>(w, token, 
 
 async function ready(found: NewProposal[], token = w.home, household = 0): Promise<Capture> {
   const capture = await made<Capture>(w, token, '/captures', { evidenceIds: [token === w.home ? photo.id : otherPhoto.id] });
-  expect(await w.app.get(CaptureResults, { strict: false }).ready(w.households.orgIds[household]!, capture.id, found)).toBe(true);
+  expect(await w.app.get(CaptureResults, { strict: false }).ready(w.households.orgIds[household]!, capture.id, found)).toBeTruthy();
   const view = await get<Capture>(w, token, `/captures/${capture.id}`);
   captureViewSchema.parse(view);
   return view;

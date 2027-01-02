@@ -23,12 +23,14 @@ export interface QuestionCardProps {
   onPhoto?: (file: File) => void;
   /** Inside an item's own card: no box of its own, and no "About 3, name". */
   embedded?: boolean;
+  /** One per line and full width, for a screen with only this question. */
+  stacked?: boolean;
 }
 
 const action = { minHeight: 44 } as const;
 
 /** One question: the choices first, then "Something else", then a photo of the label. */
-export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto, embedded = false }: QuestionCardProps) {
+export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto, embedded = false, stacked = false }: QuestionCardProps) {
   const question = proposal.question!;
   // The other kinds are about photos: their own options are all there is.
   const choice = question.kind === 'choice';
@@ -55,7 +57,7 @@ export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto
         </Typography>
       )}
       <LabelStatus label={label} />
-      <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5 }}>
+      <Stack direction={stacked ? 'column' : 'row'} useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5 }}>
         {question.options.map((option, index) => (
           <Button
             key={option.id}

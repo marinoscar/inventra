@@ -1,8 +1,11 @@
 import type { Prisma } from '@prisma/client';
 
 import { captureNotFound } from './capture.errors';
+import type { CaptureStatus } from './capture.schemas';
+import { captureStatusOf } from './group-state';
+import { OPEN_STATUSES } from './proposal-state';
 
-/** How long a command of this context may wait and run: an accept writes up to 40 items. */
+/** How long a command of this context may wait and run: an accept writes up to 200 items. */
 export const LIMITS = { maxWait: 10_000, timeout: 60_000 };
 
 /**
@@ -20,15 +23,39 @@ export async function lockAcceptKey(tx: Prisma.TransactionClient, orgId: string,
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`capture:${orgId}:${key}`}, 0))`;
 }
 
+/** What an items capture came to, and whether this change is what ended the looking. */
+export interface Settled {
+  status: CaptureStatus;
+  ended: boolean;
+  /** Proposals in all, and who it is looked at as. */
+  found: number;
+  userId: string | null;
+}
+
 /**
- * `done` once nothing waits for a person; a capture that found nothing stays
- * `ready`. Only for items: a place capture is done when the place is saved.
+ * Works out the state of an items capture from its groups and proposals
+ * (`group-state.ts`). A place capture is done when the place is saved: null.
  */
-export async function settleSession(tx: Prisma.TransactionClient, sessionId: string): Promise<void> {
-  const groups = await tx.proposal.groupBy({ by: ['status'], where: { sessionId }, _count: { _all: true } });
-  const open = groups.some((group) => group.status === 'ready' || group.status === 'needs_answer');
-  await tx.captureSession.updateMany({
-    where: { id: sessionId, purpose: 'items', status: { in: ['ready', 'done'] } },
-    data: { status: groups.length > 0 && !open ? 'done' : 'ready' },
-  });
+export async function settleSession(tx: Prisma.TransactionClient, sessionId: string): Promise<Settled | null> {
+  const session = await tx.captureSession.findFirst({ where: { id: sessionId, purpose: 'items' }, select: { status: true, userId: true } });
+  if (!session) return null;
+  const groups = await tx.captureGroup.findMany({ where: { sessionId }, orderBy: { position: 'asc' }, select: { status: true, failureCode: true } });
+  const counts = await tx.proposal.groupBy({ by: ['status'], where: { sessionId }, _count: { _all: true } });
+  const total = counts.reduce((sum, each) => sum + each._count._all, 0);
+  const open = counts
+    .filter((each) => (OPEN_STATUSES as readonly string[]).includes(each.status))
+    .reduce((sum, each) => sum + each._count._all, 0);
+  const status = captureStatusOf(groups.map((group) => group.status), { total, open });
+  const ended = session.status === 'processing' && status !== 'processing';
+  if (status !== session.status) {
+    await tx.captureSession.update({
+      where: { id: sessionId },
+      data: {
+        status,
+        failureCode: status === 'failed' ? (groups[0]?.failureCode ?? null) : null,
+        finishedAt: status === 'processing' ? null : ended ? new Date() : undefined,
+      },
+    });
+  }
+  return { status, ended, found: total, userId: session.userId };
 }
