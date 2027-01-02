@@ -35,6 +35,7 @@ It needs Playwright with Chromium on the machine. Names that start with `phone-`
 | `invoice-review` | Things and purchase from an invoice | Approved Jan 1, 2027 |
 | `receipt-review`, `phone-receipt-review`, `phone-receipt-item` | A shop receipt: no place yet, quantities worked out, details from the web | Waiting for approval |
 | `phone-put-away`, `phone-put-away-photo` | Put away what has no place yet, without counting it twice | Waiting for approval |
+| `phone-working`, `phone-to-review`, `phone-review-many`, `phone-review-one`, `review-many` | Many photos or a long invoice: runs in the background, waits in To review, add many at once or one by one | Waiting for approval |
 | `item-story` | One thing: where it is, where it came from, details found | Approved Jan 1, 2027 |
 | `item-count` | Things you count: how many and where | Approved Jan 1, 2027 |
 | `connected-assistants` | Use Inventra from another assistant (MCP) | Approved Jan 1, 2027 |

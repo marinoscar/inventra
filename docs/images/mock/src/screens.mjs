@@ -5,6 +5,7 @@ const gap = (h) => `<div style="height:${h}px"></div>`;
 const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
 const tick = (on = true) => `<span class="tick${on ? '' : ' off'}">${on ? icon('check', 16) : ''}</span>`;
 const count = (t) => `<span class="btn small">${t}</span>`;
+const bar = (n) => `<div style="height:8px;border-radius:9px;background:#3d3d3d;overflow:hidden"><div style="width:${n}%;height:100%;background:#ffd02e"></div></div>`;
 const num = (n) => `<span class="num">${n}</span>`;
 const src = (t) => `<span class="src">${icon('link', 13)}${t}</span>`;
 const moved = row(tile('check', 'y'), 'Moved the cordless drill', 'Garage, wall rack to Attic', b('Undo', { ic: 'undo', small: true }));
@@ -146,6 +147,43 @@ export const SCREENS = {
     ${card('', `${row(art('bulb', 52), 'LED bulb, E26, warm white', '8 in the photo', '<b style="font-size:22px">8</b>')}<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #3d3d3d;padding-top:14px"><b>Are these the 8 you bought?</b>${chip('Needs you', 'o')}</div><div class="dim" style="margin-top:4px">From Northgate Hardware, Dec 12. They have no place yet.</div>${gap(14)}<div style="display:grid;gap:10px">${b('Yes, put those 8 here', { main: true })}${b('No, these are 8 more')}</div>`, '', 'in2')}${gap(16)}
     ${field('Where are they?', 'utility shelf b', 'Hillside house, Utility room, Shelf B', 'y')}${gap(18)}
     ${kv('You have now', '18')}${kv('After "put those 8 here"', '18, all in a place')}${kv('After "8 more"', '26')}`, '', { bar: 'Inventory' }),
+
+  // Many photos or a long invoice: it runs in the background and waits in one list.
+  'phone-working': phone('36 photos',
+    `<div style="display:flex;gap:8px">${frame(shot('drill'), '84px', '84px')}${frame(shot('bulbs'), '84px', '84px')}${frame(shot('hammer'), '84px', '84px')}<span class="thumb" style="width:84px;height:84px;font-weight:700">+33</span></div>${gap(18)}
+    <h2>Looking at your photos</h2><div class="dim" style="margin:4px 0 14px">14 of 36 done. 22 things found so far.</div>${bar(39)}${gap(18)}
+    ${card('', `<b>You can leave now</b><div class="dim" style="margin-top:4px">All 36 photos are uploaded, so it keeps going without you. We tell you when it is done, and it waits in To review.</div>`, '', 'in2')}${gap(18)}
+    <b>Found so far</b>${gap(8)}${row(art('drill', 48), 'Cordless drill', 'Photo 1', chip('New'))}${row(art('bulb', 48), 'LED bulb, E26', 'Photo 2. You have 10', '<b>8</b>')}${row(art('hammer', 48), 'Claw hammer', 'Photo 3', chip('New'))}`,
+    b('Review 22 now') + b('Leave it running', { main: true, grow: true })),
+
+  'phone-to-review': phone('To review',
+    `<div class="dim" style="margin-bottom:10px">What Inventra found. Nothing is in your inventory until you add it.</div><b>Ready for you</b>${gap(8)}
+    ${row(frame(shot('receipt', { at: 'xMidYMin' }), '52px', '52px'), 'Northgate Hardware, 34 things', 'Invoice, Dec 12. 3 questions', chip('Ready', 'y'))}
+    ${row(frame(shot('drill'), '52px', '52px'), 'Garage, 9 things left', '12 photos. You added 15 of 24', chip('Ready', 'y'))}${gap(16)}<b>Still working</b>${gap(8)}
+    ${row(frame(shot('bulbs'), '52px', '52px'), '36 photos, no place yet', `14 of 36 done. 22 things so far${gap(8)}${bar(39)}`)}
+    ${row(tile('doc'), 'order-NG-20977.pdf', 'Waiting its turn')}${gap(16)}<b>Needs a hand</b>${gap(8)}
+    ${row(tile('camera', 'o'), '2 photos could not be read', 'Too dark. The other 10 are ready', b('Retake', { small: true }))}`, '', { bar: 'Inventory' }),
+
+  'phone-review-many': phone('34 things',
+    `<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${frame(shot('receipt', { at: 'xMidYMin' }), '52px', '52px')}<div class="grow"><b>Northgate Hardware</b><div class="dim">Invoice, Dec 12. No place yet</div></div></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;white-space:nowrap">${chip('All 34')}${chip('Ready 31', 'y')}${chip('Questions 3', 'o')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:12px;align-items:center">${tick(false)}<b>30 of 31 selected</b></span><span class="src">Select all</span></div>${gap(10)}
+    ${row(tick() + art('bits', 44), 'Halden drill bit set', 'New. Tools. $24.50', '<b>1 set</b>')}${row(tick() + art('bulb', 44), 'LED bulb, E12', 'You have 4. $12.00', '<b>6</b>')}${row(tick(false) + art('gloves', 44), 'Leather work gloves', 'New. Supplies. $21.00', '<b>3 pairs</b>')}${row(tick() + art('hammer', 44), 'Claw hammer', 'New. Tools. $19.00', '<b>1</b>')}${row(tick() + art('finder', 44), 'Stud finder', 'New. Tools. $32.00', '<b>1</b>')}
+    <div class="dim" style="padding:12px 0;border-top:1px solid #3d3d3d;text-align:center">26 more</div>
+    ${card('', `<b>For the 30 selected</b><div class="btns" style="margin-top:10px">${b('Set a place', { small: true, ic: 'pin' })}${b('Category', { small: true })}${b('Do not add', { small: true, ic: 'close' })}</div>`, '', 'in2')}`,
+    b('One by one') + b('Add 30', { main: true, grow: true, ic: 'check' })),
+
+  'phone-review-one': phone('Question 2 of 3',
+    `${bar(66)}${gap(16)}<div style="display:flex;gap:14px;align-items:center">${art('bulb', 84, 'border-radius:20px')}<div class="grow"><h3>LED bulb, E26, warm white</h3><div class="dim">On the invoice: LED A19 E26 4PK, QTY 2</div></div></div>${gap(16)}
+    ${card('', `<div style="display:flex;justify-content:space-between;align-items:center"><b>Count bulbs or packs?</b>${chip('Needs you', 'o')}</div><div class="dim" style="margin:4px 0 14px">2 packs of 4 is 8 bulbs.</div><div style="display:grid;gap:10px">${b('8 bulbs', { main: true })}${b('2 packs')}</div>`, '', 'in2')}${gap(10)}
+    ${kv('Category', 'Lighting')}${kv('Price', '$18.00')}${kv('You have', '10')}${kv('Place', 'No place yet')}${gap(10)}<span class="src">${icon('link', 13)}7 details, 4 from the web</span>`,
+    b('Do not add') + b('Edit', { ic: 'pencil' }) + b('Skip', { grow: true })),
+
+  'review-many': desktop('Inventory', `<div class="head"><div><h1>34 things from Northgate Hardware</h1><div class="dim">Invoice, Dec 12. Nothing is in your inventory until you add it.</div></div><div style="display:flex;gap:10px">${b('One by one')}${b('Add 30 selected', { main: true, ic: 'check' })}</div></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">${chip('All 34')}${chip('Ready 31', 'y')}${chip('Questions 3', 'o')}<span class="grow"></span><span class="dim">30 selected</span>${b('Set a place', { small: true, ic: 'pin' })}${b('Category', { small: true })}${b('Do not add', { small: true, ic: 'close' })}</div>
+    <div class="cols" style="grid-template-columns:1fr 360px">${card('', `<div style="display:flex;gap:14px;align-items:center;padding-bottom:12px" class="dim">${tick(false)}<span class="grow">Select all 31 that are ready</span><span style="width:110px">Place</span><span style="width:70px">Price</span><span style="width:76px;text-align:right">How many</span></div>
+    ${[['bits', 'Halden drill bit set, 21 pieces', 'New. Tools. 9 details', '24.50', '1 set', 1], ['hammer', 'Claw hammer, 16 oz', 'New. Tools. 6 details', '19.00', '1', 1], ['gloves', 'Leather work gloves, large', 'New. Supplies. 4 details', '21.00', '3 pairs', 0], ['finder', 'Stud finder', 'New. Tools. 7 details', '32.00', '1', 1], ['drill', 'Halden HD-18 cordless drill', 'New. Tools. 11 details', '129.00', '1', 1], ['bits', 'Screwdriver bit set, 32 pieces', 'New. Tools. 8 details', '16.00', '1 set', 1], ['bulb', 'LED bulb, E12, soft white', 'You have 4. Lighting. 6 details', '12.00', '6', 1]].map(([i, n, d, p, q, on]) => `<div class="item"${i === 'hammer' ? ' style="background:#292929;margin:0 -12px;padding:12px;border-radius:12px"' : ''}>${tick(!!on)}${art(i, 44)}<div class="grow"><b>${n}</b><div class="dim">${d}</div></div><span class="dim" style="width:110px">No place yet</span><span style="width:70px">$${p}</span><b style="width:76px;text-align:right">${q}</b></div>`).join('')}<div class="dim" style="padding-top:14px;border-top:1px solid #3d3d3d;text-align:center">24 more ready</div>`)}
+    ${card('Claw hammer, 16 oz', `<div style="display:flex;justify-content:center;padding:6px 0 14px">${art('hammer', 130, 'border-radius:24px')}</div>${kv('On the invoice', 'HMR CLAW 16OZ')}${kv('How many', '1')}${kv('Head', `Steel, 16 oz ${chip('Invoice', 'y')}`)}${kv('Handle', `Hickory ${chip('Web')}`)}${kv('Length', `13 in ${chip('Web')}`)}${gap(8)}${src('halden.example')}<div class="btns">${b('Edit', { ic: 'pencil', small: true })}${b('Do not add', { small: true })}</div>`)}</div>`),
 
   'item-story': desktop('Inventory', `<div style="display:flex;gap:24px;align-items:center;margin-bottom:24px">${art('drill', 148, 'border-radius:28px')}<div class="grow"><h1>Halden HD-18 cordless drill</h1><div class="dim" style="margin:4px 0 12px;font-size:15px">Makes holes in wood, metal and walls, and drives screws. Tools.</div><div style="display:flex;gap:10px">${b('Move', { main: true, ic: 'right' })}${b('Add photo or document', { ic: 'plus' })}${b('Find out more', { ic: 'search' })}${b('Edit', { ic: 'pencil' })}</div></div><div><div class="dim">It is in</div><div style="font-size:26px;font-weight:800">Attic</div><div class="dim">Hillside house, since today</div></div></div>
     <div class="cols" style="grid-template-columns:1fr 390px"><div class="stack">
