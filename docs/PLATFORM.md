@@ -1,10 +1,10 @@
 # Working on the platform packages
 
-How Inventra sits on EnterpriseAppBase: the shape of a feature, the optional slices, upgrades and renames. This is the starter's own reference, kept as it shipped; `apps/api/src/notes/` is its sample feature.
+How Inventra sits on EnterpriseAppBase: the shape of a feature, the optional slices, upgrades and renames. This began as the starter's reference; the starter's sample features are gone (issue #50), so each step points at an Inventra feature.
 
 ## Add a feature
 
-`apps/api/src/notes/` is a complete feature in seven small files. Copy its shape; each step below names the package documentation it follows. For a household table, start with [BUILDING.md](BUILDING.md): notes belong to one person.
+Each step names an Inventra file to copy and the package documentation it follows. For a household table, start with [BUILDING.md](BUILDING.md).
 
 1. **A model.** Write it in `apps/api/prisma/fragments/<feature>.prisma`, with an `extend model User { ... }` block for the back-relation, then:
 
@@ -15,13 +15,13 @@ How Inventra sits on EnterpriseAppBase: the shape of a feature, the optional sli
    npm run prisma:migrate:dev -- --name add_<feature>    # your migration sorts after the installed ones
    ```
 
-   A model with a foreign key to `User` is registered in the user-owned data registry with its purge and export policy, and classified in the model ownership registry (`notes.ownership.ts`, registered after the platform's own models by `src/platform/registrations.ts`); the conformance suite, which checks the whole composed schema, fails until it is. Catalog: [`platform-db` extension points](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-db/README.md#extension-point-catalog), [scoped data access](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/core/README.md#extension-point-catalog).
-2. **A permission.** Declare it as data (`notes.permissions.ts`), add the map to `app.permissions` in `src/platform/permissions.ts` (the registry and the seed both read it, after the platform's), and put `@Auth({ permissions: [...] })` on every route: there is no global guard, so a route without `@Auth()` is public. Validate every body with zod (`notes.schemas.ts`). Catalog: [identity](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/identity/README.md#extension-point-catalog).
-3. **A settings namespace and its card.** Register the namespace before `SettingsModule.forRoot()` (`notes.settings.ts`); append its card to `apps/web/src/config/adminSections.tsx` or `userSettingsSections.tsx` with the exact permission string its route enforces. Never add a settings page as a tab of another. Catalog: [settings (API)](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/settings/README.md#extension-point-catalog), [settings (web)](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-web/src/settings/README.md#extension-point-catalog).
-4. **A job.** Anything that outlives a request is a registered job handler (`notes-archive.job.ts`); a `@Cron` only decides whether work is due and enqueues it. A job `type` is permanent once jobs of it exist. Catalog: [jobs](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/jobs/README.md#extension-point-catalog).
-5. **A Doctor check.** One read-only provider that registers itself (`notes.doctor-check.ts`); it appears at `/admin/settings/doctor`. Catalog: [doctor](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/doctor/README.md#extension-point-catalog).
+   A model with a foreign key to `User` is registered in the user-owned data registry with its purge and export policy, and classified in the model ownership registry (`domain/places/places.ownership.ts`, registered after the platform's own models by `src/platform/registrations.ts`); the conformance suite, which checks the whole composed schema, fails until it is. Catalog: [`platform-db` extension points](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-db/README.md#extension-point-catalog), [scoped data access](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/core/README.md#extension-point-catalog).
+2. **A permission.** Declare it as data (`domain/places/places.permissions.ts`), add the map to `app.permissions` in `src/platform/permissions.ts` (the registry and the seed both read it, after the platform's), and put `@Auth({ permissions: [...] })` on every route: there is no global guard, so a route without `@Auth()` is public. Validate every body with zod (`domain/places/places.schemas.ts`). Catalog: [identity](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/identity/README.md#extension-point-catalog).
+3. **A settings namespace and its card.** Register the namespace before `SettingsModule.forRoot()` (`domain/ask/ask.settings.ts`); append its card to `apps/web/src/config/adminSections.tsx` or `userSettingsSections.tsx` with the exact permission string its route enforces. Never add a settings page as a tab of another. Catalog: [settings (API)](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/settings/README.md#extension-point-catalog), [settings (web)](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-web/src/settings/README.md#extension-point-catalog).
+4. **A job.** Anything that outlives a request is a registered job handler (`domain/evidence/evidence-remove.job.ts`); a `@Cron` only decides whether work is due and enqueues it. A job `type` is permanent once jobs of it exist. Catalog: [jobs](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/jobs/README.md#extension-point-catalog).
+5. **A Doctor check.** One read-only provider that registers itself (none of the app's own yet: follow the catalog); it appears at `/admin/settings/doctor`. Catalog: [doctor](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/doctor/README.md#extension-point-catalog).
 
-Then add the module to `apps/api/src/app.module.ts`, its page to `apps/web/src/App.tsx`, and tests beside the notes ones.
+Then add the module to `apps/api/src/app.module.ts`, its page to `apps/web/src/App.tsx`, and tests as [BUILDING.md](BUILDING.md), "Tests", describes.
 
 ## Optional slices
 
@@ -33,16 +33,16 @@ The core is always mounted: the API host (the event bus, the platform's app metr
 | `storage` | Uploads (`/api/storage`), profile pictures (Profile page), the storage admin page | `credentials` | Bucket, region and key are set at `/admin/settings/storage`, never in `.env`. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/storage/README.md) |
 | `email` | SES and SMTP transports, templates, the email settings page | `credentials` | Set at `/admin/settings/email`. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/email/README.md) |
 | `notifications` | The bell and live inbox, preferences, email delivery, **Web Push**, admin broadcasts; the identity notices stop being log lines | `email` | Web Push: an administrator generates a VAPID key pair at `/admin/settings/push`; the service worker is `apps/web/src/sw.ts`, served at `/sw.js`. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/notifications/README.md) |
-| `sharing` | Groups, members, invites, grants, link shares and the public `/s` page, and a sample shareable record (`/api/documents`) | `notifications` | A shareable record belongs to an organization, so the sample is a `Document`, not the personal `Note`; the README has the other shapes. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/sharing/README.md) |
+| `sharing` | Groups, members, invites, grants, link shares and the public `/s` page | `notifications` | Inventra shares no record one by one: every member of a household sees its records. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/sharing/README.md) |
 | `ai` | The provider gateway (keys at three tiers, models, usage) and its admin and key pages | `credentials`, `storage` | Off until an administrator enables it at `/admin/settings/ai`. Server-side only. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/ai/README.md) |
 | `db-backup` | Scheduled and on-demand `pg_dump` to object storage, retention, a guarded restore | `storage`, `notifications` | Needs a direct database connection (no transaction-mode pooler); the API image carries the pinned client. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/db-backup/README.md) |
-| `exports` | Signed, expiring exports of a user's or an organization's data | `storage`, `notifications` | The sample feature's notes source is the example. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/exports/README.md) |
+| `exports` | Signed, expiring exports of a user's or an organization's data | `storage`, `notifications` | `inventory.export-source.ts` is Inventra's. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/exports/README.md) |
 | `onboarding` | The welcome dialog, Get started, the administrator's Setup guide, activation metrics | none | A step shows only when the page it links to exists in the enabled slices. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/onboarding/README.md) |
 | `android-app` | Trusted-app asset links, hosted APK releases, the Android push channel | `storage`, `notifications` | The server half; the Kotlin shell is built by the CLI's `android` command. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/android-app/README.md) |
 | `telemetry` | The OpenTelemetry export gate, the GreptimeDB connection, the SQL Explorer (with an AI assistant when `ai` is on), the Telemetry Dashboard and its metric groups, the `telemetry.*` Doctor checks | `credentials` | Off until an administrator saves a connection and turns collection on at `/admin/settings/telemetry`; the SDK starts only with `OTEL_ENABLED=true`. [README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/telemetry/README.md) |
 | `software-update` | Update the deployed app from Administration (`/admin/settings/software-update`) or the API (`/api/admin/software-update`): check for a newer version, start, cancel and a run history; the host runner does the work | `notifications` | Needs the host runner the CLI installs (`UPDATE_SPOOL_DIR`, `UPDATE_RUNNER_SECRET`). "Back up first" works only while `db-backup` is also enabled; otherwise the port stays unbound and the backup option reports unavailable. [Spec](https://github.com/marinoscar/EnterpriseAppBase/blob/main/docs/specs/software-update.md) |
 
-The starter mounts the identity OAuth server off at runtime (`oauthServer: {}`) and ships `apps/api/src/platform/oauth-example.ts`, a clearly marked example file you delete or replace: two scopes (`notes:read`, `notes:write`) and one protected resource over the sample `/api/notes` routes; the `oauth-server` conformance suite checks them. An administrator turns the server on at `/admin/settings/oauth-clients` ([runbook](https://github.com/marinoscar/EnterpriseAppBase/blob/main/docs/runbooks/oauth-server.md)).
+The identity OAuth server is mounted off at runtime (`oauthServer: {}`); the scopes and protected resource of the MCP server are in `apps/api/src/domain/ask/mcp/mcp.oauth.ts` ([ADR 0006](adr/0006-mcp-server.md)). An administrator turns the server on at `/admin/settings/oauth-clients` ([runbook](https://github.com/marinoscar/EnterpriseAppBase/blob/main/docs/runbooks/oauth-server.md)).
 
 Not in the starter yet: the web conformance call (`runPlatformWebConformance`); `src/__tests__/slices.test.ts` covers the registries.
 
@@ -69,24 +69,24 @@ The root `package.json` carries `overrides: { "fastify": "^5" }` because `@nestj
 
 `@mui/x-data-grid` stays while either slice, or any other page of yours that uses the packaged data table, remains.
 
-**Where a slice lives.** On the API, `src/platform/<id>/` holds `<id>.slice.ts` (what the slice mounts, replaces and contributes: its modules, host-port overrides, registrations, notifications, storage prefixes, settings namespaces), its `forRoot()` configuration (`*.config.ts`), its host-port adapters and its **minimal example**; `src/platform/slices/` is the loader. A slice definition runs nothing on import: everything lazy sits behind a function that is called for an enabled slice only. On the web, `src/slices/<id>.tsx` is the slice's routes, cards, providers and shell parts; `src/slices/manifest.ts` composes the enabled ones into `App.tsx` and the two registries in `src/config/`.
+**Where a slice lives.** On the API, `src/platform/<id>/` holds `<id>.slice.ts` (what the slice mounts, replaces and contributes: its modules, host-port overrides, registrations, notifications, storage prefixes, settings namespaces), its `forRoot()` configuration (`*.config.ts`), its host-port adapters and what the app adds to it; `src/platform/slices/` is the loader. A slice definition runs nothing on import: everything lazy sits behind a function that is called for an enabled slice only. On the web, `src/slices/<id>.tsx` is the slice's routes, cards, providers and shell parts; `src/slices/manifest.ts` composes the enabled ones into `App.tsx` and the two registries in `src/config/`.
 
-| Slice | Minimal example |
+| Slice | What the app adds |
 |---|---|
-| `credentials` | `credential-purposes.ts`: a purpose the sample feature could keep a webhook secret under |
-| `storage` | `storage-prefixes.ts`: the key prefix of files attached to a note |
-| `email` | `templates/notes-archived.email.ts`: an app template, typed through `EmailTemplateDataMap` |
-| `notifications` | `notes-archived.notification.ts`: an event raised by the sample archive job after its write commits |
-| `sharing` | `documents/`: the `document` resource type (`document.resource-type.ts`), its service deciding every record with `AccessPolicy` and its controller; the `Document` model is an organization's row with row-level security (`prisma/fragments/documents.prisma`) |
-| `ai` | `notes-summary.feature.ts`: a registered feature and a service calling `AiService.forUser` |
+| `credentials` | `credential-purposes.ts`: where a purpose of the app's own goes (none yet) |
+| `storage` | `storage-prefixes.ts`: the key prefix of the photo previews |
+| `email` | `templates/org-invitation.email.ts`: an app template, typed through `EmailTemplateDataMap` |
+| `notifications` | `capture-ready.notification.ts`: an event raised by a capture job after its write commits |
+| `sharing` | `resource-types.ts`: where a shareable record type goes (none; the package README shows how) |
+| `ai` | `ask.feature.ts`: a registered AI feature |
 | `db-backup` | `restore-carry-over.ts`: a table whose rows survive a restore |
-| `exports` | `notes.export-source.ts`: a shaped, filterable export of the notes |
-| `onboarding` | `onboarding.manifest.ts`: a fact and a "write your first note" step |
+| `exports` | `inventory.export-source.ts`: a shaped, filterable export of the inventory |
+| `onboarding` | `onboarding.manifest.ts`: the household's first steps, read from what is really there |
 | `android-app` | `device-source.ts`: the device source a native capability replaces |
 | `software-update` | `software-update-host.module.ts`: binds the optional backup-first port to the db-backup slice (only when it is enabled) |
 | `telemetry` | `activity.metric-group.ts`: a Telemetry Dashboard section of the app's own (sign-ins and token refreshes by outcome), one option of `TelemetryModule.forRoot` |
 
-**Tests.** `test/slices.spec.ts` and `src/__tests__/slices.test.ts` check the manifest rules; `test/slices-composition.spec.ts` and the web twin compose the core alone and each slice with only what it requires, and prove it mounts, the others are absent, its permissions are seeded only while it is on and the host ports it replaces are replaced; `test/slices.db.spec.ts` probes one route per slice against a real database, 404 when off. `test/conformance.spec.ts` runs the enabled slices' conformance suites; `test/ai-conformance.spec.ts` runs the five AI suites that boot the app (kill switch, RBAC matrix, secret egress, key policy, jobs server-only) over a mocked database, with the fixture in `test/ai-conformance/` (no PostgreSQL needed). `test/documents.db.spec.ts` proves the sharing slice's sample record end to end under row-level security.
+**Tests.** `test/slices.spec.ts` and `src/__tests__/slices.test.ts` check the manifest rules; `test/slices-composition.spec.ts` and the web twin compose the core alone and each slice with only what it requires, and prove it mounts, the others are absent, its permissions are seeded only while it is on and the host ports it replaces are replaced; `test/slices.db.spec.ts` probes one route per slice against a real database, 404 when off. `test/conformance.spec.ts` runs the enabled slices' conformance suites; `test/ai-conformance.spec.ts` runs the five AI suites that boot the app (kill switch, RBAC matrix, secret egress, key policy, jobs server-only) over a mocked database, with the fixture in `test/ai-conformance/` (no PostgreSQL needed).
 
 ## Upgrading the platform
 

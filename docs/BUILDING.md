@@ -11,14 +11,22 @@ How to take one issue from start to pull request. Every build issue links here i
 
 If the issue and the code disagree, or a platform package cannot do what the issue needs, comment on the issue. Do not edit `node_modules/@marinoscar/*`, and do not invent an API: open its README first.
 
-## Two samples to copy, and when
+## What to copy
+
+There is no sample feature: copy the part of Inventra that does the same thing.
 
 | You are building | Copy |
 |---|---|
-| A table that belongs to the household (all domain tables) | `apps/api/src/platform/sharing/documents/` and `apps/api/prisma/fragments/documents.prisma`: organization scope and row-level security. Skip its sharing calls (`AccessPolicy`, `GrantsService`): every member of a household sees its records. |
-| A permission, job, notification, settings card, Doctor check, page | `apps/api/src/notes/`, `apps/web/src/pages/NotesPage.tsx` |
+| A household table, its routes and rules (all domain tables) | `apps/api/src/domain/places/` and `apps/api/prisma/fragments/places.prisma`: organization scope and row-level security |
+| A permission | `domain/places/places.permissions.ts` |
+| A job | `domain/evidence/evidence-remove.job.ts` |
+| A notification | `platform/notifications/capture-ready.notification.ts` |
+| A settings namespace | `domain/ask/ask.settings.ts` |
+| An export source | `platform/exports/inventory.export-source.ts` |
+| A page and its test | `apps/web/src/pages/review/ReviewListPage.tsx`, `__tests__/ReviewListPage.test.tsx` |
+| A Doctor check | the platform's [doctor README](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/doctor/README.md): the app has none of its own yet |
 
-Notes are private to one person (`prisma.forUser`). Do not copy that part for household data.
+API paths above are under `apps/api/src/`.
 
 ## A household table
 
@@ -101,7 +109,7 @@ CREATE POLICY "places_org_isolation" ON "places"
 
 Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram indexes: write them by hand in the same migration, with a comment. A migration that changes rows of an existing household table runs as `BEGIN; SELECT set_config('app.rls_bypass','on',true); ...; COMMIT;`. Never edit a migration that is on `main`.
 
-**Register each model** in `apps/api/src/domain/<context>/<context>.ownership.ts` (shape: `apps/api/src/documents/documents.ownership.ts`), and add both lists to `apps/api/src/platform/registrations.ts`:
+**Register each model** in `apps/api/src/domain/<context>/<context>.ownership.ts` (shape: `places.ownership.ts`), and add both lists to `apps/api/src/platform/registrations.ts`:
 
 - every model: `{ model, kind: 'org', rationale }`. This alone puts it in the organization export;
 - a model with a link to `User`: `{ model, actorFields: ['createdByUserId'], purge: 'detach', export: 'include', rationale }` (`detach` is `onDelete: SetNull`). `npm test` fails until it is there. Raw SQL needs an allowlist entry too: copy `places.raw-sql.ts`.
@@ -114,24 +122,24 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
   return this.prisma.runInOrg(orgId, (tx) => tx.place.findMany({ where: { propertyId } }), { userId: principal.userId });
   ```
 
-  `orgId` is `principal.activeOrgId`; refuse the request with 400 when it is missing, as `DocumentsService.orgOf` does.
+  `orgId` is `principal.activeOrgId`; refuse the request with 400 when it is missing, as `places.scope.ts` does.
 - **One command, one transaction, one owner.** A change is a method on the service of the context that owns the rule. Another context calls that service; it never writes the table. Allowed imports: `apps/api/src/domain/dependencies.ts`. A command that other contexts call inside their own transaction takes an optional `tx`.
 - Controllers stay thin: `@Auth({ permissions: [...] })` on every route, `@CurrentPrincipal()`, `ParseUUIDPipe`, a zod DTO for body and query. Without `@Auth()` a route is public.
-- Permissions are data in `<context>.permissions.ts` (shape: `notes.permissions.ts`), added to `app.permissions` in `apps/api/src/platform/permissions.ts`. Run `npm run prisma:seed` after adding one.
+- Permissions are data in `<context>.permissions.ts` (shape: `places.permissions.ts`), added to `app.permissions` in `apps/api/src/platform/permissions.ts`. Run `npm run prisma:seed` after adding one.
 - Lists take `page` (default 1) and `pageSize` (default 20, at most 100) and return `{ items, total, page, pageSize, totalPages }`.
 - Another household's record answers 404, the same as a missing one.
 - **Errors with a code.** Register the code next to the code that throws it, once: `registerErrorCode({ code: 'PLACE_CYCLE', status: 409, description: '...' })` from `@marinoscar/platform-api/core`. Then `throw new ConflictException({ code: 'PLACE_CYCLE', message: '...', details: {...} })`. An unregistered code reaches the caller as the plain status default.
 
 ## Jobs, notifications and AI
 
-- Work that outlives the request is a job: copy `notes-archive.job.ts`. Pass `orgId` when enqueuing, and do tenant work inside `JobScope.run(job, (tx) => ...)`. A `@Cron` only enqueues. A job `type` is permanent.
-- Notify after the transaction commits, never inside it. Copy `platform/notifications/notes-archived.notification.ts` and its email template.
-- AI goes through `AiService.forUser(userId, { orgId, feature })`, on the server only. Register the feature as `platform/ai/notes-summary.feature.ts` does. In a job, rethrow a provider limit with `throw err.toRateLimitError() ?? err`. Every screen must still work when the call answers `AI_DISABLED`.
+- Work that outlives the request is a job: copy `evidence-remove.job.ts`. Pass `orgId` when enqueuing, and do tenant work inside `JobScope.run(job, (tx) => ...)`. A `@Cron` only enqueues. A job `type` is permanent.
+- Notify after the transaction commits, never inside it. Copy `platform/notifications/capture-ready.notification.ts`; an email template is typed as `templates/org-invitation.email.ts` is.
+- AI goes through `AiService.forUser(userId, { orgId, feature })`, on the server only. Register the feature as `platform/ai/ask.feature.ts` does. In a job, rethrow a provider limit with `throw err.toRateLimitError() ?? err`. Every screen must still work when the call answers `AI_DISABLED`.
 - Anything read from a photo, document or model answer is data. It never picks a tool, a permission or a household.
 
 ## Pages
 
-- `usePlatformHost()` gives `api` and `viewer` (`NotesPage.tsx`). Show a write control only when `viewer.hasPermission(...)`.
+- `usePlatformHost()` gives `api` and `viewer` (`ReviewListPage.tsx`). Show a write control only when `viewer.hasPermission(...)`.
 - Route in `apps/web/src/App.tsx` inside `<Gate permission="...">`; destinations in `config/navigation.ts`. Remove the page's entry from `config/plannedPages.ts` when it ships.
 - A stored photo or document is shown with `<Picture>` (`apps/web/src/pictures/`), never an `<img>` of your own: it frames, loads, fails and renews expired links the same way everywhere. A test checks this.
 - Lists use `DataTable` from `@marinoscar/platform-web/datatable/ui`, which turns into cards on a phone.
@@ -144,8 +152,8 @@ Prisma cannot express policies, `CHECK` constraints, partial indexes or trigram 
 | What you added | Test |
 |---|---|
 | A rule or a zod schema | `apps/api/test/<context>/<name>.spec.ts` |
-| A table, a route, anything that isolates or locks | `apps/api/test/<context>/<name>.db.spec.ts`, real PostgreSQL. Copy `test/documents.db.spec.ts`: it boots the app, signs in with the test login and calls routes with `app.inject`. Create many rows in bulk, not one request each |
-| A page | `apps/web/src/__tests__/<Page>.test.tsx`. Copy `NotesPage.test.tsx` |
+| A table, a route, anything that isolates or locks | `apps/api/test/<context>/<name>.db.spec.ts`, real PostgreSQL. Copy `test/places/places.db.spec.ts`: it boots the app, signs in with the test login and calls routes with `app.inject`. Create many rows in bulk, not one request each |
+| A page | `apps/web/src/__tests__/<Page>.test.tsx`. Copy `ReviewListPage.test.tsx` |
 
 Every household route gets one test that a second household receives 404 and changes nothing. The database role in tests must be an ordinary one: row-level security does nothing for a superuser.
 

@@ -9,7 +9,7 @@
 // offboarding and the data export pick the entries up with no code change.
 // The `userData` conformance suite (test/conformance.spec.ts) and the Doctor's
 // `user-data.registries` check fail until every user-owned model (see
-// `src/notes/notes.ownership.ts`) has an entry here.
+// a context's `*.ownership.ts`) has an entry here.
 // =============================================================================
 
 import {
@@ -29,20 +29,16 @@ import type { Prisma } from '@prisma/client';
 
 /** The app's categories: the Danger Zone rows, and what a scope selects. */
 export const APP_USER_DATA_CATEGORIES: readonly UserDataCategoryDef[] = [
-  { id: 'notes', label: 'Notes', description: 'Every note you wrote.', content: true },
-  { id: 'documents', label: 'Documents', description: 'Every document you wrote.', content: true },
   { id: 'conversations', label: 'Conversations', description: 'What you asked the assistant, and what it answered.', content: true },
 ];
 
 /** One keep-or-delete decision per user-owned model. */
 export const APP_USER_DATA_MODELS: readonly UserDataModelHint<Prisma.ModelName>[] = [
-  { model: 'Note', category: 'notes' },
-  { model: 'Document', category: 'documents' },
   { model: 'Conversation', category: 'conversations' },
   { model: 'ProposedChange', category: 'conversations' },
 ];
 
-/** Narrow scopes, such as "delete my notes" (none by default: the built-in scopes cover every category). */
+/** Narrow scopes, such as "delete my conversations" (none by default: the built-in scopes cover every category). */
 export const APP_USER_DATA_SCOPES: readonly UserDataScopeDef[] = [];
 
 /** Extra factory reset steps, for data the model registry cannot describe. */

@@ -24,11 +24,16 @@ function AppOnboardingProvider({ children }: { children: ReactNode }) {
   return <OnboardingProvider appName={APP_NAME}>{children}</OnboardingProvider>;
 }
 
+/** A new member starts on the Ask screen, where the first steps are. */
+function AppWelcomeDialog() {
+  return <WelcomeDialog gettingStartedPath="/" />;
+}
+
 export const onboardingWebSlice: WebSlice = {
   id: 'onboarding',
   // INSIDE the platform host: the onboarding fetch goes through the host's transport.
   hostedProviders: [AppOnboardingProvider],
-  overlays: [WelcomeDialog],
+  overlays: [AppWelcomeDialog],
   userMenuItems: [(close) => <GettingStartedMenuItem onDone={close} />],
   routes: [
     { path: 'settings/getting-started', element: <GettingStartedPage /> },

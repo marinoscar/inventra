@@ -9,6 +9,7 @@
 // that needs a server (an install, an update). Needs tmux and Playwright.
 // Every value on screen is invented: the CLI runs with an empty home folder.
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -84,8 +85,31 @@ async function draw(browser, { ansi, title, out }) {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 
+// An invented household for the inventory commands' pictures.
+const DRAWER = { id: 'd', path: ['Lake cabin', 'Utility room', 'Drawer 2'] };
+const HALL = { id: 'h', path: ['Lake cabin', 'Hall closet'] };
+const row = (productId, name, places) => ({ productId, assetId: null, name, unit: 'each', totalQuantity: places.reduce((sum, p) => sum + p.quantity, 0), places, unplacedQuantity: 0 });
+const BULB = row('91443f5d-2a1d-4170-afc4-3fb57179b1b5', 'E26 bulb', [{ ...DRAWER, quantity: 4 }, { ...HALL, quantity: 2 }]);
+const AA = row('77538469-872f-4902-8d8b-460e3aafabff', 'AA batteries', [{ ...DRAWER, quantity: 8 }]);
+const lot = (id, productId, quantity) => ({ id, productId, quantity, placeId: 'd', place: { id: 'd', propertyName: 'Lake cabin', path: ['Utility room', 'Drawer 2'] } });
+const place = (name, path, lots) => ({ id: name, name, kind: 'room', depth: path.length, path, contents: { lots, assets: 0 } });
+const paged = (items) => ({ items, total: items.length });
+const ANSWERS = {
+  '/search': paged([BULB]),
+  '/inventory': paged([AA]),
+  '/properties': paged([{ id: 'p', name: 'Lake cabin', kind: 'cabin' }]),
+  '/properties/p/places': [place('Hall closet', ['Hall closet'], 1), place('Utility room', ['Utility room'], 0), place('Drawer 2', ['Utility room', 'Drawer 2'], 2)],
+  [`/products/${AA.productId}`]: { id: AA.productId, name: AA.name, unit: 'each', totalQuantity: 8, lots: [lot('l', AA.productId, 8)] },
+  '/movements/use': { movement: { id: '0912a32a-170f-4eaa-9a36-6c654475c0a4', quantity: 2, lines: [] }, lots: [lot('l', AA.productId, 6)], total: 6 },
+};
+const household = createServer((request, response) => {
+  const path = new URL(request.url, 'http://x').pathname.replace(/^\/api/, '');
+  response.writeHead(ANSWERS[path] ? 200 : 404, { 'content-type': 'application/json' });
+  response.end(JSON.stringify({ data: ANSWERS[path] }));
+});
+
 /** One CLI run in its own tmux server: `keys` are typed one by one, then the screen is read. */
-async function capture({ name, args = [], keys = [], columns = 84, rows = 32, loggedIn = false, wait = 1500, lines }) {
+async function capture({ name, args = [], commands, server = false, keys = [], columns = 84, rows = 32, loggedIn = false, wait = 1500, lines }) {
   const home = mkdtempSync(join(tmpdir(), 'cli-screens-'));
   const socket = `cli-screens-${process.pid}-${name}`;
   const tmux = (...a) => execFileSync('tmux', ['-L', socket, ...a], { encoding: 'utf8' });
@@ -94,8 +118,13 @@ async function capture({ name, args = [], keys = [], columns = 84, rows = 32, lo
     writeFileSync(join(home, `.${cliName}`, 'config.json'), JSON.stringify({ serverUrl: 'https://inventra.example.test', token: 'pat_example' }), { mode: 0o600 });
   }
   const env = { HOME: home, PATH: process.env.PATH, LANG: 'C.UTF-8', COLORTERM: 'truecolor', [`${cliName.toUpperCase()}_NO_UPDATE_CHECK`]: '1' };
-  const command = ['env', '-i', ...Object.entries({ ...env, TERM: 'tmux-256color' }).map(([k, v]) => `${k}=${v}`), 'node', CLI, ...args];
-  const quoted = command.map((word) => `'${word}'`).join(' ');
+  if (server) Object.assign(env, { [`${cliName.toUpperCase()}_SERVER_URL`]: `http://127.0.0.1:${household.address().port}`, [`${cliName.toUpperCase()}_TOKEN`]: 'pat_example' });
+  const quote = (words) => words.map((word) => `'${word}'`).join(' ');
+  const base = ['env', '-i', ...Object.entries({ ...env, TERM: 'tmux-256color' }).map(([k, v]) => `${k}=${v}`), 'node', CLI];
+  // `commands` are typed one after another, each under its own prompt line.
+  const quoted = commands
+    ? commands.map((words) => `printf '%s\\n' '$ ${cliName} ${words.map((w) => (w.includes(' ') ? `"${w}"` : w)).join(' ')}'; ${quote([...base, ...words])}; echo`).join('; ')
+    : quote([...base, ...args]);
   try {
     tmux('-f', '/dev/null', 'new-session', '-d', '-x', String(columns), '-y', String(rows), `${quoted}; sleep 30`);
     tmux('set', '-g', 'status', 'off');
@@ -120,12 +149,16 @@ const SCREENS = [
   { name: 'menu-logged-in', title: `${cliName}, logged in`, loggedIn: true },
   { name: 'server', title: `${cliName}, Server`, keys: ['1'] },
   { name: 'deploy', title: `${cliName}, Deploy`, keys: ['1', '1'] },
+  { name: 'find', title: `${cliName} find`, server: true, commands: [['find', 'e26 bulb']] },
+  { name: 'use', title: `${cliName} use`, server: true, commands: [['use', 'AA batteries', '--quantity', '2']] },
+  { name: 'places', title: `${cliName} places`, server: true, commands: [['places']] },
   { name: 'narrow', title: cliName, columns: 44 },
   { name: 'help', title: `${cliName} --help`, args: ['--help'], rows: 44 },
   { name: 'doctor', title: `${cliName} deploy doctor`, args: ['deploy', 'doctor'], columns: 110, rows: 80, wait: 8000, lines: 33 },
 ];
 
 const browser = await chromium.launch();
+await new Promise((done) => household.listen(0, '127.0.0.1', done));
 try {
   if (arg('--from')) await draw(browser, { ansi: readFileSync(arg('--from'), 'utf8'), title: arg('--title') ?? cliName, out: resolve(arg('--out')) });
   else {
@@ -135,5 +168,6 @@ try {
     for (const shot of shots) await draw(browser, { ansi: shot.ansi, title: shot.title, out: join(OUT, `${shot.name}.png`) });
   }
 } finally {
+  household.close();
   await browser.close();
 }
