@@ -196,6 +196,8 @@ jobs:
           workspace: cli
           deps-key: ${{ needs.changes.outputs.deps_key }}
       - run: bash -n install.sh
+      # docs/CAPABILITIES.md equals what the registry generates.
+      - run: node scripts/capabilities-table.mjs --check
       # The platform's infra fragments equal what the package ships.
       - run: npx --no-install platform-infra sync --check
       - run: npm run typecheck --workspace=cli

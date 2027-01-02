@@ -172,6 +172,7 @@ npm run build
 ## Finish
 
 - Update the module header's "Status" line, the docs the issue names, and [DOMAIN-MODEL.md](DOMAIN-MODEL.md) if a word is new.
+- A new or changed route, page, command or Ask tool goes in `packages/shared/capabilities.json`; then `node scripts/capabilities-table.mjs`.
 - One issue, one pull request, with `Fixes #<n>`, screenshots of changed screens in dark at phone and desktop width, and the commands you ran with their real results.
 - Tick only the criteria you checked. If one cannot be met, say why in the issue.
 - No real belongings, addresses, serial numbers, receipts or photos anywhere. Use invented ones, such as Hillside house and Lake cabin.
