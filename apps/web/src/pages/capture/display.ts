@@ -8,12 +8,24 @@ import type { Capture, Proposal } from './api';
 export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
 export const needsYou = (proposal: Pick<Proposal, 'status'>) => proposal.status === 'needs_answer';
 
+/** What it was matched to has since been archived: the API takes nothing more into it. */
+export const isArchived = (proposal: Proposal) => Boolean(proposal.product?.archived);
+
+/** One likely match, not chosen by the person: theirs to check. */
+export const isLikely = (proposal: Proposal) =>
+  Boolean(proposal.productId) && proposal.match?.outcome === 'likely' && !proposal.editedFields.includes('productId');
+
+/** A matched product the person should look at before adding. */
+export const isDoubtful = (proposal: Proposal) => !needsYou(proposal) && (isArchived(proposal) || isLikely(proposal));
+
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export type Tone = 'primary' | 'warning' | 'neutral';
 
 export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null {
   if (needsYou(proposal)) return { label: 'Needs you', tone: 'warning' };
+  if (isArchived(proposal)) return { label: 'Archived item', tone: 'warning' };
+  if (isLikely(proposal)) return { label: 'Check', tone: 'warning' };
   if (proposal.productId) return { label: 'Known item', tone: 'primary' };
   if (!proposal.countIsCertain && !proposal.editedFields.includes('quantity')) return { label: 'Check count', tone: 'primary' };
   if (proposal.labelText) return { label: 'Label read', tone: 'primary' };
@@ -22,8 +34,11 @@ export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null
 
 /** What it was matched to and why; else the most useful thing known about it. */
 export function lineOf(proposal: Proposal): string {
+  if (proposal.labelReading === 'reading') return 'Reading the label';
   if (needsYou(proposal)) return proposal.question?.text ?? 'Tap to answer';
   const { product, match } = proposal;
+  if (product?.archived) return `${product.name} is archived. Restore it, or say it is different`;
+  if (product && isLikely(proposal)) return `Check: matches ${product.name}${match?.reason ? `. ${match.reason}` : ''}`;
   if (product) {
     const same = product.name === proposal.name;
     const first = same ? (product.held > 0 ? `You have ${product.held} already` : 'Matches what you have') : `Matches ${product.name}`;

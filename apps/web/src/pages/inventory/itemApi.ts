@@ -60,6 +60,10 @@ export interface Product {
   name: string;
   description: string | null;
   usedFor: string | null;
+  /** The words it is found by, with `usedFor`. */
+  looks?: string | null;
+  alsoCalled?: string[];
+  labelText?: string | null;
   brand: string | null;
   model: string | null;
   categoryId: string | null;

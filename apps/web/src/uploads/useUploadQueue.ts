@@ -220,6 +220,7 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
     }
   }, [patch, run]);
 
+  /** Queues the files; answers the ids their `items` have. */
   const add = useCallback(
     (files: Iterable<File>) => {
       const added = Array.from(files, (file): UploadItem => {
@@ -237,6 +238,7 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
       });
       commit([...itemsRef.current, ...added]);
       pump();
+      return added.map((item) => item.id);
     },
     [commit, pump],
   );
