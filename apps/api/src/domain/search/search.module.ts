@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
+import { isSliceEnabled } from '../../platform/slices/manifest';
 
+import { EvidenceModule } from '../evidence/evidence.module';
 import { PlacesModule } from '../places/places.module';
 import { StockModule } from '../stock/stock.module';
+import { PhotoSearchService } from './photo-search.service';
 import { SearchController } from './search.controller';
+import { SearchAi } from './search-ai.service';
+import { SearchVectors } from './search-vectors';
 import { SearchIndex } from './search-index';
-import { SearchRebuildHandler, SearchReindexHandler } from './search.jobs';
+import { SearchEmbedHandler, SearchPhotoDiscardHandler, SearchRebuildHandler, SearchReindexHandler } from './search.jobs';
 import { SearchService } from './search.service';
 
 /**
@@ -24,15 +29,41 @@ import { SearchService } from './search.service';
  *   are filters and are answered in `understood` (`query-parse.ts`).
  * - A word nothing holds is matched with the household's words one typing
  *   mistake away.
+ * - Meaning: several vectors per entry (`what`, `use`, `looks`), compared in
+ *   the API (ADR 0005), made by the job `search.embed` for texts that changed.
+ *   A new model's vectors are made in the background while the old ones serve.
+ * - A sentence is split by a small model into what is wanted and facts; it can
+ *   only produce the filters above. Lists merge by rank (`merge.ts`).
+ * - A picture is described, searched, and looked at again beside the
+ *   candidates; an id that was not sent is ignored. The photo is removed by
+ *   `search.photo.discard` unless it was kept.
+ * - AI off, no key or a limit: words and facts answer, and say so.
  *
- * Status: text and attribute search built (E06.1, issue #38): `GET /api/search`
- * and `POST /api/search/rebuild`. Sellers and order numbers wait for purchases
- * (#58, #59), meaning and pictures for #40.
+ * Status: text and attribute search (#38), meaning and pictures (#40):
+ * `GET /api/search[?meaning=true]`, `POST /api/search/photo`, `.../reject`,
+ * `.../rebuild`. Sellers and order numbers wait for purchases (#58, #59).
  */
+/** Without the AI slice there is no `AiService`, and search says meaning is off. */
+function aiModules() {
+  if (!isSliceEnabled('ai')) return [];
+  const { AiModule } = require('../../platform/ai/ai.config') as typeof import('../../platform/ai/ai.config');
+  return [AiModule];
+}
+
 @Module({
-  imports: [PlacesModule, StockModule],
+  imports: [PlacesModule, StockModule, ...(isSliceEnabled('storage') ? [EvidenceModule] : []), ...aiModules()],
   controllers: [SearchController],
-  providers: [SearchIndex, SearchService, SearchReindexHandler, SearchRebuildHandler],
+  providers: [
+    SearchIndex,
+    SearchService,
+    SearchVectors,
+    SearchAi,
+    PhotoSearchService,
+    SearchReindexHandler,
+    SearchRebuildHandler,
+    SearchEmbedHandler,
+    SearchPhotoDiscardHandler,
+  ],
   exports: [SearchService],
 })
 export class SearchModule {}

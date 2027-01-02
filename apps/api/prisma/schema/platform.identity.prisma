@@ -560,6 +560,7 @@ model Organization {
 
   // composed from app:search.prisma
   searchEntries SearchEntry[]
+  searchVectors SearchVector[]
 
   // composed from app:stock.prisma
   stockLots          StockLot[]

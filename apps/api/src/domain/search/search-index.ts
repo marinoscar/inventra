@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 
 import { PlacesService } from '../places/places.service';
 import { compactCode, normalize, words } from './query-parse';
+import { partsHash } from './vectors';
 
 /** One thing an entry says about its item, and what a result names as matched. */
 export interface EntryField {
@@ -110,13 +111,13 @@ export class SearchIndex {
       const codes = [source.model, asset?.serialNumber, ...source.codes.map((each) => each.code)]
         .flatMap((code) => (code ? [compactCode(code)] : []))
         .filter(Boolean);
-      return [{ id, title: normalize(title), body: fields.map((each) => indexed(each.value)).join(' '), codes, fields }];
+      return [{ id, title: normalize(title), body: fields.map((each) => indexed(each.value)).join(' '), codes, fields, parts_hash: partsHash(fields) }];
     });
     await tx.$executeRaw`
       UPDATE search_entries AS e
-      SET title = r.title, body = r.body, codes = ARRAY(SELECT jsonb_array_elements_text(r.codes)), fields = r.fields,
+      SET title = r.title, body = r.body, codes = ARRAY(SELECT jsonb_array_elements_text(r.codes)), fields = r.fields, parts_hash = r.parts_hash,
           stale = false, updated_at = now()
-      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, title text, body text, codes jsonb, fields jsonb)
+      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, title text, body text, codes jsonb, fields jsonb, parts_hash text)
       WHERE e.id = r.id`;
   }
 

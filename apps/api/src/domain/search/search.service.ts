@@ -7,19 +7,33 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
 import { PlacesService } from '../places/places.service';
 import { InventoryService, thingsCte, type Found, type InventoryRow } from '../stock/inventory.service';
-import { compactCode, oneTypoApart, readFacts, terms, words, type Facts, type NamedPlace, type Understood } from './query-parse';
+import { compactCode, normalize, oneTypoApart, readFacts, terms, words, type Facts, type NamedPlace, type Understood } from './query-parse';
 import { SearchIndex, type EntryField } from './search-index';
-import { SEARCH_REBUILD_JOB, SEARCH_REINDEX_JOB } from './search.jobs';
-import type { SearchQuery } from './search.schemas';
+import { SEARCH_PARSE_FEATURE_ID } from '../../platform/ai/search.features';
+import { merge } from './merge';
+import { meaningOff, SearchAi, type Meaning } from './search-ai.service';
+import { PARSE_INSTRUCTIONS, PARSE_SCHEMA_NAME, parseSchema, type Parsed } from './search.ai';
+import { enqueueEmbed } from './search.jobs';
+import { SEARCH_REBUILD_JOB, SEARCH_REINDEX_JOB } from './search.job-types';
+import type { NotThisOne, SearchQuery } from './search.schemas';
+import { SearchVectors } from './search-vectors';
+import { EMBEDDING, type Part } from './vectors';
 
 /** What a search writes itself before it answers; a job does the rest. */
 const REFRESH_NOW = 200;
 
 export interface SearchResult extends Pick<InventoryRow, 'productId' | 'assetId' | 'name' | 'category' | 'totalQuantity' | 'unit' | 'places' | 'unplacedQuantity'> {
   matchedOn: EntryField[];
-  /** `exact`: every word was found, or the code. `related`: some were. */
+  /** `exact` is a best match; `related` fits some words, or the meaning but not the facts. */
   tier: 'exact' | 'related';
+  /** Why it was found, in words of the item: "Finds studs behind a wall", "Bought Dec 12". */
+  reasons: string[];
 }
+
+/** How near in meaning a result is looked for, how far the words are, how many words make a sentence. */
+const NEAR_MOST = 30;
+const WORDS_MOST = 100;
+const SENTENCE_WORDS = 4;
 
 /** One typed word and what is looked for in its place: itself, or its corrections. */
 interface Term {
@@ -29,9 +43,13 @@ interface Term {
   close?: boolean;
 }
 
-interface Hit extends Found {
+export interface Hit extends Found {
+  entry_id: string;
+  product_id: string;
   fields: EntryField[];
   exact: boolean;
+  /** The code, model or serial number was typed. */
+  coded: boolean;
   exact_total: number;
 }
 
@@ -60,23 +78,147 @@ export class SearchService {
     private readonly places: PlacesService,
     private readonly index: SearchIndex,
     private readonly jobs: JobsService,
+    private readonly vectors: SearchVectors,
+    private readonly ai: SearchAi,
   ) {}
 
   async search(principal: Principal, query: SearchQuery) {
-    const { page, pageSize } = query;
     await this.refresh(principal);
+    if (query.meaning && query.q) return this.withMeaning(principal, query);
+    return this.byWords(principal, query);
+  }
+
+  /** "Not this one": counted on the entry, and nothing else. */
+  async notThisOne(principal: Principal, { productId, assetId }: NotThisOne): Promise<void> {
+    await inHousehold(this.prisma, principal, (tx, orgId) =>
+      tx.searchEntry.updateMany({ where: assetId ? { orgId, assetId } : { orgId, productId }, data: { rejectedCount: { increment: 1 } } }),
+    );
+  }
+
+  private async byWords(principal: Principal, query: SearchQuery, meaning?: Meaning) {
+    const { page, pageSize } = query;
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const facts = readFacts(query.q, await this.namedPlaces(tx));
       const wanted = await this.correct(tx, orgId, terms(facts.rest));
       const code = compactCode(facts.rest);
       // Something to look for: words, a fact, or a choice in "Narrow it down".
       const asked = wanted.length > 0 || facts.understood.length > 0 || Boolean(query.category || query.propertyId || query.placeId);
-      const found = asked ? await this.find(tx, orgId, query, facts, wanted, code) : [];
-      const total = found[0]?.total ?? 0;
-      const hits = found.filter((row): row is Hit & { product_id: string } => row.product_id !== null);
-      const rows = await this.inventory.rows(tx, hits);
+      const hits = asked ? await this.find(tx, orgId, query, facts, wanted, code) : { rows: [], total: 0, exactTotal: 0 };
       const looked = wanted.flatMap((term) => term.looked);
-      const items: SearchResult[] = rows.map((row, at) => ({
+      const items = await this.results(tx, hits.rows, looked, (hit) => (hit.exact ? 'exact' : 'related'), facts);
+      const { total, exactTotal } = hits;
+      return { items, total, exactTotal, page, pageSize, totalPages: Math.ceil(total / pageSize), understood: facts.understood as Understood[], wanted: null as string | null, meaning: meaning ?? null };
+    });
+  }
+
+  /**
+   * The words' list and the meaning's, merged. For a sentence a small model
+   * first splits off the facts. Any AI failure answers with the words alone.
+   */
+  private async withMeaning(principal: Principal, query: SearchQuery) {
+    const { page, pageSize } = query;
+    const userId = principal.userId;
+    const { orgId, places, model } = await inHousehold(this.prisma, principal, async (tx, org) => ({
+      orgId: org,
+      places: await this.namedPlaces(tx),
+      model: await this.vectors.serving(tx, org),
+    }));
+    // A new model's vectors are asked for even if the old model can no longer answer.
+    if (model.model !== EMBEDDING.model || model.dimensions !== EMBEDDING.dimensions) await enqueueEmbed(this.jobs, orgId, userId);
+    const facts = readFacts(query.q, places);
+    let wanted: string | null = null;
+    let vector: Float32Array;
+    try {
+      if (words(query.q).length >= SENTENCE_WORDS) {
+        const parsed = await this.understand(userId, orgId, query.q);
+        wanted = parsed?.wanted.trim().slice(0, 200) || null;
+        if (parsed) addFilters(facts, parsed, query.q, places);
+      }
+      [vector] = (await this.ai.queryVectors(userId, orgId, [wanted ?? (facts.rest.trim() || query.q)], model)) as [Float32Array];
+    } catch (error) {
+      return this.byWords(principal, query, meaningOff(error));
+    }
+
+    const result = await inHousehold(this.prisma, principal, async (tx) => {
+      const typed = await this.correct(tx, orgId, terms(facts.rest));
+      const code = compactCode(facts.rest);
+      const [near] = await this.vectors.near(tx, orgId, model, [vector], NEAR_MOST);
+      const ids = near!.map((each) => each.entryId);
+      const narrow = { ...query, page: 1, pageSize: WORDS_MOST };
+      const none: Facts = { understood: [], rest: '' };
+      const filtered = facts.understood.length > 0;
+      const byFacts = typed.length || filtered ? await this.find(tx, orgId, narrow, facts, typed, code) : { rows: [] as Hit[] };
+      const nearFacts = ids.length ? await this.find(tx, orgId, narrow, facts, [], '', ids) : { rows: [] as Hit[] };
+      // What fits the words or the meaning but not the facts.
+      const loose = filtered && typed.length ? (await this.find(tx, orgId, narrow, none, typed, code)).rows : [];
+      const looseNear = filtered && ids.length ? (await this.find(tx, orgId, narrow, none, [], '', ids)).rows : [];
+
+      const hits = new Map<string, Hit>();
+      for (const hit of [...looseNear, ...loose, ...nearFacts.rows, ...byFacts.rows]) hits.set(hit.entry_id, { ...hits.get(hit.entry_id), ...hit });
+      const held = new Set([...byFacts.rows, ...nearFacts.rows].map((hit) => hit.entry_id));
+      const inOrder = (rows: readonly Hit[]) => {
+        const passing = new Set(rows.map((hit) => hit.entry_id));
+        return ids.filter((id) => passing.has(id));
+      };
+      const exactWords = byFacts.rows.filter((hit) => hit.exact && typed.length > 0);
+      const name = normalize(facts.rest).trim();
+      const { best, related } = merge({
+        pinned: byFacts.rows.filter((hit) => hit.coded || (name !== '' && normalize(hit.name) === name)).map((hit) => hit.entry_id),
+        words: exactWords.map((hit) => hit.entry_id),
+        partial: byFacts.rows.filter((hit) => !hit.exact && typed.length > 0).map((hit) => hit.entry_id),
+        near: inOrder(nearFacts.rows),
+        otherWords: loose.filter((hit) => !held.has(hit.entry_id)).map((hit) => hit.entry_id),
+        otherNear: inOrder(looseNear).filter((id) => !held.has(id)),
+      });
+      // Facts and no word or meaning left: what the facts hold is the answer.
+      if (!typed.length && !best.length && filtered) best.push(...byFacts.rows.map((hit) => hit.entry_id));
+
+      const order = [...best, ...related];
+      const shown = order.slice((page - 1) * pageSize, page * pageSize);
+      const exact = new Set(best);
+      const parts = new Map(near!.map((each) => [each.entryId, each.part]));
+      const items = await this.results(
+        tx,
+        shown.map((id) => hits.get(id)!),
+        typed.flatMap((term) => term.looked),
+        (hit) => (exact.has(hit.entry_id) ? 'exact' : 'related'),
+        facts,
+        parts,
+      );
+      const total = order.length;
+      const waiting = (await this.vectors.waiting(tx, orgId, 1)).length > 0;
+      return { items, total, exactTotal: best.length, page, pageSize, totalPages: Math.ceil(total / pageSize), understood: facts.understood, wanted, meaning: 'used' as Meaning | null, waiting };
+    });
+    // The model answered, so AI is on: what has no vector yet gets one.
+    const { waiting, ...answer } = result;
+    if (waiting) await enqueueEmbed(this.jobs, orgId, userId);
+    return answer;
+  }
+
+  /** What a sentence asks for; null when the small model cannot say. */
+  private async understand(userId: string, orgId: string, q: string): Promise<Parsed | null> {
+    return this.ai
+      .ask(userId, orgId, SEARCH_PARSE_FEATURE_ID, { schema: parseSchema, schemaName: PARSE_SCHEMA_NAME, instructions: PARSE_INSTRUCTIONS, input: q, reasoning: { effort: 'low' } }, { cache: true, timeoutMs: 4_000 })
+      .catch(() => null);
+  }
+
+  /** The rows of these hits, each with why it was found. */
+  async results(
+    tx: Prisma.TransactionClient,
+    hits: readonly Hit[],
+    looked: readonly string[],
+    tier: (hit: Hit) => SearchResult['tier'],
+    facts?: Facts,
+    parts?: ReadonlyMap<string, Part>,
+  ): Promise<SearchResult[]> {
+    const rows = await this.inventory.rows(tx, [...hits]);
+    const bought = facts?.acquired ? await this.acquired(tx, hits, facts.acquired) : new Map<string, string>();
+    return rows.map((row, at) => {
+      const hit = hits[at]!;
+      const matched = matchedOn(hit.fields, looked);
+      const part = parts?.get(hit.entry_id);
+      const day = bought.get(hit.asset_id ?? hit.product_id);
+      return {
         productId: row.productId,
         assetId: row.assetId,
         name: row.name,
@@ -85,27 +227,35 @@ export class SearchService {
         unit: row.unit,
         places: row.places,
         unplacedQuantity: row.unplacedQuantity,
-        matchedOn: matchedOn(hits[at]!.fields, looked),
-        tier: hits[at]!.exact ? 'exact' : 'related',
-      }));
-      const understood: Understood[] = facts.understood;
-      return { items, total, exactTotal: found[0]?.exact_total ?? 0, page, pageSize, totalPages: Math.ceil(total / pageSize), understood };
+        matchedOn: matched,
+        tier: tier(hit),
+        reasons: reasons(hit.fields, matched, part, day),
+      };
     });
+  }
+
+  /** When each was got, within the asked time, as "Dec 12". */
+  private async acquired(tx: Prisma.TransactionClient, hits: readonly Hit[], { from, before }: NonNullable<Facts['acquired']>) {
+    const during = { gte: new Date(`${from}T00:00:00Z`), lt: new Date(`${before}T00:00:00Z`) };
+    const lots = await tx.stockLot.findMany({ where: { productId: { in: hits.map((hit) => hit.product_id) }, acquiredOn: during }, select: { productId: true, acquiredOn: true } });
+    const assets = await tx.asset.findMany({ where: { id: { in: hits.flatMap((hit) => hit.asset_id ?? []) }, acquiredOn: during }, select: { id: true, acquiredOn: true } });
+    const day = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    return new Map([...lots.map((lot) => [lot.productId, day(lot.acquiredOn!)] as const), ...assets.map((asset) => [asset.id, day(asset.acquiredOn!)] as const)]);
   }
 
   /** Queues the household's index to be made again. */
   async rebuild(principal: Principal): Promise<void> {
-    await inHousehold(this.prisma, principal, async (_tx, orgId) => orgId).then((orgId) => this.enqueue(SEARCH_REBUILD_JOB, orgId));
+    await inHousehold(this.prisma, principal, async (_tx, orgId) => orgId).then((orgId) => this.enqueue(SEARCH_REBUILD_JOB, orgId, principal.userId));
   }
 
   /** What changed since the last search is found by this one. */
-  private async refresh(principal: Principal): Promise<void> {
+  async refresh(principal: Principal): Promise<void> {
     const [orgId, written] = await inHousehold(this.prisma, principal, async (tx, org) => [org, await this.index.refresh(tx, org, REFRESH_NOW)] as const);
-    if (written === REFRESH_NOW) await this.enqueue(SEARCH_REINDEX_JOB, orgId);
+    if (written === REFRESH_NOW) await this.enqueue(SEARCH_REINDEX_JOB, orgId, principal.userId);
   }
 
-  private async enqueue(type: string, orgId: string): Promise<void> {
-    await this.jobs.enqueue({ type, reason: 'rerun', subjectType: 'search_index', subjectId: orgId, payload: { orgId }, orgId });
+  private async enqueue(type: string, orgId: string, userId: string): Promise<void> {
+    await this.jobs.enqueue({ type, reason: 'rerun', subjectType: 'search_index', subjectId: orgId, payload: { orgId, userId }, orgId });
   }
 
   private async namedPlaces(tx: Prisma.TransactionClient): Promise<NamedPlace[]> {
@@ -120,7 +270,7 @@ export class SearchService {
    * A word that nothing holds is taken as a typing mistake and replaced by the
    * household's own words that are one letter, or one swap, away.
    */
-  private async correct(tx: Prisma.TransactionClient, orgId: string, typed: string[]): Promise<Term[]> {
+  async correct(tx: Prisma.TransactionClient, orgId: string, typed: string[]): Promise<Term[]> {
     const wanted: Term[] = typed.map((word) => ({ typed: word, looked: [word] }));
     for (const term of wanted) {
       if (!/^\p{L}{3,}$/u.test(term.typed)) continue;
@@ -139,15 +289,18 @@ export class SearchService {
   }
 
   /** Filters by the facts, then ranks: the code, every word, the most words, the spelling as typed, the name. */
-  private async find(
+  async find(
     tx: Prisma.TransactionClient,
     orgId: string,
-    { category, propertyId, placeId, page, pageSize }: SearchQuery,
+    { category, propertyId, placeId, page, pageSize }: Pick<SearchQuery, 'category' | 'propertyId' | 'placeId' | 'page' | 'pageSize'>,
     facts: Facts,
     wanted: Term[],
     code: string,
-  ): Promise<Hit[]> {
+    /** Only these entries; they are what is looked for, whatever their words. */
+    only?: readonly string[],
+  ): Promise<{ rows: Hit[]; total: number; exactTotal: number }> {
     const filters = [Prisma.sql`NOT t.archived`];
+    if (only) filters.push(Prisma.sql`e.id = ANY(${[...only]}::uuid[])`);
     const inside: string[] = [];
     const within = async (scope: { propertyId?: string; placeId?: string }) => this.places.within(tx, scope);
     if (propertyId || placeId) {
@@ -179,7 +332,11 @@ export class SearchService {
     const nearly = wanted.filter((term) => term.close).map((term) => term.typed);
     const looked = wanted.flatMap((term) => term.looked);
 
-    return tx.$queryRaw<Hit[]>`
+    // A household written a moment ago is not analyzed yet: the planner takes it for one row and joins
+    // row by row (seconds for 5,000 items). Every join below is an equality, so hashing always works;
+    // JIT is off because the penalty the planner adds would otherwise have it compile the query.
+    await tx.$executeRaw`SELECT set_config('enable_nestloop', 'off', true), set_config('jit', 'off', true)`;
+    const found = await tx.$queryRaw<(Omit<Hit, 'product_id'> & { product_id: string | null; total: number })[]>`
       ${thingsCte(orgId, inside)},
       -- Built once, not once per item. The English form also finds "battery" for "batteries".
       wanted AS MATERIALIZED (
@@ -188,12 +345,12 @@ export class SearchService {
         FROM unnest(${queries}::text[], ${typed}::text[]) AS q(query, typed)
       ),
       scored AS (
-        SELECT t.*, e.fields, coalesce(${code} <> '' AND ${code} = ANY(e.codes), false) AS coded,
+        SELECT t.*, e.id AS entry_id, e.fields, coalesce(${code} <> '' AND ${code} = ANY(e.codes), false) AS coded,
                (SELECT count(*) FROM wanted w WHERE e.tsv @@ w.query OR w.nearly <% e.title)::int AS hits,
                (SELECT count(*) FROM unnest(${looked}::text[]) AS l(word) WHERE strpos(e.title, l.word) > 0)::int AS in_title
         FROM things t
         JOIN search_entries e
-          ON e.org_id = ${orgId}::uuid AND (e.asset_id = t.asset_id OR (t.asset_id IS NULL AND e.product_id = t.product_id))
+          ON e.org_id = ${orgId}::uuid AND coalesce(e.asset_id, e.product_id) = coalesce(t.asset_id, t.product_id)
         WHERE ${Prisma.join(filters, ' AND ')}
       ),
       matched AS (
@@ -209,9 +366,41 @@ export class SearchService {
       )
       SELECT counted.total, counted.exact_total, paged.product_id, paged.asset_id, paged.name, paged.category_id, paged.kind,
              paged.quantity::float8 AS quantity, paged.unplaced_quantity::float8 AS unplaced_quantity, paged.unit, paged.low, paged.asset_place_id,
-             paged.next_expiry::text AS next_expiry, paged.last_confirmed_at, paged.fields, paged.exact
+             paged.next_expiry::text AS next_expiry, paged.last_confirmed_at, paged.fields, paged.exact, paged.entry_id, paged.coded
       FROM (SELECT count(*)::int AS total, count(*) FILTER (WHERE exact)::int AS exact_total FROM matched) AS counted
       LEFT JOIN paged ON true
       ORDER BY paged.position`;
+    await tx.$executeRaw`SELECT set_config('enable_nestloop', 'on', true)`;
+    return {
+      rows: found.filter((row): row is typeof row & { product_id: string } => row.product_id !== null),
+      total: found[0]?.total ?? 0,
+      exactTotal: found[0]?.exact_total ?? 0,
+    };
   }
+}
+
+/** A fact the small model saw that the rules did not: only filters the rules can read. */
+export function addFilters(facts: Facts, { filters }: Pick<Parsed, 'filters'>, q: string, places: readonly NamedPlace[]): void {
+  for (const { phrase, from } of filters) {
+    // The words it came from are the person's, so that removing the filter removes them.
+    if (!from || !q.includes(from)) continue;
+    const read = readFacts(phrase, places);
+    for (const key of ['places', 'quantity', 'acquired'] as const) {
+      if (!read[key] || facts[key]) continue;
+      Object.assign(facts, { [key]: read[key] });
+      const kinds = { places: ['place', 'property'], quantity: ['quantity'], acquired: ['date'] }[key];
+      facts.understood.push(...read.understood.filter((each) => kinds.includes(each.kind)).map((each) => ({ ...each, text: from })));
+      facts.rest = facts.rest.replace(from, ' ');
+    }
+  }
+}
+
+const sentence = (value: string) => value.charAt(0).toUpperCase() + value.slice(1, 70);
+const PART_LABELS: Record<Part, readonly string[]> = { what: ['Description', 'Also called'], use: ['Used for'], looks: ['Looks', 'Label text'] };
+
+/** Words of the item: what it was near in meaning, else the fields its words were found in; and when it was bought. */
+function reasons(fields: readonly EntryField[], matched: readonly EntryField[], part: Part | undefined, bought: string | undefined): string[] {
+  const near = part && fields.find((field) => PART_LABELS[part].includes(field.label));
+  const traits = near ? [near] : matched.filter((field) => field.label !== 'Name' && field.label !== 'Place').slice(0, 2);
+  return [...traits.map((field) => sentence(field.value)), ...(bought ? [`Bought ${bought}`] : [])];
 }
