@@ -3,8 +3,24 @@ import type { ConfigService } from '@nestjs/config';
 import type { Logger } from '@nestjs/common';
 import { AiError, type AiPricing } from '@marinoscar/platform-api/ai';
 import type { Job } from '@marinoscar/platform-api/jobs';
+import type { Prisma } from '@prisma/client';
 
-import type { AiUsage } from './capture.results';
+/** Which model answered and what it cost. */
+export interface AiUsage {
+  model?: string | null;
+  costUsd?: number | null;
+}
+
+/** Adds one call to what the capture cost. The caller holds the capture's lock. */
+export async function recordUsage(tx: Prisma.TransactionClient, sessionId: string, { model, costUsd }: AiUsage): Promise<void> {
+  if (!model && costUsd == null) return;
+  const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { costUsd: true } });
+  await tx.captureSession.update({
+    where: { id: sessionId },
+    // Unknown stays unknown: a call without a price adds nothing.
+    data: { model: model ?? undefined, costUsd: costUsd == null ? undefined : (session.costUsd?.toNumber() ?? 0) + costUsd },
+  });
+}
 
 const unreadable = (error: unknown) => AiError.isAiError(error) && error.code === 'AI_STRUCTURED_OUTPUT_INVALID';
 
@@ -67,7 +83,8 @@ export async function onAiJobError({
     return;
   }
   if (AiError.isAiError(error)) {
-    const limit = error.code === 'AI_RATE_LIMITED';
+    // A day's budget does not come back by waiting a while: the work is failed, to be tried again by a person.
+    const limit = error.code === 'AI_RATE_LIMITED' && (error.getResponse().details as { window?: string } | undefined)?.window !== 'day';
     if (limit && job.rateLimitHits < config.get<number>('jobs.rateLimitMaxHits', 10)) {
       throw error.toRateLimitError() ?? error;
     }

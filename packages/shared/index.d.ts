@@ -59,3 +59,4 @@ export declare function resolveSliceIds(
 export declare const ENABLED_SLICES: readonly SliceId[];
 export * from './categories';
 export * from './units';
+export * from './capture';

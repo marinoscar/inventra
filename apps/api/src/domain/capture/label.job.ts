@@ -10,7 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
 import { toDate } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
-import { askTwice, onAiJobError } from './capture.ai';
+import { askTwice, onAiJobError, recordUsage, usageOf, type AiUsage } from './capture.ai';
 import { transition } from './capture.errors';
 import { CAPTURE_LABEL_JOB } from './capture.job-types';
 import { CaptureMatching } from './capture.matching';
@@ -121,16 +121,18 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
         input: calledInput(identifyInput(pictures.map(({ mimeType, bytes }) => ({ mimeType, base64: bytes.toString('base64') }))), name),
       }),
     );
+    const usage = await usageOf(this.pricing, response);
     const [read] = toProposals(response.parsed, [photoId]);
-    await this.apply(payload, read ? newProposalSchema.parse(read) : null);
+    await this.apply(payload, read ? newProposalSchema.parse(read) : null, usage);
   }
 
   /** Writes what was read, or `failed`, unless the proposal is no longer waiting for this photo. */
-  private async apply({ orgId, sessionId, proposalId, photoId }: Payload, read: NewProposal | null): Promise<void> {
+  private async apply({ orgId, sessionId, proposalId, photoId }: Payload, read: NewProposal | null, usage: AiUsage = {}): Promise<void> {
     await this.prisma.runInOrg(orgId, async (tx) => {
       // The capture is gone: so is the proposal.
       if (!(await tx.captureSession.count({ where: { id: sessionId } }))) return;
       await lockSession(tx, sessionId);
+      await recordUsage(tx, sessionId, usage);
       const row = await tx.proposal.findUnique({ where: { id: proposalId } });
       if (!row || row.labelPhotoId !== photoId || row.labelReading !== 'reading') return;
       const open = (OPEN_STATUSES as readonly string[]).includes(row.status);

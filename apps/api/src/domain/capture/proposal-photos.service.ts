@@ -12,6 +12,7 @@ import { CaptureRecovery } from './capture.recovery';
 import type { MovePhotoInput, ProposalPhotosInput, Question } from './capture.schemas';
 import { LIMITS, lockSession, settleSession } from './capture.scope';
 import type { CaptureView } from './capture.view';
+import { PERSON_POSITION } from './group-state';
 import { noPhotosQuestion, questionFor, strayQuestion } from './identify.map';
 import { enqueueReread } from './photo-reread';
 import { OPEN_STATUSES } from './proposal-state';
@@ -254,7 +255,7 @@ export class ProposalPhotosService {
         ...values,
         orgId,
         sessionId,
-        position: (_max.position ?? 0) + 1,
+        position: Math.max(_max.position ?? 0, PERSON_POSITION) + 1,
         photoId: photos[0]!.photoId,
         box: photos[0]!.box ?? Prisma.DbNull,
         photoReading: 'reading',

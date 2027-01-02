@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MAX_MODEL_PHOTOS } from '@app/shared';
 import { AI_PRICING, AiService, type AiPricing } from '@marinoscar/platform-api/ai';
 import { JobHandlerRegistry, type Job, type JobHandler, type JobsService } from '@marinoscar/platform-api/jobs';
 import { NotificationsService } from '@marinoscar/platform-api/notifications';
@@ -12,8 +13,7 @@ import { EvidenceService } from '../evidence/evidence.service';
 import { CAPTURE_PLACE_JOB } from './capture.job-types';
 import { askTwice, onAiJobError, usageOf } from './capture.ai';
 import { CaptureResults, type PendingCapture } from './capture.results';
-import type { CapturePurpose } from './capture.schemas';
-import { STILL_WATCHING_MS, enqueueIdentify } from './identify.job';
+import { STILL_WATCHING_MS } from './identify.job';
 import { toPlaceResult } from './place.map';
 import { PLACE_INSTRUCTIONS, placeInput } from './place.prompt';
 import { PLACE_SCHEMA_NAME, placeAnswerSchema } from './place.schema';
@@ -22,9 +22,8 @@ export { CAPTURE_PLACE_JOB };
 
 const payloadSchema = z.object({ sessionId: z.uuid(), orgId: z.uuid() });
 
-/** Queues the job that looks at a capture's photos for what they are for, in the caller's transaction. */
-export function enqueueLook(jobs: JobsService, tx: Prisma.TransactionClient, orgId: string, sessionId: string, purpose: CapturePurpose) {
-  if (purpose === 'items') return enqueueIdentify(jobs, tx, orgId, sessionId);
+/** Queues the job that looks at a capture's photos for a place, in the caller's transaction. */
+export function enqueuePlace(jobs: JobsService, tx: Prisma.TransactionClient, orgId: string, sessionId: string) {
   return jobs.enqueueWithin(tx, {
     type: CAPTURE_PLACE_JOB,
     reason: 'upload',
@@ -85,7 +84,8 @@ export class CapturePlaceHandler implements JobHandler, OnModuleInit {
     if (!this.ai) return fail('AI_DISABLED');
     if (!userId) return fail('IDENTIFY_FAILED');
 
-    const pictures = await this.evidence.forModel(orgId, capture.photos.map((photo) => photo.evidenceId));
+    const sent = capture.photos.slice(0, MAX_MODEL_PHOTOS);
+    const pictures = await this.evidence.forModel(orgId, sent.map((photo) => photo.evidenceId));
     if (pictures.length === 0) return fail('PHOTO_UNREADABLE');
 
     const client = this.ai.forUser(userId, { orgId, jobId: job.id, feature: CAPTURE_PLACE_FEATURE_ID });

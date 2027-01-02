@@ -18,6 +18,8 @@
     "index.js",
     "index.d.ts",
     "categories.js",
+    "capture.js",
+    "capture.d.ts",
     "categories.d.ts",
     "units.js",
     "units.d.ts",

@@ -102,7 +102,7 @@ describe('identification', () => {
     const capture = await identified();
     const calls = ai.fake.callsTo('responses.create').length;
     const job = await system(w).runAsSystem('migration-tooling', (tx) =>
-      tx.job.findFirstOrThrow({ where: { type: 'capture.identify', subjectId: capture.id } }),
+      tx.job.findFirstOrThrow({ where: { type: 'capture.identify', payload: { path: ['sessionId'], equals: capture.id } } }),
     );
     await handler().process(job);
     expect((await read(capture.id)).proposals).toHaveLength(1);

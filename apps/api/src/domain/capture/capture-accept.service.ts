@@ -1,5 +1,5 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import type { Attributes } from '@app/shared';
+import { MAX_PROPOSALS, type Attributes } from '@app/shared';
 import type { Principal } from '@marinoscar/platform-api/core';
 import type { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -13,14 +13,15 @@ import { PlacesService } from '../places/places.service';
 import { LotsService } from '../stock/lots.service';
 import { MovementsService } from '../stock/movements.service';
 import { stockError } from '../stock/stock.errors';
-import { acceptNotFound, captureError, proposalNotFound, transition } from './capture.errors';
+import { acceptNotFound, captureError, naming, proposalNotFound, transition } from './capture.errors';
 import { CaptureMatching } from './capture.matching';
 import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
 import { LIMITS, lockAcceptKey, lockSession, settleSession } from './capture.scope';
-import { MAX_PROPOSALS, type AcceptInput, type AcceptedItem } from './capture.schemas';
+import type { AcceptInput, AcceptedItem } from './capture.schemas';
 import { trackAsOf } from './capture.view';
+import { MAX_ASSETS } from './identify.map';
 
 const INCLUDE = {
   photos: { include: { photo: { select: { evidenceId: true } } }, orderBy: [{ position: 'asc' }, { photoId: 'asc' }] },
@@ -44,6 +45,16 @@ const requestHashOf = (sessionId: string, { proposalIds, placeId }: AcceptInput)
 
 /** One movement per proposal and accept, within the 80 characters a key may have. */
 const movementKey = (what: string, proposalId: string, acceptId: string) => `${what}:${proposalId}:${acceptId.replaceAll('-', '')}`;
+
+/** What the chosen proposals point at, each once and in order, with the first that names it. */
+function inOrder(found: readonly Proposal[], pointsAt: (proposal: Proposal) => string | null): Array<[string, string]> {
+  const first = new Map<string, string>();
+  for (const proposal of found) {
+    const id = pointsAt(proposal);
+    if (id && !first.has(id)) first.set(id, proposal.id);
+  }
+  return [...first].sort(([a], [b]) => (a < b ? -1 : 1));
+}
 
 /** The fields nobody touched: they are stored as suggested, not as said. */
 function untouched(proposal: Proposal): Set<string> {
@@ -106,8 +117,10 @@ export class CaptureAcceptService {
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
         const placeOf = (proposal: Proposal) => proposal.placeId ?? (input.placeId === undefined ? session.placeId : input.placeId);
         // Products, then places, as everywhere: locked up front and in order, so two accepts never wait on each other.
-        for (const id of [...new Set(found.flatMap((proposal) => proposal.productId ?? []))].sort()) await lockActiveProduct(tx, id);
-        for (const id of [...new Set(found.flatMap((proposal) => placeOf(proposal) ?? []))].sort()) await this.places.lockUsable(tx, id);
+        for (const [id, proposalId] of inOrder(found, (proposal) => proposal.productId)) {
+          await naming(proposalId, () => lockActiveProduct(tx, id));
+        }
+        for (const [id, proposalId] of inOrder(found, placeOf)) await naming(proposalId, () => this.places.lockUsable(tx, id));
 
         const { id: acceptId } = await tx.captureAccept.create({
           data: { orgId, sessionId, idempotencyKey: key, requestHash },
@@ -117,7 +130,9 @@ export class CaptureAcceptService {
         const items: Made[] = [];
         for (const proposal of found) {
           const product = proposal.productId ? known.get(proposal.productId) : undefined;
-          const item = await this.add(principal, tx, acceptId, proposal, placeOf(proposal), trackAsOf(proposal, product));
+          const item = await naming(proposal.id, () =>
+            this.add(principal, tx, acceptId, proposal, placeOf(proposal), trackAsOf(proposal, product)),
+          );
           items.push(item);
           await tx.proposal.update({
             where: { id: proposal.id },
@@ -204,7 +219,7 @@ export class CaptureAcceptService {
   ): Promise<Made> {
     const suggested = untouched(proposal);
     const quantity = proposal.quantity.toNumber();
-    if (kind === 'asset' && !(Number.isInteger(quantity) && quantity <= MAX_PROPOSALS)) {
+    if (kind === 'asset' && !(Number.isInteger(quantity) && quantity <= MAX_ASSETS)) {
       throw captureError('CAPTURE_ASSET_QUANTITY', { proposalId: proposal.id });
     }
     const expiresOn = proposal.expiresOn?.toISOString().slice(0, 10);
