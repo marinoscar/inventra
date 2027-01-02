@@ -6,6 +6,7 @@ import {
   HARNESS_MODEL,
   type AiRuntimeHarness,
 } from '@marinoscar/platform-api/ai/testing';
+import { AI_TARGET_RESOLVER, type AiTargetResolver } from '@marinoscar/platform-api/ai';
 
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
@@ -133,5 +134,15 @@ describe('identification', () => {
     });
     const edited = await call(w, w.home, 'PATCH', `/products/${productId}`, { updatedAt: product.updatedAt, usedFor: 'hang frames' });
     expect(data<{ usedFor: string }>(edited).usedFor).toBe('hang frames');
+  });
+});
+
+describe('the model when none is chosen', () => {
+  // The app's own binding over its real tables: AI is off in this database.
+  it('is resolved by the app, which says so when no model qualifies', async () => {
+    const me = data<{ id: string }>(await call(w, w.home, 'GET', '/auth/me'));
+    const resolver = w.app.get<AiTargetResolver>(AI_TARGET_RESOLVER, { strict: false });
+    const asked = resolver.resolve({ userId: me.id, orgId: w.households.orgIds[0], feature: 'capture_identify', requested: {} });
+    await expect(asked).rejects.toMatchObject({ code: 'AI_MODEL_NOT_ENABLED' });
   });
 });
