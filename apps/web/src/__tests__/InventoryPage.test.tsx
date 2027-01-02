@@ -151,7 +151,7 @@ describe('InventoryPage', () => {
     fireEvent.change(box, { target: { value: 'e26 blub' } });
     fireEvent.keyDown(box, { key: 'Enter' });
 
-    expect(address()).toBe('/inventory/search?q=e26+blub');
+    expect(address()).toBe('/search?q=e26+blub');
   });
 
   it('shows the count, the chips and each thing with where it is and how much', async () => {

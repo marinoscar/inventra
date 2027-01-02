@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-import { PhotoFind } from '../pages/inventory/PhotoFind';
-import type { PhotoMatch, PhotoResult } from '../pages/inventory/searchApi';
+import { PhotoFind } from '../pages/search/PhotoFind';
+import type { PhotoMatch, PhotoResult } from '../pages/search/searchApi';
 import type { PutPart } from '../uploads/uploadObject';
 import { invented, uploadHost } from './uploadFixtures';
 

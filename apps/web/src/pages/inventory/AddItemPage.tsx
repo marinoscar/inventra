@@ -84,7 +84,8 @@ export function AddItemPage() {
   const [kind, setKind] = useState<ItemKind>('stock');
   /** The person picked the kind, so the category no longer sets it. */
   const [kindPicked, setKindPicked] = useState(false);
-  const [name, setName] = useState('');
+  /** Words already typed elsewhere (a search that found nothing). */
+  const [name, setName] = useState(() => (params.get('name') ?? '').slice(0, 200));
   const [categoryId, setCategoryId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [place, setPlace] = useState<PlaceSelection | null>(() => (atPlace ? { propertyId: '', placeId: atPlace } : null));

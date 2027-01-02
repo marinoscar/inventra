@@ -1,7 +1,7 @@
 // `/api/search`, over the platform's client.
 import type { PlatformApiClient } from '@marinoscar/platform-web/core';
 
-import type { InventoryRow } from './api';
+import type { InventoryRow } from '../inventory/api';
 
 export interface SearchResult
   extends Pick<InventoryRow, 'productId' | 'assetId' | 'name' | 'category' | 'totalQuantity' | 'unit' | 'places' | 'unplacedQuantity' | 'picture'> {

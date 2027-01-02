@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-import { SearchPage } from '../pages/inventory/SearchPage';
-import type { SearchList, SearchResult } from '../pages/inventory/searchApi';
+import { SearchPage } from '../pages/search/SearchPage';
+import type { SearchList, SearchResult } from '../pages/search/searchApi';
 
 const result = (name: string, extra: Partial<SearchResult> = {}): SearchResult => ({
   productId: name,
@@ -59,19 +59,19 @@ function show(url: string, responses: Record<string, unknown>, permissions = ['i
 
 describe('SearchPage', () => {
   it('shows exact and related results with what matched, and removes an understood fact', async () => {
-    const asked = show('/inventory/search?q=e26+blub+more+than+5', { 'GET /search?q=e26+blub+more+than+5': found, 'GET /search?q=e26+blub': found });
+    const asked = show('/search?q=e26+blub+more+than+5', { 'GET /search?q=e26+blub+more+than+5': found, 'GET /search?q=e26+blub': found });
     expect(await screen.findByRole('link', { name: /LED bulb/ })).toHaveTextContent('Utility room, Shelf BE26');
-    expect(screen.getByText('2 results for "e26 blub more than 5"')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Best matches' })).toHaveTextContent('1 item');
+    expect(screen.getByText('2 results')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Best matches' })).toContainElement(screen.getAllByLabelText('1 item')[0]!);
     expect(screen.getByRole('region', { name: 'Also related' })).toHaveTextContent('Hallway lamp');
     expect(asked()).toContain('/search?q=e26+blub+more+than+5');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quantity: more than 5' }).querySelector('svg')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove More than 5' }));
     expect(screen.getByTestId('address')).toHaveTextContent('?q=e26+blub');
   });
 
   it('searches on submit, says when nothing matches, and offers what the person may do', async () => {
-    const asked = show('/inventory/search', { 'GET /search?q=gasket': { ...found, items: [], total: 0, exactTotal: 0, understood: [] } }, ['inventory:read']);
+    const asked = show('/search', { 'GET /search?q=gasket': { ...found, items: [], total: 0, exactTotal: 0, understood: [] } }, ['inventory:read']);
     expect(screen.getByText(/Type a name/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Capture it' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search your things' }), { target: { value: 'gasket' } });
@@ -80,9 +80,46 @@ describe('SearchPage', () => {
     expect(asked()).toContain('/search?q=gasket');
   });
 
+  it('offers to capture, add with the words filled in, or ask when nothing matches', async () => {
+    show('/search?q=gasket', { 'GET /search?q=gasket': { ...found, items: [], total: 0, exactTotal: 0, understood: [] } });
+    expect(await screen.findByRole('link', { name: 'Add by hand' })).toHaveAttribute('href', '/inventory/new?name=gasket');
+    expect(screen.getByRole('link', { name: 'Capture it' })).toHaveAttribute('href', '/capture');
+    expect(screen.getByRole('link', { name: 'Ask about it' })).toBeInTheDocument();
+  });
+
+  it('ignores a late answer for older words', async () => {
+    let answerOld: (value: SearchList) => void = () => undefined;
+    show('/search?q=bulb', {
+      'GET /search?q=bulb': () => new Promise<SearchList>((resolve) => (answerOld = resolve)),
+      'GET /search?q=lamp': { ...found, items: [result('Hallway lamp')], total: 1 },
+    });
+    const field = screen.getByRole('searchbox', { name: 'Search your things' });
+    fireEvent.change(field, { target: { value: 'lamp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('link', { name: /Hallway lamp/ })).toBeInTheDocument();
+    await act(async () => answerOld(found));
+    expect(screen.queryByRole('link', { name: /LED bulb/ })).not.toBeInTheDocument();
+  });
+
+  it('works by keyboard alone: Enter searches and the arrows walk the results', async () => {
+    show('/search', { 'GET /search?q=bulb': found });
+    const field = screen.getByRole('searchbox', { name: 'Search your things' });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: 'bulb' } });
+    fireEvent.submit(screen.getByRole('search'));
+    const first = await screen.findByRole('link', { name: /LED bulb/ });
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(screen.getByRole('link', { name: /Hallway lamp/ })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('link', { name: /Hallway lamp/ }), { key: 'ArrowUp' });
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(field).toHaveFocus();
+  });
+
   it('says what failed, with Retry', async () => {
     let failing = true;
-    show('/inventory/search?q=bulb', {
+    show('/search?q=bulb', {
       'GET /search?q=bulb': () => {
         if (failing) throw createTestApiError(500, 'The database is away');
         return found;
@@ -97,7 +134,7 @@ describe('SearchPage', () => {
   it('shows the words first, then what AI understood and added, and says when AI is off', async () => {
     const q = 'GET /search?q=something+for+walls';
     const asked = show(
-      '/inventory/search?q=something+for+walls',
+      '/search?q=something+for+walls',
       { [q]: found, [`${q}&meaning=true`]: { ...found, wanted: 'Fixing to a wall', meaning: 'used' } },
       undefined,
       true,
@@ -105,11 +142,12 @@ describe('SearchPage', () => {
     expect(await screen.findByText('Fixing to a wall')).toBeInTheDocument();
     expect(asked()).toEqual(['/search?q=something+for+walls', '/search?q=something+for+walls&meaning=true']);
     expect(screen.getByRole('button', { name: 'Search by picture' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Have a picture of it/ })).toBeInTheDocument();
   });
 
   it('says in one line that meaning is off', async () => {
     const q = 'GET /search?q=bulb';
-    show('/inventory/search?q=bulb', { [q]: found, [`${q}&meaning=true`]: { ...found, meaning: 'off' } }, undefined, true);
+    show('/search?q=bulb', { [q]: found, [`${q}&meaning=true`]: { ...found, meaning: 'off' } }, undefined, true);
     expect(await screen.findByText(/Search by meaning and picture is off/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /LED bulb/ })).toBeInTheDocument();
   });
