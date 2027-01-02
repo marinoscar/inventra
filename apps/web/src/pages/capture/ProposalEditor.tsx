@@ -1,10 +1,9 @@
-import { Box, Button, FormHelperText, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
+import { Box, Button, FormHelperText, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { CATEGORIES } from '@app/shared';
 
 import { CategoryFields } from '../inventory/CategoryFields';
 import { categoryOf, type FieldErrors } from '../inventory/itemApi';
+import { ExtraDetailsFields } from '../properties/ExtraDetailsFields';
 import { PlacePicker } from '../properties/PlacePicker';
 import type { Proposal } from './api';
 import type { Draft } from './draft';
@@ -87,26 +86,7 @@ export function ProposalEditor({ proposal, draft, onChange, errors, places, with
           {text('looks', 'Looks like', 500)}
           {text('alsoCalled', 'Also called (separate with commas)', 1600)}
           {text('labelText', 'Text on the label', 1000, { multiline: true })}
-          {draft.extraDetails.map((detail, index) => (
-            <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              {(['label', 'value'] as const).map((key) => (
-                <TextField
-                  key={key}
-                  label={key === 'label' ? `Detail ${index + 1}` : `Value ${index + 1}`}
-                  value={detail[key]}
-                  onChange={(event) => set({ extraDetails: draft.extraDetails.map((each, i) => (i === index ? { ...each, [key]: event.target.value } : each)) })}
-                  fullWidth
-                />
-              ))}
-              <IconButton aria-label={`Remove detail ${index + 1}`} onClick={() => set({ extraDetails: draft.extraDetails.filter((_, i) => i !== index) })} sx={{ width: 44, height: 44 }}>
-                <CloseIcon />
-              </IconButton>
-            </Stack>
-          ))}
-          {errors.extraDetails && <FormHelperText error>{errors.extraDetails}</FormHelperText>}
-          <Button color="inherit" startIcon={<AddIcon />} onClick={() => set({ extraDetails: [...draft.extraDetails, { label: '', value: '' }] })} sx={{ minHeight: 44, alignSelf: 'flex-start' }}>
-            Add a detail
-          </Button>
+          <ExtraDetailsFields rows={draft.extraDetails} onChange={(extraDetails) => set({ extraDetails })} error={errors.extraDetails} />
         </>
       )}
 

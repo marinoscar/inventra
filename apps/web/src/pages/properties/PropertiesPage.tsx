@@ -16,6 +16,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
+import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -87,6 +88,8 @@ function Missing({ what, to }: { what: string; to: string }) {
 export function PropertiesPage() {
   const { api, viewer } = usePlatformHost();
   const canWrite = viewer.hasPermission('places:write');
+  // A place from a photo needs the camera's permissions as well.
+  const canPhotograph = canWrite && viewer.hasPermission('capture:use') && viewer.hasPermission('inventory:write');
   const { propertyId, placeId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -262,12 +265,13 @@ export function PropertiesPage() {
       )}
       {dialog?.type === 'rename' && (
         <PlaceDialog
-          title={`Rename ${dialog.place.name}`}
+          title={`Edit ${dialog.place.name}`}
           submitLabel="Save"
-          initial={{ name: dialog.place.name, kind: dialog.place.kind }}
+          withDetails
+          initial={{ name: dialog.place.name, kind: dialog.place.kind, description: dialog.place.description, extraDetails: dialog.place.extraDetails }}
           onClose={() => setDialog(null)}
-          onSubmit={async ({ name, kind }) => {
-            await client.updatePlace(api, dialog.place.id, { name, kind });
+          onSubmit={async ({ name, kind, description, extraDetails }) => {
+            await client.updatePlace(api, dialog.place.id, { name, kind, description, extraDetails });
             await closeAndReload();
           }}
         />
@@ -369,6 +373,7 @@ export function PropertiesPage() {
       ancestors={lineage(index, place.id).slice(0, -1)}
       archived={propertyArchived || archivedIds.has(place.id)}
       canWrite={canWrite}
+      canPhotograph={canPhotograph}
       actions={placeActions}
       headingLevel={isPhone ? 1 : 2}
     />
@@ -415,6 +420,18 @@ export function PropertiesPage() {
         {all.length > 0 && (
           <Button variant="outlined" startIcon={<PrintOutlinedIcon />} component={RouterLink} to={labelsUrl(property.id, place?.id)} sx={action}>
             Print place labels
+          </Button>
+        )}
+        {canPhotograph && !propertyArchived && (
+          <Button
+            variant="outlined"
+            startIcon={<PhotoCameraOutlinedIcon />}
+            component={RouterLink}
+            to="/capture?purpose=place"
+            state={{ propertyId: property.id }}
+            sx={action}
+          >
+            Add a place from a photo
           </Button>
         )}
         {canWrite && !propertyArchived && (

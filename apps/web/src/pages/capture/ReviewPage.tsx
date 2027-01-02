@@ -19,6 +19,7 @@ import {
   rejectProposal,
   retryCapture,
   setCapturePlace,
+  setCapturePurpose,
   undoAccept,
   updateProposal,
   type Capture,
@@ -29,6 +30,7 @@ import { Tag } from './Chip';
 import { count, failureText, isOpen, needsYou, placeOf } from './display';
 import { draftOf, hasChanges, patchOf, type Draft } from './draft';
 import { PhotoWithBoxes } from './PhotoWithBoxes';
+import { PlaceReview } from './PlaceReview';
 import { CategorySelect, PlaceOverride, ProposalEditor, QuantityInput } from './ProposalEditor';
 import { ProposalRow } from './ProposalRow';
 import { QuestionCard } from './QuestionCard';
@@ -304,8 +306,28 @@ function Review({ id }: { id: string }) {
     </Stack>
   );
 
+  // The photos look like a place: the person may record them as one instead.
+  const offerPlace =
+    capture.purpose === 'items' &&
+    capture.suggestedPurpose === 'place' &&
+    viewer.hasPermission('places:write') &&
+    !capture.accepts.some((accept) => !accept.undoneAt);
+
   const alerts = (
-    <Box sx={{ mb: failure || notice ? 2 : 0 }}>
+    <Box sx={{ mb: failure || notice || offerPlace ? 2 : 0 }}>
+      {offerPlace && (
+        <Alert
+          severity="info"
+          sx={{ mb: failure || notice ? 2 : 0, flexWrap: 'wrap' }}
+          action={
+            <Button color="inherit" variant="outlined" disabled={busy} onClick={() => void run(() => setCapturePurpose(api, id, 'place'))} sx={action}>
+              Record this as a place
+            </Button>
+          }
+        >
+          This looks like a room or a piece of storage.
+        </Alert>
+      )}
       {failure && <Alert severity="error">{failure}</Alert>}
       <Box role="status">{notice && <Alert severity="success" icon={false} role="presentation">{notice}</Alert>}</Box>
     </Box>
@@ -342,7 +364,7 @@ function Review({ id }: { id: string }) {
     <Box>
       <PhotoWithBoxes
         photo={photo}
-        proposals={open.filter((each) => each.photoId === photo.id)}
+        proposals={capture.purpose === 'place' ? [] : open.filter((each) => each.photoId === photo.id)}
         selectedId={selected}
         onSelect={choose}
         alt={photoAlt(capture.photos.indexOf(photo) + 1)}
@@ -356,7 +378,7 @@ function Review({ id }: { id: string }) {
   if (capture.status === 'processing') {
     return (
       <Shell>
-        {header('Capture')}
+        {header(capture.purpose === 'place' ? 'New place' : 'Capture')}
         <Paper variant="outlined" sx={{ ...card, textAlign: 'center', mb: 2 }}>
           <Stack spacing={2} sx={{ alignItems: 'center' }} role="status">
             <CircularProgress aria-label="Working" />
@@ -367,6 +389,14 @@ function Review({ id }: { id: string }) {
           </Stack>
         </Paper>
         {picture}
+      </Shell>
+    );
+  }
+
+  if (capture.purpose === 'place') {
+    return (
+      <Shell>
+        <PlaceReview capture={capture} places={places} phone={phone} onChange={show} />
       </Shell>
     );
   }
@@ -398,6 +428,7 @@ function Review({ id }: { id: string }) {
         <Typography color="text.secondary" sx={{ mb: 2 }}>
           Try again with more light or a closer view, or add it by hand.
         </Typography>
+        {alerts}
         <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', mb: 2 }}>
           {retake}
           {byHand}

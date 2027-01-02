@@ -6,10 +6,43 @@ import type { Attributes } from '@app/shared';
 import type { PictureData } from '../../pictures/api';
 import type { Rect } from '../../pictures/framing';
 import type { PlaceRef } from '../inventory/itemApi';
+import type { PlaceKind } from '../properties/api';
 
 export type CaptureStatus = 'processing' | 'ready' | 'done' | 'failed';
 export type ProposalStatus = 'ready' | 'needs_answer' | 'accepted' | 'rejected';
 export type TrackAs = 'stock' | 'asset';
+export type CapturePurpose = 'items' | 'place';
+
+/** What was seen of a place, and where it would go. All of it a suggestion. */
+export interface PlaceSuggestion {
+  names: Array<{ name: string; existing: PlaceRef | null }>;
+  kind: PlaceKind;
+  description: string | null;
+  extraDetails: ExtraDetail[];
+  insideOf: string | null;
+  inside: { propertyId: string; propertyName: string; parentId: string | null; path: string[] } | null;
+  /** Numbered on the first photo in this order, from 1. */
+  storageSpots: Array<{ name: string; kind: PlaceKind; box: Rect | null }>;
+}
+
+export interface AcceptPlaceInput {
+  existingPlaceId?: string;
+  propertyId?: string;
+  parentId?: string | null;
+  name?: string;
+  kind?: PlaceKind;
+  description?: string | null;
+  extraDetails?: ExtraDetail[];
+  spots: Array<{ name: string; kind: PlaceKind }>;
+  createAnyway?: boolean;
+}
+
+export interface AcceptedPlace {
+  placeId: string;
+  /** False: the photo was added to a place that was there. */
+  createdPlace: boolean;
+  spots: Array<{ placeId: string; name: string; created: boolean }>;
+}
 
 export interface Question {
   text: string;
@@ -71,6 +104,9 @@ export interface CapturePhoto {
 
 export interface Capture {
   id: string;
+  purpose: CapturePurpose;
+  suggestedPurpose: CapturePurpose | null;
+  placeSuggestion: PlaceSuggestion | null;
   status: CaptureStatus;
   failureCode: string | null;
   placeId: string | null;
@@ -78,7 +114,7 @@ export interface Capture {
   createdAt: string;
   photos: CapturePhoto[];
   proposals: Proposal[];
-  accepts: Array<{ id: string; proposalIds: string[]; createdAt: string; undoneAt: string | null }>;
+  accepts: Array<{ id: string; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
 }
 
 /** What `PATCH /proposals/:id` takes: any value, and the answer to its question. */
@@ -104,11 +140,14 @@ export interface ProposalPatch {
 
 const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 
-export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string }) =>
+export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose }) =>
   api.post<Capture>('/captures', input);
 export const listCaptures = (api: PlatformApiClient) => api.get<{ items: Capture[] }>('/captures?pageSize=10');
 export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id));
 export const setCapturePlace = (api: PlatformApiClient, id: string, placeId: string | null) => api.patch<Capture>(path(id), { placeId });
+export const setCapturePurpose = (api: PlatformApiClient, id: string, purpose: CapturePurpose) => api.patch<Capture>(path(id), { purpose });
+export const acceptPlace = (api: PlatformApiClient, id: string, input: AcceptPlaceInput, key: string) =>
+  api.post<{ accept: AcceptedPlace & { id: string }; capture: Capture }>(`${path(id)}/accept-place`, input, { headers: { 'Idempotency-Key': key } });
 export const retryCapture = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/retry`);
 export const acceptProposals = (api: PlatformApiClient, id: string, input: { proposalIds: string[]; placeId?: string | null }, key: string) =>
   api.post<{ accept: { id: string; items: Array<{ proposalId: string }> }; capture: Capture }>(`${path(id)}/accept`, input, {

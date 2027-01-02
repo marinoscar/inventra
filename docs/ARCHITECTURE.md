@@ -56,7 +56,7 @@ A capture has a purpose, `items` or `place`. A place capture runs `capture.place
 
 Deleting a photo deletes the capture's rows for it, and what was read from it with them.
 
-The web screens are `/capture` (photos and where they go) and `/capture/:id` (review), in `apps/web/src/pages/capture/`. They hold no state of their own beyond a form being typed: the review polls while the capture is `processing`, and every correction, answer, accept and undo is a call. "Where it goes" is matched by name in the browser against the places it may list, so it works with AI off.
+The web screens are `/capture` (photos and where they go) and `/capture/:id` (review), in `apps/web/src/pages/capture/`. They hold no state of their own beyond a form being typed: the review polls while the capture is `processing`, and every correction, answer, accept and undo is a call. "Where it goes" is matched by name in the browser against the places it may list, so it works with AI off. A place capture starts from Properties ("Add a place from a photo", `/capture?purpose=place`) or from the choice on Capture, and `/capture/:id` then shows the new place to name, with the ticked spots; with AI off the photo is kept and the name is typed. A place's description and extra details are shown and edited on its Properties screen.
 
 ## Where AI stops
 

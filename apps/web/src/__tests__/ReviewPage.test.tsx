@@ -35,7 +35,7 @@ const accepted = (over: Partial<Capture> = {}) =>
       { ...batteries, status: 'accepted', accepted: { acceptId: 'a1', productId: 'aa', assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } },
       bulb,
     ],
-    accepts: [{ id: 'a1', proposalIds: ['p1', 'p3'], createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }],
+    accepts: [{ id: 'a1', proposalIds: ['p1', 'p3'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }],
     ...over,
   });
 

@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material';
 
-import { NAME_MAX_LENGTH, PLACE_KINDS, type PlaceKind } from './api';
+import { DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, PLACE_KINDS, type PlaceKind } from './api';
 import { errorMessage } from './errors';
+import { ExtraDetailsFields, filledDetails, type ExtraDetail } from './ExtraDetailsFields';
 
 export interface PlaceValues {
   name: string;
   kind: PlaceKind;
   /** The chosen "Inside" option; only meaningful with `parents`. */
   parent: string;
+  /** Only with `withDetails`. */
+  description: string | null;
+  extraDetails: ExtraDetail[];
 }
 
 export interface PlaceDialogProps {
@@ -18,15 +22,19 @@ export interface PlaceDialogProps {
   /** Where the new place goes, when the person may choose it. */
   parents?: readonly { value: string; label: string }[];
   /** Rejects to keep the dialog open with the reason. */
+  /** Also edit the description and extra details. */
+  withDetails?: boolean;
   onSubmit: (values: PlaceValues) => Promise<void>;
   onClose: () => void;
 }
 
 /** Add or rename one place. Mounted only while open. */
-export function PlaceDialog({ title, submitLabel, initial, parents, onSubmit, onClose }: PlaceDialogProps) {
+export function PlaceDialog({ title, submitLabel, initial, parents, withDetails, onSubmit, onClose }: PlaceDialogProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState<PlaceKind>(initial?.kind ?? 'room');
   const [parent, setParent] = useState(initial?.parent ?? parents?.[0]?.value ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [extraDetails, setExtraDetails] = useState<ExtraDetail[]>(initial?.extraDetails ?? []);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -38,7 +46,7 @@ export function PlaceDialog({ title, submitLabel, initial, parents, onSubmit, on
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ name: name.trim(), kind, parent });
+      await onSubmit({ name: name.trim(), kind, parent, description: description.trim() || null, extraDetails: filledDetails(extraDetails) });
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);
@@ -75,6 +83,19 @@ export function PlaceDialog({ title, submitLabel, initial, parents, onSubmit, on
                   </MenuItem>
                 ))}
               </TextField>
+            )}
+            {withDetails && (
+              <>
+                <TextField
+                  label="Description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  multiline
+                  minRows={2}
+                  slotProps={{ htmlInput: { maxLength: DESCRIPTION_MAX_LENGTH } }}
+                />
+                <ExtraDetailsFields rows={extraDetails} onChange={setExtraDetails} />
+              </>
             )}
           </Stack>
         </DialogContent>

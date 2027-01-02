@@ -1,5 +1,7 @@
 import type { PlatformApiClient } from '@marinoscar/platform-web/core';
 
+import type { ExtraDetail } from './ExtraDetailsFields';
+
 // The places API as this app calls it. The API decides every rule; this file only
 // names the routes and the shapes.
 
@@ -26,6 +28,8 @@ export interface Place {
   name: string;
   kind: PlaceKind;
   sortOrder: number;
+  description: string | null;
+  extraDetails: ExtraDetail[];
   archivedAt: string | null;
   labelCode: string;
   depth: number;
@@ -55,6 +59,7 @@ export const PLACE_KINDS: Record<PlaceKind, string> = {
 };
 
 export const NAME_MAX_LENGTH = 120;
+export const DESCRIPTION_MAX_LENGTH = 500;
 
 /** Every property, all pages: the active ones, or (`archived`) only the archived ones. */
 export async function listProperties(api: PlatformApiClient, archived = false): Promise<Property[]> {
@@ -95,7 +100,7 @@ export interface PlaceInput {
 }
 
 export const createPlace = (api: PlatformApiClient, input: PlaceInput) => api.post<Place>('/places', input);
-export const updatePlace = (api: PlatformApiClient, id: string, input: { name: string; kind: PlaceKind }) =>
+export const updatePlace = (api: PlatformApiClient, id: string, input: { name: string; kind: PlaceKind; description?: string | null; extraDetails?: ExtraDetail[] }) =>
   api.patch<Place>(`/places/${id}`, input);
 export const movePlace = (api: PlatformApiClient, id: string, target: { parentId: string | null; propertyId: string }) =>
   api.post<Place>(`/places/${id}/move`, target);

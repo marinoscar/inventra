@@ -41,7 +41,9 @@ function open({ permissions = ['inventory:read', 'inventory:write'], answers = {
               <PlaceEvidence
                 archived={false}
                 onChanged={() => {}}
-                place={{ id: 'p1', propertyId: 'h', parentId: null, name: 'Attic', kind: 'room', sortOrder: 0, archivedAt: null, labelCode: 'x', depth: 1, path: ['Attic'], contents: { places: 0, lots: 0, assets: 0 } }}
+                place={{ id: 'p1', propertyId: 'h', parentId: null, name: 'Attic', kind: 'room', sortOrder: 0, description: null,
+  extraDetails: [],
+  archivedAt: null, labelCode: 'x', depth: 1, path: ['Attic'], contents: { places: 0, lots: 0, assets: 0 } }}
               />
             }
           />
