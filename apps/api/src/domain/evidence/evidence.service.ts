@@ -338,6 +338,14 @@ export class EvidenceService {
     return new Map(rows.map((row) => [row.id, { mimeType: row.mimeType, picture: pictures.get(row.id) ?? null }]));
   }
 
+  /** For another context, in its transaction: the products and assets these files are already proof of. */
+  itemsShownBy(tx: Prisma.TransactionClient, evidenceIds: readonly string[]) {
+    return tx.evidenceLink.findMany({
+      where: { evidenceId: { in: [...evidenceIds] }, OR: [{ productId: { not: null } }, { assetId: { not: null } }] },
+      select: { evidenceId: true, productId: true, assetId: true },
+    });
+  }
+
   /**
    * For a job of another context that sends a photo to a model: the largest
    * small version (the right way up, no metadata), made from the original when

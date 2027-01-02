@@ -18,8 +18,13 @@ export const PROPOSAL_TRANSITIONS = {
   withdraw: { needs_answer: 'ready' },
   accept: { ready: 'accepted' },
   reject: { ready: 'rejected', needs_answer: 'rejected' },
-  /** Undoing an accept brings it back for review. A rejection is final. */
-  undo: { accepted: 'ready' },
+  /** Already here: the photos are kept, or the count is set, without an `accept`. */
+  keep: { ready: 'accepted', needs_answer: 'accepted' },
+  /**
+   * Undo brings back what a command with an accept record closed (an accept, or
+   * "Leave it", which rejects). A plain rejection has no record, so it is final.
+   */
+  undo: { accepted: 'ready', rejected: 'ready' },
 } as const satisfies Record<string, Partial<Record<ProposalStatus, ProposalStatus>>>;
 
 export type ProposalAction = keyof typeof PROPOSAL_TRANSITIONS;

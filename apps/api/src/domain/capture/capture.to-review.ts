@@ -6,6 +6,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
+import { CaptureMatching } from './capture.matching';
+import { CapturePresence } from './capture.presence';
 import { CaptureRecovery } from './capture.recovery';
 import { REVIEW_SECTIONS, type ReviewSection, type ToReviewItem, type ToReviewQuery } from './capture.schemas';
 import { LIMITS, lockSession } from './capture.scope';
@@ -30,6 +32,8 @@ export class CaptureToReview {
     private readonly places: PlacesService,
     private readonly recovery: CaptureRecovery,
     private readonly evidence: EvidenceService,
+    private readonly matching: CaptureMatching,
+    private readonly presence: CapturePresence,
   ) {}
 
   async list(principal: Principal, query: ToReviewQuery) {
@@ -40,6 +44,7 @@ export class CaptureToReview {
         let found = await this.page(tx, query);
         // One whose job is gone is failed before it is shown, and then belongs elsewhere.
         if (await this.repair(tx, found.sessions)) found = await this.page(tx, query);
+        await this.catchUp(tx, found.sessions);
         return { ...found, ...(await this.details(tx, found.sessions)) };
       },
       undefined,
@@ -63,6 +68,7 @@ export class CaptureToReview {
           : failedGroups.length
             ? { photos: failedGroups.reduce((sum, group) => sum + photosIn(group.id), 0), code: failedGroups[0]!.failureCode }
             : { photos: photos.length, code: session.failureCode };
+      const here = read.alreadyHere.get(session.id) ?? [];
       return {
         id: session.id,
         section: session.section,
@@ -76,7 +82,8 @@ export class CaptureToReview {
         counts: {
           total,
           open: OPEN_STATUSES.reduce((sum, status) => sum + count(status), 0),
-          ready: count('ready'),
+          ready: count('ready') - here.filter((status) => status === 'ready').length,
+          alreadyHere: here.length,
           questions: count('needs_answer'),
           accepted: count('accepted'),
         },
@@ -129,6 +136,31 @@ export class CaptureToReview {
     return lost.length > 0;
   }
 
+  /** As when a capture is opened, so that the numbers agree: see `CaptureReader.repair`. */
+  private async catchUp(tx: Tx, sessions: readonly Session[]): Promise<void> {
+    const placed = sessions.filter((session) => session.purpose === 'items' && session.placeId).map((session) => session.id);
+    if (!placed.length) return;
+    const behind = await this.matching.behind(tx, { sessionId: { in: placed } });
+    for (const id of [...new Set(behind.map((row) => row.sessionId))].sort()) {
+      await lockSession(tx, id);
+      await this.matching.catchUp(tx, { sessionId: id });
+    }
+  }
+
+  /** The statuses of the open proposals that are already here, per capture. */
+  private async alreadyHere(tx: Tx, sessions: readonly Session[]): Promise<Map<string, string[]>> {
+    const placeOf = new Map(sessions.filter((session) => session.purpose === 'items').map((session) => [session.id, session.placeId]));
+    const proposals = await tx.proposal.findMany({
+      where: { sessionId: { in: [...placeOf.keys()].filter((id) => placeOf.get(id)) }, status: { in: [...OPEN_STATUSES] } },
+    });
+    const standings = await this.presence.read(
+      tx,
+      proposals.map((proposal) => ({ proposal, capturePlaceId: placeOf.get(proposal.sessionId) ?? null })),
+    );
+    const here = proposals.filter((proposal) => standings.get(proposal.id)?.alreadyHere);
+    return new Map([...bySession(here)].map(([id, rows]) => [id, rows.map((row) => row.status)]));
+  }
+
   private async details(tx: Tx, sessions: readonly Session[]) {
     const where = { sessionId: { in: sessions.map((session) => session.id) } };
     const groups = await tx.captureGroup.findMany({ where, orderBy: { position: 'asc' }, select: { id: true, sessionId: true, status: true, failureCode: true } });
@@ -154,6 +186,7 @@ export class CaptureToReview {
       counts,
       titles: new Map(first.map((proposal) => [proposal.sessionId, proposal.name])),
       places,
+      alreadyHere: await this.alreadyHere(tx, sessions),
     };
   }
 }

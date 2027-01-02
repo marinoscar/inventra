@@ -24,6 +24,9 @@ export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 export const TRACK_AS = ['stock', 'asset'] as const;
 export const MATCH_OUTCOMES = ['match', 'likely', 'possible', 'none'] as const;
 export const MATCH_RULES = ['barcode', 'model', 'attributes', 'name'] as const;
+/** What a person does with something that is already here. */
+export const ALREADY_HERE_ACTIONS = ['keep_photos', 'another', 'set_count', 'add_more', 'leave'] as const;
+export type AlreadyHereAction = (typeof ALREADY_HERE_ACTIONS)[number];
 
 const attributes = z
   .record(z.string().min(1).max(64), z.union([z.string().max(300), z.number(), z.boolean()]))
@@ -228,6 +231,8 @@ export const acceptSchema = z.strictObject({
   placeId: id.nullable().optional(),
 });
 
+export const alreadyHereSchema = z.strictObject({ action: z.enum(ALREADY_HERE_ACTIONS) });
+
 /** One change to many proposals: where they go, what they are, or "do not add". */
 export const bulkSchema = z.strictObject({
   proposalIds: chosenProposals,
@@ -245,6 +250,8 @@ export const toReviewQuerySchema = z.object({
   placeId: id.optional(),
 });
 
+export type AlreadyHereInput = z.infer<typeof alreadyHereSchema>;
+export class AlreadyHereDto extends createZodDto(alreadyHereSchema) {}
 export type BulkInput = z.infer<typeof bulkSchema>;
 export type ToReviewQuery = z.infer<typeof toReviewQuerySchema>;
 export type CreateCaptureInput = z.infer<typeof createCaptureSchema>;
@@ -348,6 +355,15 @@ export const proposalViewSchema = z.object({
   productId: z.uuid().nullable(),
   product: z.object({ id: z.uuid(), name: z.string(), held: z.number(), archived: z.boolean() }).nullable(),
   question: questionViewSchema.nullable(),
+  /**
+   * The product is recorded in the capture's place or inside it (for a proposal
+   * sent outside it: in its own). `held` is what is there, `seen` what the photos show.
+   */
+  alreadyHere: z
+    .object({ productId: z.uuid(), productName: z.string(), held: z.number(), counted: z.boolean(), seen: z.number() })
+    .nullable(),
+  /** The same product outside that place; 0 when none. */
+  heldElsewhere: z.number(),
   /** A label photo being read, or that could not be. */
   labelReading: z.enum(['reading', 'failed']).nullable(),
   /** The fields a person changed; `attributes.<key>` for one attribute. */
@@ -413,6 +429,8 @@ export const captureViewSchema = z.object({
   accepts: z.array(
     z.object({
       id: z.uuid(),
+      /** What was done with something already here; null: an add. */
+      action: z.enum(ALREADY_HERE_ACTIONS).nullable(),
       proposalIds: z.array(z.uuid()),
       /** Set when it saved a place. */
       placeId: z.uuid().nullable(),
@@ -440,7 +458,9 @@ export const toReviewItemSchema = z.object({
   counts: z.object({
     total: z.number().int(),
     open: z.number().int(),
+    /** Without the ones already here. */
     ready: z.number().int(),
+    alreadyHere: z.number().int(),
     questions: z.number().int(),
     accepted: z.number().int(),
   }),

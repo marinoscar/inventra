@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { Attributes } from '@app/shared';
 import { Prisma } from '@prisma/client';
 
+import { AssetsService } from '../catalog/assets.service';
 import { ProductsService } from '../catalog/products.service';
+import { EvidenceService } from '../evidence/evidence.service';
 import { transition } from './capture.errors';
 import type { Match, Question } from './capture.schemas';
 import { isMatchQuestion, matchQuestion, matchThing, proposedProduct, thingKey, type MatchSubject } from './matcher';
@@ -11,10 +13,15 @@ import { OPEN_STATUSES } from './proposal-state';
 type Tx = Prisma.TransactionClient;
 type Row = Prisma.ProposalGetPayload<object>;
 
-const subjectOf = (row: Row): MatchSubject => ({
+/** With the stored photos of each proposal, which matching reads. */
+const SEEN = { photos: { select: { photo: { select: { evidenceId: true } } } } } satisfies Prisma.ProposalInclude;
+type SeenRow = Prisma.ProposalGetPayload<{ include: typeof SEEN }>;
+
+const subjectOf = (row: Row & { photos?: SeenRow['photos'] }): MatchSubject => ({
   ...row,
   attributes: row.attributes as Attributes,
   extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
+  seenOn: row.photos?.map((each) => each.photo.evidenceId) ?? [],
 });
 
 const pointsAt = (row: Row): string[] => [
@@ -29,27 +36,75 @@ const pointsAt = (row: Row): string[] => [
  */
 @Injectable()
 export class CaptureMatching {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly assets: AssetsService,
+    private readonly evidence: EvidenceService,
+  ) {}
+
+  /** The household's products, each with which of these photos are already proof of it. */
+  private async candidates(tx: Tx, rows: readonly SeenRow[]) {
+    const evidenceIds = [...new Set(rows.flatMap((row) => row.photos.map((each) => each.photo.evidenceId)))];
+    const links = evidenceIds.length ? await this.evidence.itemsShownBy(tx, evidenceIds) : [];
+    const assetIds = links.flatMap((link) => link.assetId ?? []);
+    const ofAsset = assetIds.length ? await this.assets.productsOf(tx, assetIds) : new Map<string, string>();
+    const shown = new Map<string, Set<string>>();
+    for (const link of links) {
+      const productId = link.productId ?? ofAsset.get(link.assetId!);
+      if (productId) shown.set(productId, (shown.get(productId) ?? new Set()).add(link.evidenceId));
+    }
+    return (await this.products.matchCandidates(tx)).map((product) => ({ ...product, shownIn: shown.get(product.id) }));
+  }
+
+  private rejections(tx: Tx, rows: readonly SeenRow[]) {
+    return tx.matchRejection.findMany({
+      where: { OR: [{ proposalId: { in: rows.map((row) => row.id) } }, { thingKey: { in: rows.map((row) => thingKey(subjectOf(row))) } }] },
+    });
+  }
+
+  private match(row: SeenRow, candidates: Awaited<ReturnType<CaptureMatching['candidates']>>, rejections: Awaited<ReturnType<CaptureMatching['rejections']>>) {
+    const subject = subjectOf(row);
+    const key = thingKey(subject);
+    const rejected = new Set(rejections.filter((each) => each.proposalId === row.id || each.thingKey === key).map((each) => each.productId));
+    return matchThing(subject, candidates, rejected);
+  }
+
+  /**
+   * The open proposals matched to nothing that something added since now fits
+   * (someone else added it, or the same photos were accepted before). They are
+   * to be matched again with `run`. A person's choice is left alone. Constant
+   * queries, whatever the number of proposals.
+   */
+  async behind(tx: Tx, where: Prisma.ProposalWhereInput): Promise<Array<{ id: string; sessionId: string }>> {
+    const rows = (
+      await tx.proposal.findMany({ where: { AND: [where, { status: { in: [...OPEN_STATUSES] }, productId: null }] }, include: SEEN })
+    ).filter((row) => !row.editedFields.includes('productId') && !isMatchQuestion(row.question as Question | null));
+    if (rows.length === 0) return [];
+    const candidates = await this.candidates(tx, rows);
+    const rejections = await this.rejections(tx, rows);
+    return rows
+      .filter((row) => proposedProduct(this.match(row, candidates, rejections)) !== null)
+      .map(({ id, sessionId }) => ({ id, sessionId }));
+  }
+
+  /** `behind`, matched again. The captures must be locked. */
+  async catchUp(tx: Tx, where: Prisma.ProposalWhereInput): Promise<void> {
+    const ids = (await this.behind(tx, where)).map((row) => row.id);
+    if (ids.length) await this.run(tx, { id: { in: ids } });
+  }
 
   /**
    * Writes `match` on the open proposals, the product when exactly one fits (never
    * over the person's own choice), and the question when several do.
    */
   async run(tx: Tx, where: Prisma.ProposalWhereInput, { ask = true }: { ask?: boolean } = {}): Promise<void> {
-    const rows = await tx.proposal.findMany({ where: { ...where, status: { in: [...OPEN_STATUSES] } }, orderBy: { position: 'asc' } });
+    const rows = await tx.proposal.findMany({ where: { ...where, status: { in: [...OPEN_STATUSES] } }, include: SEEN, orderBy: { position: 'asc' } });
     if (rows.length === 0) return;
-    const candidates = await this.products.matchCandidates(tx);
-    const rejections = await tx.matchRejection.findMany({
-      where: { OR: [{ proposalId: { in: rows.map((row) => row.id) } }, { thingKey: { in: rows.map((row) => thingKey(subjectOf(row))) } }] },
-    });
+    const candidates = await this.candidates(tx, rows);
+    const rejections = await this.rejections(tx, rows);
 
     for (const row of rows) {
-      const subject = subjectOf(row);
-      const key = thingKey(subject);
-      const rejected = new Set(
-        rejections.filter((each) => each.proposalId === row.id || each.thingKey === key).map((each) => each.productId),
-      );
-      const match = matchThing(subject, candidates, rejected);
+      const match = this.match(row, candidates, rejections);
       const chosen = row.editedFields.includes('productId');
       const asked = row.question as Question | null;
       const data: Prisma.ProposalUncheckedUpdateInput = { match };

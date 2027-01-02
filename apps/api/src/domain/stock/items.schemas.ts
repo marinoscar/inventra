@@ -47,6 +47,20 @@ export const createItemSchema = z
     }
   });
 
+/** What `POST /api/inventory/items` answered, sent back to take it back. */
+export const undoItemSchema = z
+  .strictObject({
+    productId: id,
+    lotId: id.nullable().optional(),
+    movementId: id.nullable().optional(),
+    assetId: id.nullable().optional(),
+    createdProduct: z.boolean(),
+  })
+  .refine((body) => !body.movementId !== !body.assetId, { message: 'Give movementId or assetId', path: ['movementId'] });
+
+export type UndoItemInput = z.infer<typeof undoItemSchema>;
+export class UndoItemDto extends createZodDto(undoItemSchema) {}
+
 export type CreateItemInput = z.infer<typeof createItemSchema>;
 
 export class CreateItemDto extends createZodDto(createItemSchema) {}
