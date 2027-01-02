@@ -180,7 +180,7 @@ export class CaptureAcceptService {
         if (!Array.isArray(accept.result)) throw captureError('CAPTURE_STATE');
         if (accept.undoneAt) return;
         const items = (accept.result as unknown as Made[]).slice(0, MAX_PROPOSALS);
-        await this.evidence.removeLinks(principal, await this.ownLinks(tx, acceptId, items), tx);
+        await this.evidence.removeLinks(principal, await this.ownLinks(tx, sessionId, acceptId, items), tx);
         for (const item of [...items].reverse()) await this.takeBack(principal, tx, acceptId, item);
         await tx.captureAccept.update({ where: { id: acceptId }, data: { undoneAt: new Date() } });
         const proposals = await tx.proposal.findMany({ where: { acceptId, status: 'accepted' }, select: { id: true, status: true } });
@@ -295,23 +295,28 @@ export class CaptureAcceptService {
    * The links this undo removes: those an accept made (this one, or an earlier
    * one already undone) that no other standing accept relies on. A link a person
    * added by hand is no accept's, and stays.
+   *
+   * Only a capture holding one of the same stored photos can rely on one, so
+   * those accepts are read once and the rest is worked out here.
    */
-  private async ownLinks(tx: Tx, acceptId: string, items: Made[]): Promise<string[]> {
-    const own: string[] = [];
-    for (const linkId of new Set(linksOf(items))) {
-      // Read through the same household as everything here (row-level security).
-      const others = await tx.captureAccept.findMany({
-        where: {
-          id: { not: acceptId },
-          OR: [{ result: { array_contains: [{ linkIds: [linkId] }] } }, { result: { array_contains: [{ usedLinkIds: [linkId] }] } }],
-        },
-        select: { result: true, undoneAt: true },
-      });
-      if (others.some((other) => other.undoneAt === null)) continue;
-      const made = (list: Made[]) => list.some((item) => item.linkIds?.includes(linkId));
-      if (made(items) || others.some((other) => made(other.result as unknown as Made[]))) own.push(linkId);
+  private async ownLinks(tx: Tx, sessionId: string, acceptId: string, items: Made[]): Promise<string[]> {
+    const linkIds = [...new Set(linksOf(items))];
+    if (linkIds.length === 0) return [];
+    const photos = await tx.capturePhoto.findMany({ where: { sessionId }, select: { evidenceId: true } });
+    const others = await tx.captureAccept.findMany({
+      where: { id: { not: acceptId }, session: { photos: { some: { evidenceId: { in: photos.map((photo) => photo.evidenceId) } } } } },
+      select: { result: true, undoneAt: true },
+    });
+    const relied = new Set<string>();
+    const made = new Set(items.flatMap((item) => item.linkIds ?? []));
+    for (const other of others) {
+      // An accept of a place holds no items, and no links.
+      if (!Array.isArray(other.result)) continue;
+      const theirs = other.result as unknown as Made[];
+      if (other.undoneAt === null) for (const id of linksOf(theirs)) relied.add(id);
+      for (const id of theirs.flatMap((item) => item.linkIds ?? [])) made.add(id);
     }
-    return own;
+    return linkIds.filter((id) => !relied.has(id) && made.has(id));
   }
 
   private async takeBack(principal: Principal, tx: Tx, acceptId: string, item: Made): Promise<void> {

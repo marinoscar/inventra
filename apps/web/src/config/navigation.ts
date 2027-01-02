@@ -35,7 +35,7 @@ export const NAVIGATION: ShellNavigation<'ask' | 'inventory' | 'properties' | 's
       pinned: true,
     },
   ],
-  destinationRoutes: { ask: ['/'], inventory: ['/inventory', '/capture'], properties: ['/properties'], settings: ['/settings'], console: ['/admin'] },
+  destinationRoutes: { ask: ['/'], inventory: ['/inventory', '/capture', '/review'], properties: ['/properties'], settings: ['/settings'], console: ['/admin'] },
   settingsSurfaces: [
     { sections: ADMIN_SECTIONS, hubPath: '/admin/settings', hubTitle: 'Administration' },
     { sections: USER_SETTINGS_SECTIONS, hubPath: '/settings', hubTitle: 'Settings' },

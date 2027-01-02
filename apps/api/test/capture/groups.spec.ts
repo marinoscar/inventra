@@ -110,13 +110,12 @@ describe('the same thing in two groups', () => {
     expect(plan([seen(41, { ...steel, name: 'Kettle' })], [seen(1, { ...steel, name: 'Ladder' })])).toEqual([]);
   });
 
-  it('never merges into what was decided, asked or being read, nor drops what a person gave', () => {
+  it('never merges into what was decided or being read, nor drops what a person gave', () => {
     const late = () => seen(41, model);
     for (const other of [
       { status: 'accepted' },
       { status: 'rejected' },
       { photoReading: 'reading' },
-      { question: { kind: 'choice', text: 'How many?', detail: null, options: [] } as Mergeable['question'] },
     ]) {
       expect(plan([late()], [seen(1, { ...model, ...other })])).toEqual([]);
     }
@@ -127,6 +126,19 @@ describe('the same thing in two groups', () => {
     // What a person typed on the earlier one stays, with the later one folded in.
     const edited = seen(1, { ...model, editedFields: ['name'] });
     expect(plan([late()], [edited])).toHaveLength(1);
+  });
+
+  it('is still one when a question is open, except a second "One or two?"', () => {
+    const ask = (kind: 'choice' | 'same_thing') => ({ question: { kind, text: 'Which?', detail: null, options: [] } as Mergeable['question'] });
+    const pair = (keeper: Partial<Mergeable>, gone: Partial<Mergeable>) => plan([seen(41, { ...model, ...gone })], [seen(1, { ...model, ...keeper })]);
+
+    expect(pair(ask('choice'), {})).toHaveLength(1);
+    expect(pair(ask('same_thing'), {})).toHaveLength(1);
+    expect(pair({}, ask('same_thing'))).toHaveLength(1);
+    expect(pair(ask('choice'), ask('same_thing'))).toEqual([]);
+    // A likely match would ask something itself, so it never adds to a question.
+    const likely = { attributes: { power_source: 'battery' } };
+    expect(plan([seen(41, likely)], [seen(1, { ...likely, ...ask('choice') })])).toEqual([]);
   });
 
   it('merges one thing once: two of a group stay two', () => {

@@ -19,6 +19,7 @@ import { captureViewSchema, toReviewViewSchema, type NewProposal } from '../../s
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import type { IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CaptureLabelHandler } from '../../src/domain/capture/label.job';
+import { CapturePhotoReread } from '../../src/domain/capture/photo-reread';
 import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
 import { hold } from './hold';
@@ -109,7 +110,7 @@ beforeAll(async () => {
   const me = data<{ id: string }>(await call(w, w.home, 'GET', '/auth/me'));
   ai.addUserKey(me.id, 'sk-invented', [MODEL]);
   ai.setDefaultModel(me.id, { provider: 'openai', modelId: MODEL });
-  for (const handler of [CaptureIdentifyHandler, CaptureLabelHandler]) {
+  for (const handler of [CaptureIdentifyHandler, CaptureLabelHandler, CapturePhotoReread]) {
     Object.assign(w.app.get(handler, { strict: false }), { ai: ai.ai });
   }
   photos = [];
@@ -415,6 +416,69 @@ describe('the same thing in two groups', () => {
     expect((await read(capture.id)).proposals.map((each) => each.status)).toEqual(['rejected', 'ready']);
     await clear(capture.id);
   });
+
+  it('a brand and model makes them one whatever is asked about either, and the question stays', async () => {
+    const saw = (changes: Partial<IdentifiedObject> = {}) => object('Saw', { brand: 'Invented Co', model: 'SW-9', ...changes });
+    const unsure = saw({ confidence: 0.4 });
+    for (const [first, second] of [
+      [unsure, saw()],
+      [saw(), unsure],
+    ]) {
+      const view = await two([first!], [second!]);
+      expect(view.proposals).toHaveLength(1);
+      expect(view.proposals[0]!.photos).toHaveLength(2);
+      // The earlier one is kept, with what it asked.
+      expect(view.proposals[0]!.question?.kind ?? null).toBe(first === unsure ? 'choice' : null);
+      await clear(view.id);
+    }
+  });
+
+  it('"Two" gives the first one its own count back', async () => {
+    const bulb = (quantity: number) => object('LED bulb', { category: 'lighting', attributes: [{ key: 'base', value: 'E26' }], quantity });
+    const view = await two([bulb(2)], [bulb(5)]);
+    expect(view.proposals).toEqual([expect.objectContaining({ status: 'needs_answer', quantity: 5 })]);
+    const split = await ok(
+      w.app.inject({ method: 'PATCH', url: `/api/proposals/${view.proposals[0]!.id}`, headers: { authorization: `Bearer ${w.home}` }, payload: { answer: { optionId: 'two' } } }),
+    );
+    expect(split.proposals.map((each) => each.quantity)).toEqual([2, 5]);
+    await system(w).runAsSystem('migration-tooling', (tx) => tx.proposal.deleteMany({ where: { sessionId: view.id } }));
+  });
+});
+
+describe('while it is still being looked at', () => {
+  const put = (captureId: string, photoId: string, payload: object) =>
+    w.app.inject({ method: 'PUT', url: `/api/captures/${captureId}/photos/${photoId}/items`, headers: { authorization: `Bearer ${w.home}` }, payload });
+
+  it('a photo of a finished group can be moved, not one still to be read', async () => {
+    const capture = await start(10);
+    const jobs = await jobsOf(capture.id);
+    answers = [[object('Kettle'), object('Ladder', { photo: 2 })]];
+    await run(jobs[0]);
+    const view = await read(capture.id);
+    const [kettle, ladder] = view.proposals;
+
+    const early = await put(capture.id, capture.photos[5]!.id, { proposalIds: [kettle!.id] });
+    expect([early.statusCode, early.json().code]).toEqual([409, 'PHOTOS_BEING_READ']);
+    const moved = await ok(put(capture.id, ladder!.photos[0]!.photoId, { proposalIds: [kettle!.id, ladder!.id] }));
+    expect(moved.status).toBe('processing');
+    expect(moved.proposals[0]!.photos).toHaveLength(2);
+    await run(jobs[1]);
+    await clear(capture.id);
+  });
+
+  it('the looking that a lost job ends is still announced', async () => {
+    const capture = await start(6);
+    const jobs = await jobsOf(capture.id);
+    standing = [object('Kettle')];
+    await run(jobs[0]);
+    await leave(capture.id);
+    const failed = await system(w).runAsSystem('migration-tooling', (tx) => tx.job.update({ where: { id: jobs[1]!.id }, data: { status: 'failed' } }));
+    await w.app.get(EventEmitter2, { strict: false }).emitAsync(JOB_SETTLED_EVENT, new JobSettledEvent(failed));
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(notified.mock.calls[0]![2]).toEqual({ count: 1, captureId: capture.id });
+    await clear(capture.id);
+    await ok(post(`/captures/${capture.id}/dismiss-failed`));
+  });
 });
 
 /** A capture of 25 photos with 200 things, handed over group by group. */
@@ -587,6 +651,26 @@ describe('what it cost', () => {
       (each) => each.costUsd! > 2 * ONE_CALL + 0.0001,
     );
     expect(view.costUsd).toBeCloseTo(3 * ONE_CALL, 6);
+    await clear(capture.id);
+  });
+
+  it('is kept for a reading that found nothing, too', async () => {
+    const capture = await start(2);
+    answers = [[object('Kettle')]];
+    const [job] = await jobsOf(capture.id);
+    await run(job);
+    const view = await read(capture.id);
+    await ok(
+      w.app.inject({
+        method: 'PUT',
+        url: `/api/captures/${capture.id}/photos/${capture.photos[1]!.id}/items`,
+        headers: { authorization: `Bearer ${w.home}` },
+        payload: { proposalIds: [view.proposals[0]!.id] },
+      }),
+    );
+    const reread = await system(w).runAsSystem('migration-tooling', (tx) => tx.job.findFirstOrThrow({ where: { subjectId: view.proposals[0]!.id } }));
+    await run(reread);
+    expect((await read(capture.id)).costUsd).toBeCloseTo(2 * ONE_CALL, 6);
     await clear(capture.id);
   });
 });

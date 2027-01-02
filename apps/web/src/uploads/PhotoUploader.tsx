@@ -325,7 +325,7 @@ export function PhotoUploader({ compact, title = 'Add photos', bare = false, all
       {compact && pending && (
         <Box role="status" sx={{ mb: 2 }}>
           <Typography variant="body2" color="text.secondary">
-            {items.filter((item) => item.status === 'saved').length} of {items.length} saved. Keep this screen open until they are saved. Location data is removed from every photo.
+            Keep Inventra open while photos upload. {items.filter((item) => item.status === 'saved').length} of {items.length} saved. Location data is removed from every photo.
           </Typography>
         </Box>
       )}

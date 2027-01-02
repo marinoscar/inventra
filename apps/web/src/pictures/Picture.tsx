@@ -61,15 +61,20 @@ function phoneCardWidth(size: { width: number; height: number } | null, shown: n
 
 const percent = (n: number) => `${Math.round(n * 1e4) / 100}%`;
 
-/** A new picture, or new links to the same one, starts over. */
+/**
+ * Another picture, or other sizes of it, starts over. New signed links to the
+ * same sizes do not: every answer has new ones, and what is drawn stays drawn.
+ */
 export function Picture(props: PictureProps) {
   const { picture } = props;
-  return <Drawn key={picture ? [picture.evidenceId, ...WIDTHS.map((w) => picture.urls[w])].join('|') : 'none'} {...props} />;
+  return <Drawn key={picture ? [picture.evidenceId, ...WIDTHS.filter((w) => picture.urls[w])].join('|') : 'none'} {...props} />;
 }
 
 function Drawn({ picture: given, alt, use, document = false, categoryId, icon, caption, focus, sizes, retry = true, sx, onSize }: PictureProps) {
   const { api } = usePlatformHost();
-  const [picture, setPicture] = useState(given);
+  /** The links in use: the first ones, until one fails. The rest is as given now. */
+  const [urls, setUrls] = useState(given?.urls);
+  const picture = given && urls ? { ...given, urls } : given;
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   const renewed = useRef(false);
@@ -82,7 +87,7 @@ function Drawn({ picture: given, alt, use, document = false, categoryId, icon, c
     setState('loading');
     try {
       const fresh = await getEvidence(api, picture!.evidenceId);
-      setPicture(fresh.picture);
+      setUrls(fresh.picture?.urls);
       setAttempt((n) => n + 1);
     } catch {
       setState('failed');

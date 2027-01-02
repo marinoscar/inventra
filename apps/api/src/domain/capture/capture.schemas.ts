@@ -80,7 +80,15 @@ export const questionViewSchema = z.object(shownQuestion);
 export const questionSchema = z.strictObject({
   ...shownQuestion,
   /** `same_thing`: the photos of the second one, and how many of it were seen. */
-  split: z.strictObject({ photoIds: z.array(id), quantity: z.number().positive(), countIsCertain: z.boolean() }).optional(),
+  split: z
+    .strictObject({
+      photoIds: z.array(id),
+      quantity: z.number().positive(),
+      countIsCertain: z.boolean(),
+      /** The first one's own count, before both were shown as one. */
+      kept: z.strictObject({ quantity: z.number().positive(), countIsCertain: z.boolean() }).optional(),
+    })
+    .optional(),
   /** `stray_photo`: the ones still to ask about, the first being asked. */
   strays: z.array(z.strictObject({ photoId: id, number: z.number().int(), looksLike: text(80) })).optional(),
 });

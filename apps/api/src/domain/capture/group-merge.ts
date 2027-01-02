@@ -1,7 +1,8 @@
 /**
  * The same thing seen by two groups. `matcher.ts` decides: a barcode or a brand
- * and model number make them one; a likely match makes one that asks "One or
- * two?". Counts are never added. Nothing a person decided or typed is lost.
+ * and model number make them one, whatever is still asked about either; a likely
+ * match makes one that asks "One or two?", unless one of the two already has a
+ * question. Counts are never added. Nothing a person decided or typed is lost.
  */
 import type { Attributes } from '@app/shared';
 import { Prisma } from '@prisma/client';
@@ -30,9 +31,14 @@ export interface Merge {
   sure: boolean;
 }
 
-/** Open, with no question of its own (which product it is, is asked again by matching), and not being read. */
-const comparable = (row: Mergeable) =>
-  (OPEN_STATUSES as readonly string[]).includes(row.status) && !row.photoReading && (!row.question || isMatchQuestion(row.question));
+/** Open and not being read. */
+const comparable = (row: Mergeable) => (OPEN_STATUSES as readonly string[]).includes(row.status) && !row.photoReading;
+
+/** "One or two?" is waiting on it. */
+const splits = (row: Pick<Mergeable, 'question'>) => row.question?.kind === 'same_thing';
+
+/** Which product it is, is asked again by matching; any other question is the item's own. */
+const asksSomething = (row: Mergeable) => row.question !== null && !isMatchQuestion(row.question);
 
 /** Nothing a person gave it: it can be folded into another. */
 const untouched = (row: Mergeable) => row.editedFields.length === 0 && !row.labelPhotoId && !row.labelReading;
@@ -47,9 +53,12 @@ export function planMerges(fresh: readonly Mergeable[], others: readonly Mergeab
     if (outcome !== 'match' && outcome !== 'likely') continue;
     const [other] = found.map(({ productId }) => pool.get(productId)!).sort((a, b) => a.position - b.position);
     const [keeper, gone] = other!.position < row.position ? [other!, row] : [row, other!];
+    const sure = rule === 'barcode' || rule === 'model';
     if (!untouched(gone)) continue;
+    // One item holds one "One or two?"; a second is not made, nor an own question written over.
+    if (sure ? splits(gone) && asksSomething(keeper) : asksSomething(keeper) || asksSomething(gone)) continue;
     pool.delete(other!.id);
-    merges.push({ keeperId: keeper.id, goneId: gone.id, sure: rule === 'barcode' || rule === 'model' });
+    merges.push({ keeperId: keeper.id, goneId: gone.id, sure });
   }
   return merges;
 }
@@ -91,14 +100,24 @@ async function merge(tx: Prisma.TransactionClient, keeper: Row, gone: Row, sure:
 
   const data: Prisma.ProposalUncheckedUpdateInput = {};
   if (!keeper.photoId && gone.photoId) Object.assign(data, { photoId: gone.photoId, box: gone.box ?? Prisma.DbNull });
-  if (!keeper.editedFields.includes('quantity')) data.quantity = Prisma.Decimal.max(keeper.quantity, gone.quantity);
+  const counted = keeper.editedFields.includes('quantity');
+  if (!counted) data.quantity = Prisma.Decimal.max(keeper.quantity, gone.quantity);
+
+  const own = keeper.question as Question | null;
+  const theirs = gone.question as Question | null;
   if (!sure && moved.length > 0) {
     data.question = sameThingQuestion(keeper.name, {
       photoIds: moved.map((photo) => photo.photoId),
       quantity: gone.quantity.toNumber(),
       countIsCertain: gone.countIsCertain,
+      // What "Two" gives the first one back: the larger count is shown meanwhile.
+      ...(counted ? {} : { kept: { quantity: keeper.quantity.toNumber(), countIsCertain: keeper.countIsCertain } }),
     });
     data.status = transition(keeper, 'ask');
+  } else if (theirs?.kind === 'same_thing') {
+    // Its photos moved with it, so what is asked about them moves too.
+    data.question = theirs;
+    data.status = own ? keeper.status : transition(keeper, 'ask');
   }
   await tx.proposal.update({ where: { id: keeper.id }, data });
 }
