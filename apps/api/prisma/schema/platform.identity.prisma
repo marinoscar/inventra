@@ -147,6 +147,9 @@ model User {
   // composed from app:stock.prisma
   inventoryMovements InventoryMovement[]
 
+  // composed from app:stock.prisma
+  purchasesRecorded Purchase[]
+
   @@map("users")
 }
 
@@ -567,6 +570,11 @@ model Organization {
   stockLots          StockLot[]
   inventoryMovements InventoryMovement[]
   movementLines      MovementLine[]
+
+  // composed from app:stock.prisma
+  purchases           Purchase[]
+  purchaseLines       PurchaseLine[]
+  sellerReturnWindows SellerReturnWindow[]
 
   @@map("organizations")
 }

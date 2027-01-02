@@ -10,7 +10,7 @@ import { asset, bulb, closet, drill, lot, shelfB } from './itemFixtures';
 const WRITER = ['inventory:read', 'inventory:write'];
 
 function renderAt(path: string, answers: Record<string, unknown>, permissions = WRITER) {
-  const responses = { 'GET /movements': { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }, ...answers };
+  const responses = { 'GET /purchases': { items: [] }, 'GET /movements': { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }, ...answers };
   const host = createTestPlatformHost({ permissions, responses });
   render(
     <PlatformHostProvider host={host}>

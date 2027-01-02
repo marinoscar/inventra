@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, Container, InputAdornment, Paper, Stack, TablePagination, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, Container, InputAdornment, MenuItem, Paper, Stack, TablePagination, TextField, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import CheckIcon from '@mui/icons-material/Check';
@@ -17,6 +17,7 @@ import { PictureGrid } from '../../pictures/PictureGrid';
 import { listProperties, type Property } from '../properties/api';
 import { errorMessage } from '../properties/errors';
 import { listInventory, type InventoryList, type InventoryRow } from './api';
+import { listSellers } from './purchaseApi';
 import { CaptureButton } from './CaptureButton';
 import { ToReviewLink } from '../review/ToReviewLink';
 
@@ -25,7 +26,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /** Below this width of the table itself, "Last confirmed" folds under the row. */
 const ALL_COLUMNS_FROM_PX = 900;
 /** The address parameters that narrow the list; the same names the API takes. */
-const FILTERS = ['q', 'kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'archived'] as const;
+const FILTERS = ['q', 'kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'seller', 'returnable', 'archived'] as const;
 
 /** List or Pictures, remembered on this device. */
 const VIEW_KEY = `${APP_SLUG}.inventory.view`;
@@ -245,6 +246,7 @@ export function InventoryPage() {
   const [attempt, setAttempt] = useState(0);
   const [everything, setEverything] = useState<number | null>(null);
   const [properties, setProperties] = useState<Property[]>([]);
+  const [sellers, setSellers] = useState<string[]>([]);
 
   const page = Math.max(1, Math.floor(Number(address.get('page'))) || 1);
   const pageSize = PAGE_SIZES.includes(Number(address.get('pageSize'))) ? Number(address.get('pageSize')) : PAGE_SIZES[0]!;
@@ -261,6 +263,8 @@ export function InventoryPage() {
       const value = address.get(name);
       if (value) params.set(name, value);
     }
+    // A return date ends at the person's midnight, not the server's.
+    if (params.has('returnable')) params.set('timeZone', Intl.DateTimeFormat().resolvedOptions().timeZone);
     if (page > 1) params.set('page', String(page));
     if (pageSize !== PAGE_SIZES[0]) params.set('pageSize', String(pageSize));
     return params.toString();
@@ -321,6 +325,9 @@ export function InventoryPage() {
     listProperties(api)
       .then((result) => current && setProperties(result))
       .catch(() => undefined);
+    listSellers(api)
+      .then((result) => current && setSellers(result.items.map((each) => each.name)))
+      .catch(() => undefined);
     return () => {
       current = false;
     };
@@ -349,7 +356,7 @@ export function InventoryPage() {
   const propertyId = address.get('propertyId');
   const noPlace = address.get('noPlace') === 'true';
   const archived = address.get('archived') === 'true';
-  const narrowed = ['kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'archived'].some((name) => address.has(name));
+  const narrowed = ['kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'seller', 'returnable', 'archived'].some((name) => address.has(name));
   const category = address.get('category');
   const days = address.get('expiringWithinDays');
   // Filters no chip above offers, set by a link: shown so that they can be taken off.
@@ -544,6 +551,19 @@ export function InventoryPage() {
                   onClick={() => change({ propertyId: propertyId === property.id ? null : property.id, placeId: null, noPlace: null })}
                 />
               ))}
+              {(sellers.length > 0 || address.has('returnable')) && (
+                <FilterChip label="Can be returned" selected={address.get('returnable') === 'true'} onClick={() => change({ returnable: address.get('returnable') === 'true' ? null : 'true' })} />
+              )}
+              {sellers.length > 0 && (
+                <TextField select size="small" label="Seller" value={address.get('seller') ?? ''} onChange={(event) => change({ seller: event.target.value || null })} sx={{ minWidth: 160, '& .MuiInputBase-root': { minHeight: 44 } }}>
+                  <MenuItem value="">Any seller</MenuItem>
+                  {sellers.map((name) => (
+                    <MenuItem key={name} value={name}>
+                      {name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
               <FilterChip label="Archived" selected={archived} onClick={() => change({ archived: archived ? null : 'true' })} />
               {others.map((other) => (
                 <Chip key={other.name} label={other.label} onDelete={() => change({ [other.name]: null })} sx={{ height: 44, borderRadius: 22 }} />

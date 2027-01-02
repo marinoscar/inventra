@@ -42,7 +42,7 @@ export interface NamedPlace {
 }
 
 export interface Understood {
-  kind: 'property' | 'place' | 'quantity' | 'date';
+  kind: 'property' | 'place' | 'quantity' | 'date' | 'seller';
   label: string;
   value: string;
   /** The words of the query it was read from: taking them out removes the filter. */
@@ -57,15 +57,17 @@ export interface Facts {
   quantity?: { op: 'more' | 'less'; than: number };
   /** First day of the month and of the next one, `YYYY-MM-DD`. */
   acquired?: { from: string; before: string };
+  /** Sellers named after "from", as the household writes them. */
+  sellers?: string[];
 }
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const title = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** The place or property named after "in" or "at", longest name first. */
-function placeIn(query: string, places: readonly NamedPlace[]): { text: string; found: NamedPlace[] } | null {
-  const named = places.map((place) => ({ place, words: ` ${words(place.name).join(' ')} ` }));
-  for (const match of query.matchAll(/(?<![\p{L}\p{N}])(?:in|at)\s+(?:(?:the|my)\s+)?/giu)) {
+/** The thing named after one of these words, longest name first. */
+function namedAfter<T extends { name: string }>(query: string, candidates: readonly T[], lead: RegExp): { text: string; found: T[] } | null {
+  const named = candidates.map((place) => ({ place, words: ` ${words(place.name).join(' ')} ` }));
+  for (const match of query.matchAll(lead)) {
     const following = [...query.slice(match.index + match[0].length).matchAll(/[\p{L}\p{N}]+/gu)];
     for (let count = Math.min(following.length, 6); count > 0; count -= 1) {
       const last = following[count - 1]!;
@@ -79,7 +81,7 @@ function placeIn(query: string, places: readonly NamedPlace[]): { text: string; 
   return null;
 }
 
-export function readFacts(query: string, places: readonly NamedPlace[], now = new Date()): Facts {
+export function readFacts(query: string, places: readonly NamedPlace[], now = new Date(), sellers: readonly string[] = []): Facts {
   const facts: Facts = { understood: [], rest: query.slice(0, QUERY_MAX) };
   const take = (text: string) => {
     facts.rest = facts.rest.replace(text, ' ');
@@ -104,7 +106,17 @@ export function readFacts(query: string, places: readonly NamedPlace[], now = ne
     take(bought[0]);
   }
 
-  const place = placeIn(facts.rest, places);
+  const seller = namedAfter(facts.rest, sellers.map((name) => ({ name })), /(?<![\p{L}\p{N}])from\s+(?:(?:the|my)\s+)?/giu);
+  if (seller) {
+    facts.sellers = [...new Set(seller.found.map((each) => each.name))];
+    facts.understood.push({ kind: 'seller', label: 'Seller', value: facts.sellers.join(', '), text: seller.text });
+    take(seller.text);
+  }
+
+  // "order NG-20418": the number is looked for, the word before it is not.
+  facts.rest = facts.rest.replace(/\b(?:order|invoice)(?: number| no\.?)?\s+(?=[\p{L}-]*\d)/iu, ' ');
+
+  const place = namedAfter(facts.rest, places, /(?<![\p{L}\p{N}])(?:in|at)\s+(?:(?:the|my)\s+)?/giu);
   if (place) {
     const [first] = place.found;
     facts.places = place.found;

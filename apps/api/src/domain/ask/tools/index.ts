@@ -1,6 +1,7 @@
 import type { ToolDeps } from './deps';
 import { findItemsTool } from './find-items.tool';
 import { getItemTool } from './get-item.tool';
+import { getPurchaseTool } from './get-purchase.tool';
 import { itemHistoryTool } from './item-history.tool';
 import { listPlaceTool } from './list-place.tool';
 import { listPlacesTool } from './list-places.tool';
@@ -25,6 +26,7 @@ export function buildTools(deps: ToolDeps): AskTool[] {
   return [
     findItemsTool,
     getItemTool,
+    getPurchaseTool,
     listPlaceTool,
     listPlacesTool,
     itemHistoryTool,

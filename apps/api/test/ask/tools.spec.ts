@@ -14,6 +14,7 @@ describe('the tools', () => {
     expect(tools.map((tool) => [tool.name, tool.effect, [...tool.permission].sort().join(' ')])).toEqual([
       ['find_items', 'read', 'inventory:read'],
       ['get_item', 'read', 'inventory:read'],
+      ['get_purchase', 'read', 'inventory:read'],
       ['list_place', 'read', 'inventory:read'],
       ['list_places', 'read', 'places:read'],
       ['item_history', 'read', 'inventory:read'],

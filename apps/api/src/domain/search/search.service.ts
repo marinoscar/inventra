@@ -93,7 +93,7 @@ export class SearchService implements TextMatcher, OnModuleInit {
   async matching(principal: Principal, q: string, archived: boolean): Promise<string[]> {
     await this.refresh(principal);
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
-      const facts = readFacts(q, await this.namedPlaces(tx));
+      const facts = readFacts(q, await this.namedPlaces(tx), new Date(), await this.sellerNames(tx));
       const wanted = await this.correct(tx, orgId, terms(facts.rest));
       if (!wanted.length && !facts.understood.length) return [];
       const every = { page: 1, pageSize: EVERY, archived };
@@ -118,7 +118,7 @@ export class SearchService implements TextMatcher, OnModuleInit {
   private async byWords(principal: Principal, query: SearchQuery, meaning?: Meaning) {
     const { page, pageSize } = query;
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
-      const facts = readFacts(query.q, await this.namedPlaces(tx));
+      const facts = readFacts(query.q, await this.namedPlaces(tx), new Date(), await this.sellerNames(tx));
       const wanted = await this.correct(tx, orgId, terms(facts.rest));
       const code = compactCode(facts.rest);
       // Something to look for: words, a fact, or a choice in "Narrow it down".
@@ -138,14 +138,15 @@ export class SearchService implements TextMatcher, OnModuleInit {
   private async withMeaning(principal: Principal, query: SearchQuery) {
     const { page, pageSize } = query;
     const userId = principal.userId;
-    const { orgId, places, model } = await inHousehold(this.prisma, principal, async (tx, org) => ({
+    const { orgId, places, sellers, model } = await inHousehold(this.prisma, principal, async (tx, org) => ({
       orgId: org,
       places: await this.namedPlaces(tx),
+      sellers: await this.sellerNames(tx),
       model: await this.vectors.serving(tx, org),
     }));
     // A new model's vectors are asked for even if the old model can no longer answer.
     if (model.model !== EMBEDDING.model || model.dimensions !== EMBEDDING.dimensions) await enqueueEmbed(this.jobs, orgId, userId);
-    const facts = readFacts(query.q, places);
+    const facts = readFacts(query.q, places, new Date(), sellers);
     let wanted: string | null = null;
     let vector: Float32Array;
     try {
@@ -261,7 +262,11 @@ export class SearchService implements TextMatcher, OnModuleInit {
     const lots = await tx.stockLot.findMany({ where: { productId: { in: hits.map((hit) => hit.product_id) }, acquiredOn: during }, select: { productId: true, acquiredOn: true } });
     const assets = await tx.asset.findMany({ where: { id: { in: hits.flatMap((hit) => hit.asset_id ?? []) }, acquiredOn: during }, select: { id: true, acquiredOn: true } });
     const day = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    return new Map([...lots.map((lot) => [lot.productId, day(lot.acquiredOn!)] as const), ...assets.map((asset) => [asset.id, day(asset.acquiredOn!)] as const)]);
+    const bought = await tx.purchaseLine.findMany({
+      where: { purchase: { purchasedOn: during }, OR: [{ lot: { productId: { in: hits.map((hit) => hit.product_id) } } }, { assetId: { in: hits.flatMap((hit) => hit.asset_id ?? []) } }] },
+      select: { assetId: true, lot: { select: { productId: true } }, purchase: { select: { purchasedOn: true } } },
+    });
+    return new Map([...bought.map((line) => [line.assetId ?? line.lot!.productId, day(line.purchase.purchasedOn!)] as const), ...lots.map((lot) => [lot.productId, day(lot.acquiredOn!)] as const), ...assets.map((asset) => [asset.id, day(asset.acquiredOn!)] as const)]);
   }
 
   /** Queues the household's index to be made again. */
@@ -279,6 +284,11 @@ export class SearchService implements TextMatcher, OnModuleInit {
 
   private async enqueue(type: string, orgId: string, userId: string): Promise<void> {
     await this.jobs.enqueue({ type, reason: 'rerun', subjectType: 'search_index', subjectId: orgId, payload: { orgId, userId }, orgId });
+  }
+
+  private async sellerNames(tx: Prisma.TransactionClient): Promise<string[]> {
+    const rows = await tx.purchase.findMany({ where: { seller: { not: null } }, select: { seller: true }, distinct: ['seller'] });
+    return rows.map((row) => row.seller!);
   }
 
   private async namedPlaces(tx: Prisma.TransactionClient): Promise<NamedPlace[]> {
@@ -350,12 +360,21 @@ export class SearchService implements TextMatcher, OnModuleInit {
       const { op, than } = facts.quantity;
       filters.push(op === 'more' ? Prisma.sql`t.quantity > ${than}` : Prisma.sql`t.quantity < ${than}`);
     }
+    // On a purchase of one of the row's things (`condition` is about `pu`).
+    const boughtThat = (condition: Prisma.Sql) => Prisma.sql`EXISTS (
+      SELECT 1 FROM purchase_lines pl
+      JOIN purchases pu ON pu.org_id = pl.org_id AND pu.id = pl.purchase_id
+      LEFT JOIN stock_lots sl ON sl.org_id = pl.org_id AND sl.id = pl.lot_id
+      WHERE pl.org_id = ${orgId}::uuid AND ${condition}
+        AND (pl.asset_id = t.asset_id OR (t.asset_id IS NULL AND sl.product_id = t.product_id)))`;
+    if (facts.sellers) filters.push(boughtThat(Prisma.sql`pu.seller = ANY(${facts.sellers}::text[])`));
     if (facts.acquired) {
       const { from, before } = facts.acquired;
       const during = (column: Prisma.Sql) => Prisma.sql`${column} >= ${from}::date AND ${column} < ${before}::date`;
       filters.push(Prisma.sql`(
         (t.asset_id IS NULL AND EXISTS (SELECT 1 FROM stock_lots l WHERE l.org_id = ${orgId}::uuid AND l.product_id = t.product_id AND ${during(Prisma.sql`l.acquired_on`)}))
-        OR EXISTS (SELECT 1 FROM assets a WHERE a.org_id = ${orgId}::uuid AND a.id = t.asset_id AND ${during(Prisma.sql`a.acquired_on`)}))`);
+        OR EXISTS (SELECT 1 FROM assets a WHERE a.org_id = ${orgId}::uuid AND a.id = t.asset_id AND ${during(Prisma.sql`a.acquired_on`)})
+        OR ${boughtThat(during(Prisma.sql`pu.purchased_on`))})`);
     }
     const queries = wanted.map(tsquery);
     const typed = wanted.map((term) => term.typed);

@@ -78,6 +78,7 @@ model Asset {
   product Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction)
   place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   facts   Fact[]
+  purchaseLines PurchaseLine[]
   /// The asset's history (stock context).
   lines   MovementLine[]
   evidenceLinks EvidenceLink[]
@@ -97,6 +98,7 @@ model Fact {
   productId        String?  @map("product_id") @db.Uuid
   assetId          String?  @map("asset_id") @db.Uuid
   lotId            String?  @map("lot_id") @db.Uuid
+  purchaseId       String?  @map("purchase_id") @db.Uuid
   field            String   @db.VarChar(80)
   source           String   @db.VarChar(8)
   recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
@@ -112,7 +114,10 @@ model Fact {
 
   @@unique([orgId, productId, field])
   @@unique([orgId, assetId, field])
+  purchase   Purchase?    @relation(fields: [orgId, purchaseId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+
   @@unique([orgId, lotId, field])
+  @@unique([orgId, purchaseId, field])
   @@map("facts")
 }
 

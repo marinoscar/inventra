@@ -12,7 +12,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
 | Movement | One recorded change to lots or assets: receive, use, move, adjust or dispose, with a line for each one it changed. Screens call it history | Used 2 |
-| Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
+| Purchase | Where things came from: seller, date, price, order and invoice number, return date (an estimate says so: worked out from days a person set for the seller) | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |
 | Evidence link | What one file supports: a product, asset, stock lot, place or movement, with the page, region and field | Page 1 supports the drill's serial number |
 | Main picture | The photo of a thing that stands for it in lists and search. The first one, until a person chooses another | The drill on the bench |

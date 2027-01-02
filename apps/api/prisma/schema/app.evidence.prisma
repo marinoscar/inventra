@@ -52,7 +52,7 @@ model Evidence {
   @@map("evidence")
 }
 
-// What one file supports. Exactly one of the five targets is set (CHECK in the
+// What one file supports. Exactly one of the six targets is set (CHECK in the
 // migration), and each link to a target carries `org_id`, so the database
 // refuses a target in another household. Deleting a target takes its links with
 // it; the file stays. At most one `is_main` photo per item (partial unique
@@ -66,6 +66,7 @@ model EvidenceLink {
   lotId      String?  @map("lot_id") @db.Uuid
   placeId    String?  @map("place_id") @db.Uuid
   movementId String?  @map("movement_id") @db.Uuid
+  purchaseId String?  @map("purchase_id") @db.Uuid
   page       Int?
   region     Json?    @db.JsonB
   field      String?  @db.VarChar(80)
@@ -80,6 +81,7 @@ model EvidenceLink {
   lot      StockLot?          @relation(fields: [orgId, lotId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   place    Place?             @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   movement InventoryMovement? @relation(fields: [orgId, movementId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  purchase Purchase?          @relation(fields: [orgId, purchaseId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([orgId, evidenceId])
   @@index([orgId, productId])
@@ -87,5 +89,6 @@ model EvidenceLink {
   @@index([orgId, lotId])
   @@index([orgId, placeId])
   @@index([orgId, movementId])
+  @@index([orgId, purchaseId])
   @@map("evidence_links")
 }

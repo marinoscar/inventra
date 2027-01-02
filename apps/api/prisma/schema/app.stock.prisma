@@ -24,6 +24,7 @@ model StockLot {
   place   Place?       @relation(fields: [orgId, placeId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   facts   Fact[]
   lines   MovementLine[]
+  purchaseLines PurchaseLine[]
   evidenceLinks EvidenceLink[]
 
   @@unique([orgId, id])
@@ -88,4 +89,75 @@ model MovementLine {
   @@index([orgId, lotId])
   @@index([orgId, assetId])
   @@map("movement_lines")
+}
+
+// Where stock came from (#59). A purchase explains how it arrived; it never
+// changes a quantity. At least one of seller, date or number (CHECK), and one
+// order number once per seller and household (partial unique index).
+model Purchase {
+  id              String    @id @default(uuid()) @db.Uuid
+  orgId           String    @map("org_id") @db.Uuid
+  seller          String?   @db.VarChar(200)
+  orderNumber     String?   @map("order_number") @db.VarChar(80)
+  invoiceNumber   String?   @map("invoice_number") @db.VarChar(80)
+  purchasedOn     DateTime? @map("purchased_on") @db.Date
+  currency        String?   @db.VarChar(3)
+  total           Decimal?  @db.Decimal(12, 2)
+  /// From the document or typed. An estimate is worked out, never stored.
+  returnBy        DateTime? @map("return_by") @db.Date
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org           Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdBy     User?          @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  lines         PurchaseLine[]
+  facts         Fact[]
+  evidenceLinks EvidenceLink[]
+
+  @@unique([orgId, id])
+  @@index([orgId, purchasedOn])
+  @@map("purchases")
+}
+
+// One thing on a purchase, linked to at most one lot or asset (CHECK).
+model PurchaseLine {
+  id            String    @id @default(uuid()) @db.Uuid
+  orgId         String    @map("org_id") @db.Uuid
+  purchaseId    String    @map("purchase_id") @db.Uuid
+  description   String?   @db.VarChar(300)
+  quantity      Decimal?  @db.Decimal(12, 3)
+  unitPrice     Decimal?  @map("unit_price") @db.Decimal(12, 2)
+  assetId       String?   @map("asset_id") @db.Uuid
+  lotId         String?   @map("lot_id") @db.Uuid
+  warrantyUntil DateTime? @map("warranty_until") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  purchase Purchase     @relation(fields: [orgId, purchaseId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  asset    Asset?       @relation(fields: [orgId, assetId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  lot      StockLot?    @relation(fields: [orgId, lotId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([orgId, purchaseId])
+  @@index([orgId, assetId])
+  @@index([orgId, lotId])
+  @@map("purchase_lines")
+}
+
+// How many days a person says a seller takes things back. Only a person sets
+// it: a store's policy is never invented.
+model SellerReturnWindow {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  /// The seller's name in lower case.
+  sellerKey String   @map("seller_key") @db.VarChar(200)
+  days      Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, sellerKey])
+  @@map("seller_return_windows")
 }

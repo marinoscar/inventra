@@ -7,6 +7,7 @@ import { inHousehold } from '../catalog/catalog.scope';
 import { TextMatchRegistry } from '../text-match';
 import { PlacesService } from '../places/places.service';
 import type { ListInventoryQuery } from './inventory.schemas';
+import { sellerKey, todayIn } from './return-by';
 
 export interface InventoryPlace {
   id: string;
@@ -114,6 +115,15 @@ export function thingsCte(orgId: string, inside: string[]): Prisma.Sql {
       )`;
 }
 
+/** Whether one of this row's things has a purchase line that matches. */
+const boughtThat = (orgId: string, condition: Prisma.Sql) => Prisma.sql`EXISTS (
+  SELECT 1 FROM purchase_lines pl
+  JOIN purchases pu ON pu.org_id = pl.org_id AND pu.id = pl.purchase_id
+  LEFT JOIN stock_lots sl ON sl.org_id = pl.org_id AND sl.id = pl.lot_id
+  LEFT JOIN seller_return_windows w ON w.org_id = pu.org_id AND w.seller_key = lower(pu.seller)
+  WHERE pl.org_id = ${orgId}::uuid AND ${condition}
+    AND (pl.asset_id = matched_things.asset_id OR (matched_things.asset_id IS NULL AND sl.product_id = matched_things.product_id)))`;
+
 const daysFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
@@ -150,7 +160,7 @@ export class InventoryService {
    * cuts the page. An empty page still returns one row, holding the count.
    */
   private find(tx: Prisma.TransactionClient, orgId: string, query: ListInventoryQuery, within: string[] | null, matched: string[]): Promise<Found[]> {
-    const { kind, category, noPlace, low, expiringWithinDays, archived, q, sort, page, pageSize } = query;
+    const { kind, category, noPlace, low, expiringWithinDays, archived, q, sort, page, pageSize, seller, returnable, timeZone } = query;
     const inside = within ?? [];
     const filters = [Prisma.sql`archived = ${archived}`];
     if (kind) filters.push(Prisma.sql`kind = ${kind}`);
@@ -161,10 +171,13 @@ export class InventoryService {
     if (expiringWithinDays !== undefined) filters.push(Prisma.sql`next_expiry <= ${daysFromToday(expiringWithinDays)}::date`);
     if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)} OR coalesce(asset_id, product_id) = ANY(${matched}::uuid[]))`);
 
+    if (seller) filters.push(boughtThat(orgId, Prisma.sql`lower(pu.seller) = ${sellerKey(seller)}`));
+    if (returnable) filters.push(boughtThat(orgId, Prisma.sql`coalesce(pu.return_by, pu.purchased_on + w.days) >= ${todayIn(timeZone)}::date`));
+
     return tx.$queryRaw<Found[]>`
       ${thingsCte(orgId, inside)},
       matched AS (
-        SELECT * FROM things WHERE ${Prisma.join(filters, ' AND ')}
+        SELECT * FROM things AS matched_things WHERE ${Prisma.join(filters, ' AND ')}
       ),
       paged AS (
         SELECT *, row_number() OVER (ORDER BY ${orderBy(sort)}) AS position

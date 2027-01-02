@@ -24,6 +24,7 @@ export interface EvidenceLink {
   placeId: string | null;
   lotId?: string | null;
   movementId?: string | null;
+  purchaseId?: string | null;
   /** The page of a document, from 1, and the part of it, as fractions of the page. */
   page?: number | null;
   region?: Rect | null;

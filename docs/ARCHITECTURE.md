@@ -11,7 +11,7 @@ flowchart BT
   places[places]
   catalog[catalog]
   evidence[evidence]
-  stock[stock] --> places & catalog
+  stock[stock] --> places & catalog & evidence
   search[search] --> stock & evidence
   capture[capture] --> stock & evidence
   ask[ask] --> search & capture

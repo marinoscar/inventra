@@ -11,6 +11,8 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Rebuild the search index | gap 3 | gap 3 | gap 4 | gap 5 | gap 5 |
 | List categories and their fields | `/inventory/new` | same page | gap 4 | gap 6 | gap 6 |
 | See a thing and where it is | `/inventory/products/:id` | same page | `inventra find` | `get_item` | `get_item` |
+| See where a thing came from | `/inventory/products/:id` | same page | gap 4 | `get_purchase` | `get_purchase` |
+| Record and change a purchase | `/inventory/products/:id` | same page | gap 4 | `propose_item` | `propose_item` |
 | Add a thing by hand | `/inventory/new` | same page | `inventra add` | `propose_item` | `propose_item` |
 | Edit a thing, asset or lot | `/inventory/products/:id` | same page | gap 4 | `propose_edit` | `propose_edit` |
 | Archive and restore a thing | `/inventory/products/:id` | same page | gap 4 | gap 5 | gap 5 |

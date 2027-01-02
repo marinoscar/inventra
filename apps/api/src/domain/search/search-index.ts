@@ -91,6 +91,8 @@ export class SearchIndex {
       where: { id: { in: [...ids] } },
       select: {
         id: true,
+        productId: true,
+        assetId: true,
         product: { select: { ...PRODUCT, lots: { where: { quantity: { gt: 0 } }, select: { placeId: true } } } },
         asset: { select: { name: true, serialNumber: true, placeId: true, product: { select: PRODUCT } } },
       },
@@ -99,7 +101,22 @@ export class SearchIndex {
       tx,
       entries.flatMap(({ product, asset }) => [...(product?.lots ?? []).flatMap((lot) => lot.placeId ?? []), ...(asset?.placeId ? [asset.placeId] : [])]),
     );
-    const rows = entries.flatMap(({ id, product, asset }) => {
+    const bought = await tx.purchaseLine.findMany({
+      where: {
+        OR: [
+          { assetId: { in: entries.flatMap((entry) => entry.assetId ?? []) } },
+          { lot: { productId: { in: entries.flatMap((entry) => entry.productId ?? []) } } },
+        ],
+      },
+      select: {
+        assetId: true,
+        unitPrice: true,
+        lot: { select: { productId: true } },
+        purchase: { select: { seller: true, orderNumber: true, invoiceNumber: true, purchasedOn: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const rows = entries.flatMap(({ id, productId, assetId, product, asset }) => {
       const source = asset?.product ?? product;
       if (!source) return [];
       const title = asset?.name ?? source.name;
@@ -108,7 +125,10 @@ export class SearchIndex {
       fields.push(...productFields(source));
       if (asset?.serialNumber) fields.push({ field: 'serialNumber', label: 'Serial number', value: asset.serialNumber });
       fields.push(...placeFields(asset ? [asset.placeId] : (product?.lots ?? []).map((lot) => lot.placeId), paths));
-      const codes = [source.model, asset?.serialNumber, ...source.codes.map((each) => each.code)]
+      const lines = bought.filter((line) => (assetId ? line.assetId === assetId : line.lot?.productId === productId));
+      fields.push(...purchaseFields(lines));
+      const numbers = lines.flatMap((line) => [line.purchase.orderNumber, line.purchase.invoiceNumber]);
+      const codes = [source.model, asset?.serialNumber, ...source.codes.map((each) => each.code), ...numbers]
         .flatMap((code) => (code ? [compactCode(code)] : []))
         .filter(Boolean);
       return [{ id, title: normalize(title), body: fields.map((each) => indexed(each.value)).join(' '), codes, fields, parts_hash: partsHash(fields) }];
@@ -133,6 +153,23 @@ export class SearchIndex {
       SELECT gen_random_uuid(), org_id, id FROM assets WHERE org_id = ${orgId}::uuid
       ON CONFLICT (org_id, asset_id) DO NOTHING`;
   }
+}
+
+interface Bought {
+  unitPrice: Prisma.Decimal | null;
+  purchase: { seller: string | null; orderNumber: string | null; invoiceNumber: string | null; purchasedOn: Date | null };
+}
+
+/** Seller, date, price and numbers of every purchase of the thing, each once. */
+function purchaseFields(lines: readonly Bought[]): EntryField[] {
+  const fields = lines.flatMap(({ unitPrice, purchase }) => [
+    { field: 'seller', label: 'Seller', value: purchase.seller },
+    { field: 'purchasedOn', label: 'Bought', value: purchase.purchasedOn?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) },
+    { field: 'price', label: 'Price', value: unitPrice?.toFixed(2) },
+    { field: 'orderNumber', label: 'Order', value: purchase.orderNumber },
+    { field: 'invoiceNumber', label: 'Invoice', value: purchase.invoiceNumber },
+  ]);
+  return [...new Map(fields.flatMap((each) => (each.value ? [[`${each.field}:${each.value}`, each as EntryField] as const] : []))).values()];
 }
 
 function placeFields(placeIds: readonly (string | null)[], paths: Paths): EntryField[] {
