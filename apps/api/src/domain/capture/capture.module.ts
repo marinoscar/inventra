@@ -21,6 +21,9 @@ import { CapturesController, ProposalsController } from './captures.controller';
 import { CapturesService } from './captures.service';
 import { CaptureIdentifyHandler } from './identify.job';
 import { CaptureLabelHandler } from './label.job';
+import { ProductLookupController } from './lookup.controller';
+import { CaptureLookupHandler } from './lookup.job';
+import { ItemLookupService } from './lookup.service';
 import { CapturePhotoReread } from './photo-reread';
 import { ProposalPhotosService } from './proposal-photos.service';
 import { PlaceAcceptService } from './place-accept.service';
@@ -124,6 +127,13 @@ function aiModules() {
  *   its box become evidence of what was made.
  * - Every change to a capture locks its row first (`capture.scope.ts`).
  *
+ * - A web lookup (`lookup.*.ts`, `capture.lookup`) sends only the product's names and codes (and a
+ *   receipt's line and shop), with the provider's web search; the app opens no address. Each value
+ *   has the page it was cited from, is shown apart, and is stored only when accepted, as inferred,
+ *   never over one stated or read. A proposal never waits for it.
+ *   `GET|POST|PUT /api/products/:id/lookup`, `PUT /api/proposals/:id/web`.
+ *   Each goods line of a receipt or order is looked up too, with its printed line and the shop.
+ *
  * - `GET /api/captures/to-review`, `POST /api/captures/:id/bulk`,
  *   `POST /api/captures/:id/dismiss-failed`.
  * - `POST /api/captures`, `GET /api/captures[?status=]`, `GET /api/captures/:id`,
@@ -141,12 +151,12 @@ function aiModules() {
  * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
  * from a photo (#63), several photos of one item or of several (#119), and many photos at once,
  * reviewed in one place (#120) built. How good identification is, is measured by hand with
- * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Documents and web lookups: E10, issue #58.
+ * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Web lookups (#61) built. Documents: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
-  controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler, InvoiceAcceptService, InvoicePages, CaptureInvoiceHandler] : [],
-  exports: enabled ? [CaptureReader, CaptureResults, CapturesService] : [],
+  controllers: enabled ? [CapturesController, ProposalsController, ProductLookupController] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler, InvoiceAcceptService, InvoicePages, CaptureInvoiceHandler, ItemLookupService, CaptureLookupHandler] : [],
+  exports: enabled ? [CaptureReader, CaptureResults, CapturesService, ItemLookupService] : [],
 })
 export class CaptureModule {}

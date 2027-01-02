@@ -1,4 +1,5 @@
 // The pieces every review screen is made of.
+import { ProposalWeb } from './ProposalWeb';
 import { Box, Button, Paper, Stack, Typography, type ButtonProps } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -68,6 +69,7 @@ export function Fields({ r, proposal }: { r: ReviewState; proposal: Proposal }) 
   return (
     <>
       <ProposalEditor proposal={proposal} draft={r.draftFor(proposal)} onChange={(draft) => r.change(proposal, draft)} places={r.places} errors={r.fieldErrors} insideOf={r.place.placeId} />
+      <ProposalWeb r={r} proposal={proposal} />
       <Savers r={r} proposal={proposal} />
     </>
   );

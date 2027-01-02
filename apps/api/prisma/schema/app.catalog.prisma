@@ -104,6 +104,8 @@ model Fact {
   purchaseId       String?  @map("purchase_id") @db.Uuid
   field            String   @db.VarChar(80)
   source           String   @db.VarChar(8)
+  /// The page a value accepted from the web came from.
+  sourceUrl        String?  @map("source_url") @db.VarChar(2000)
   recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
   recordedAt       DateTime @default(now()) @map("recorded_at") @db.Timestamptz
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz

@@ -6,6 +6,7 @@ import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, S
 import type { Proposal, ProposalPatch } from '../api';
 import { WhereField, type WhereValue } from '../WhereField';
 import type { Places } from '../usePlaces';
+import type { ReviewState } from '../review/useReview';
 import { LineLookup } from './LineLookup';
 import { howMany, money } from './words';
 
@@ -22,6 +23,7 @@ function Detail({ label, value, from }: { label: string; value: string; from: 'R
 }
 
 export function LineDialog({
+  r,
   proposal,
   currency,
   places,
@@ -29,6 +31,7 @@ export function LineDialog({
   onSave,
   onRemove,
 }: {
+  r: ReviewState;
   proposal: Proposal;
   currency: string | null;
   places: Places;
@@ -74,7 +77,7 @@ export function LineDialog({
           <Detail key={each.label} label={each.label} value={each.value} from={from(each.label)} />
         ))}
         {line.amount !== null && <Detail label="Price" value={money(line.amount, currency)} from="Receipt" />}
-        <LineLookup proposal={proposal} where="detail" />
+        <LineLookup r={r} proposal={proposal} where="detail" />
         <Box sx={{ display: 'grid', gap: 2, mt: 2 }}>
           <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} />
           <TextField label="How many" type="number" value={quantity} onChange={(event) => setQuantity(event.target.value)} />

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { MAX_GROUP_PROPOSALS, MAX_PROPOSALS } from '@app/shared';
 import { JobsService } from '@marinoscar/platform-api/jobs';
 import { Prisma } from '@prisma/client';
@@ -10,6 +10,7 @@ import { enqueueInvoice } from './invoice.queue';
 import { partsOf, storedInvoice, type PartPlan, type PartResult, type ReadLine } from './invoice.map';
 import { recordUsage, type AiUsage } from './capture.ai';
 import { CaptureMatching } from './capture.matching';
+import { ItemLookupService } from './lookup.service';
 import { LIMITS, lockSession, settleSession, type Settled } from './capture.scope';
 import { newProposalSchema, type CapturePurpose, type CaptureSubject, type NewProposal, type ParsedProposal } from './capture.schemas';
 import { mergeAcrossGroups } from './group-merge';
@@ -40,6 +41,12 @@ const PHOTOS = {
   orderBy: { position: 'asc' },
 } satisfies Prisma.CapturePhotoFindManyArgs;
 
+/** The shop as another part of the document read it: a later page seldom names it. */
+async function sellerOf(tx: Tx, sessionId: string): Promise<string | null> {
+  const groups = await tx.captureGroup.findMany({ where: { sessionId }, select: { result: true }, orderBy: { position: 'asc' } });
+  return groups.map((group) => (group.result as PartResult | null)?.header.seller).find(Boolean) ?? null;
+}
+
 /**
  * How identification (#33) hands back what it found. A group, and a place, is
  * written only while it still waits, so running a job again never doubles its
@@ -52,6 +59,7 @@ export class CaptureResults {
     private readonly prisma: PrismaService,
     private readonly matching: CaptureMatching,
     private readonly jobs: JobsService,
+    @Optional() private readonly lookups?: ItemLookupService,
   ) {}
 
   /** The group to look at, now `working`; null when it is gone or already read. */
@@ -79,10 +87,16 @@ export class CaptureResults {
     groupId?: string,
   ): Promise<Settled | null> {
     const proposals = newProposalSchema.array().max(MAX_GROUP_PROPOSALS).parse(found);
+    const lookUp = this.lookups ? await this.lookups.automatic(orgId) : false;
     return this.finishGroup(orgId, sessionId, groupId, usage, async (tx, group) => {
       const dropped = await this.save(tx, orgId, sessionId, group, proposals);
       await mergeAcrossGroups(tx, sessionId, group.id);
       await this.matching.run(tx, { sessionId, groupId: group.id });
+      // Only enqueued here: the review never waits for the web.
+      if (lookUp) {
+        const ids = await tx.proposal.findMany({ where: { sessionId, groupId: group.id }, select: { id: true } });
+        await this.lookups!.forProposals(tx, orgId, sessionId, { ids: ids.map((each) => each.id) });
+      }
       // A place only when every group saw one.
       if (suggestedPurpose) {
         await tx.captureSession.updateMany({
@@ -107,7 +121,8 @@ export class CaptureResults {
   }
 
   /** Saves what one part of a document says: its lines as proposals, matched, and the group `done`. */
-  readyLines(orgId: string, sessionId: string, groupId: string, result: PartResult, lines: ReadLine[], usage: AiUsage): Promise<Settled | null> {
+  async readyLines(orgId: string, sessionId: string, groupId: string, result: PartResult, lines: ReadLine[], usage: AiUsage): Promise<Settled | null> {
+    const lookUp = this.lookups ? await this.lookups.automatic(orgId) : false;
     return this.finishGroup(orgId, sessionId, groupId, usage, async (tx, group) => {
       const room = Math.max(0, MAX_PROPOSALS - (await tx.proposal.count({ where: { sessionId } })));
       const rows = lines.slice(0, room).map(({ proposal, line }) => ({ ...newProposalSchema.parse(proposal), line, id: randomUUID() }));
@@ -129,6 +144,15 @@ export class CaptureResults {
         data: rows.map((row) => ({ orgId, proposalId: row.id, photoId: row.line.photoId, position: 1, box: row.box ?? Prisma.DbNull })),
       });
       if (rows.length) await this.matching.run(tx, { id: { in: rows.map((row) => row.id) } }, { ask: false });
+      // A thing is looked up with its printed line and the shop; a service or a gift card is not.
+      const things = rows.filter((row) => row.line.kind === 'item');
+      if (lookUp && things.length) {
+        const shop = result.header.seller ?? (await sellerOf(tx, sessionId));
+        await this.lookups!.forProposals(tx, orgId, sessionId, {
+          ids: things.map((row) => row.id),
+          lines: new Map(things.map((row) => [row.id, { line: row.line.text, shop }])),
+        });
+      }
       return { status: 'done', dropped: lines.length - rows.length, result: result as unknown as Prisma.InputJsonValue };
     });
   }

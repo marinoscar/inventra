@@ -11,6 +11,8 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Rebuild the search index | gap 3 | gap 3 | gap 4 | gap 5 | gap 5 |
 | List categories and their fields | `/inventory/new` | same page | gap 4 | gap 6 | gap 6 |
 | See a thing and where it is | `/inventory/products/:id` | same page | `inventra find` | `get_item` | `get_item` |
+| Find out more about a thing on the web | `/inventory/products/:id` | same page | gap 4 | `look_up_item` | `look_up_item` |
+| Choose the details from the web before adding | `/capture/:id` | same page | gap 1 | gap 7 | gap 7 |
 | See where a thing came from | `/inventory/products/:id` | same page | gap 4 | `get_purchase` | `get_purchase` |
 | Record and change a purchase | `/inventory/products/:id` | same page | gap 4 | `propose_item` | `propose_item` |
 | Add a thing by hand | `/inventory/new` | same page | `inventra add` | `propose_item` | `propose_item` |
@@ -23,18 +25,18 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Move everything in a place | `/properties` | same page | gap 4 | gap 5 | gap 5 |
 | Correct a count | `/inventory/products/:id` | same page | `inventra count` | `propose_changes` | `propose_changes` |
 | Dispose of a thing | `/inventory/products/:id` | same page | gap 4 | `propose_changes` | `propose_changes` |
-| Undo a change | `/inventory/products/:id` | same page | `inventra undo` | gap 7 | gap 7 |
+| Undo a change | `/inventory/products/:id` | same page | `inventra undo` | gap 8 | gap 8 |
 | See properties and places | `/properties` | same page | `inventra places` | `list_places` | `list_places` |
 | See what is in a place | `/properties` | same page | `inventra find` | `list_place` | `list_place` |
 | Add a property or place | `/properties` | same page | gap 4 | `propose_place` | `propose_place` |
 | Rename, move, archive or delete a place | `/properties` | same page | gap 4 | gap 5 | gap 5 |
-| Print and open a place label | `/properties/:propertyId/labels` | same page | gap 8 | gap 5 | gap 5 |
-| See photos and documents | `/evidence/:id` | same page | gap 9 | `get_item` | `get_item` |
+| Print and open a place label | `/properties/:propertyId/labels` | same page | gap 9 | gap 5 | gap 5 |
+| See photos and documents | `/evidence/:id` | same page | gap 10 | `get_item` | `get_item` |
 | Add photos and documents | `/inventory/products/:id` | same page | gap 1 | `read_files` | `read_files` |
-| Choose the main picture and framing, detach and delete | `/inventory/products/:id` | same page | gap 9 | gap 10 | gap 10 |
+| Choose the main picture and framing, detach and delete | `/inventory/products/:id` | same page | gap 10 | gap 7 | gap 7 |
 | Start a capture from photos | `/capture` | same page | gap 1 | gap 11 | gap 11 |
-| Review and correct a capture | `/capture/:id` | same page | gap 12 | gap 10 | gap 10 |
-| Accept a capture, and undo it | `/capture/:id` | same page | gap 12 | gap 10 | gap 10 |
+| Review and correct a capture | `/capture/:id` | same page | gap 12 | gap 7 | gap 7 |
+| Accept a capture, and undo it | `/capture/:id` | same page | gap 12 | gap 7 | gap 7 |
 | Talk to the agent | `/` | same page | gap 13 | gap 14 | gap 15 |
 | Confirm or dismiss proposed changes | `/ask/proposals/:id` | same page | gap 16 | gap 17 | gap 17 |
 
@@ -46,10 +48,10 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 4. The first CLI covers the everyday stock commands only
 5. Ask has no tool for this; do it on the screen
 6. The tools take category ids without a list
-7. Undo is a button on the change, not a tool
-8. Printing labels is a screen task
-9. The CLI shows no pictures
-10. A person decides this on the screen
+7. A person decides this on the screen
+8. Undo is a button on the change, not a tool
+9. Printing labels is a screen task
+10. The CLI shows no pictures
 11. Ask reads files; it does not start a capture
 12. Review needs the pictures
 13. No chat in the CLI

@@ -1,4 +1,5 @@
 import { APP_NAME } from '@app/shared';
+import { OrgSettingsPage } from '@marinoscar/platform-web/settings/ui';
 import { Box, CircularProgress } from '@mui/material';
 import { Fragment, Suspense, type ComponentType } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -201,6 +202,7 @@ export function AppRoutes() {
         <Route element={shell}>
           <Route index element={<AskPage />} />
           <Route path="ask/proposals/:id" element={<Gate permission="inventory:write"><ProposalPage /></Gate>} />
+          <Route path="admin/settings/household" element={<Gate permission="org_settings:read"><OrgSettingsPage /></Gate>} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
           <Route path="search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
           {/* The address it had at first: kept for links already shared. */}

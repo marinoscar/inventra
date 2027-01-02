@@ -265,7 +265,7 @@ export function InvoiceReview({ r }: { r: ReviewState }) {
                           {each.line!.reason}
                         </Typography>
                       )}
-                      <LineLookup proposal={each} where="row" />
+                      <LineLookup r={r} proposal={each} where="row" />
                       {each.question && (
                         <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 1 }}>
                           <Typography sx={{ color: 'warning.main', fontWeight: 700 }}>{each.question.text}</Typography>
@@ -310,6 +310,7 @@ export function InvoiceReview({ r }: { r: ReviewState }) {
       </Box>
       {opened && (
         <LineDialog
+          r={r}
           proposal={opened}
           currency={info.currency}
           places={r.places}

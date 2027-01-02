@@ -322,7 +322,8 @@ describe('a photo of the label', () => {
       brand: 'Typed by hand',
       model: 'DX-2',
     });
-    expect((await read(capture.id)).proposals[1]).toEqual(other);
+    // Its web lookup finishes when it likes.
+    expect((await read(capture.id)).proposals[1]).toEqual({ ...other, web: expect.anything() });
 
     await patch(after, { brand: 'Invented Tools' });
     const done = await accept(capture.id, [proposal!.id]);

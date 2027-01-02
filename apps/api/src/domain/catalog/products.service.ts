@@ -76,6 +76,18 @@ function factValues(product: ProductView): Record<string, unknown> {
   return values;
 }
 
+export interface ProductFacts {
+  product: ProductView;
+  facts: Array<{ field: string; source: string; sourceUrl: string | null }>;
+}
+
+export interface WebWrite {
+  columns: { name?: string; brand?: string; model?: string; description?: string; categoryId?: string };
+  attributes: Attributes | null;
+  extraDetails: Array<{ label: string; value: string }> | null;
+  urls: Map<string, string>;
+}
+
 /** What things are. A product has no quantity and no place. */
 @Injectable()
 export class ProductsService {
@@ -186,6 +198,40 @@ export class ProductsService {
         return after;
       }, outer),
     );
+  }
+
+  /**
+   * Values a person accepted from the web: stored as `inferred` with the page
+   * each came from. One that was stated, read or observed is never replaced.
+   */
+  addFromWeb(principal: Principal, productId: string, choose: (known: ProductFacts) => WebWrite, outer?: Prisma.TransactionClient): Promise<ProductView> {
+    return inHousehold(this.prisma, principal, async (tx, orgId) => {
+      await lockProduct(tx, productId, 'update');
+      const before = await this.find(tx, productId);
+      const facts = await this.facts.list(tx, before.id, [], []);
+      const { columns, attributes, extraDetails, urls } = choose({ product: before, facts });
+      const category = attributes
+        ? productAttributes(columns.categoryId ?? before.categoryId, { ...(before.attributes as Attributes), ...attributes }, undefined)
+        : columns.categoryId
+          ? productAttributes(columns.categoryId, before.attributes, undefined)
+          : {};
+      await tx.product.update({
+        where: { id: before.id },
+        data: { ...columns, ...category, extraDetails: extraDetails ?? undefined, updatedAt: nextStamp(before.updatedAt) },
+      });
+      const after = await this.find(tx, before.id);
+      const was = factValues(before);
+      const is = factValues(after);
+      const by = { orgId, userId: principal.userId };
+      await this.facts.record(tx, by, { productId: before.id }, written(was, is, [...urls.keys()].filter((field) => !field.startsWith('extra:'))), 'inferred');
+      await this.facts.link(tx, by, before.id, urls);
+      return after;
+    }, outer);
+  }
+
+  /** The facts' pages, set for what an accepted proposal created. */
+  linkFromWeb(tx: Prisma.TransactionClient, by: { orgId: string; userId: string }, productId: string, urls: ReadonlyMap<string, string>) {
+    return this.facts.link(tx, by, productId, urls);
   }
 
   /**

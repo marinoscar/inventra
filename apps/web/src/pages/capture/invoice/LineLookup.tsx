@@ -1,7 +1,34 @@
-// The seam for the web lookup of a line (#61): what was found for it on the web,
-// under its name in the list and in its details. Nothing until that is wired in.
-import type { Proposal } from '../api';
+// What the web says about one line of a document (#61): one short line in the
+// list, and the details with their pages when the line is open.
+import { useState } from 'react';
+import { Alert, Typography } from '@mui/material';
 
-export function LineLookup(_props: { proposal: Proposal; where: 'row' | 'detail' }) {
-  return null;
+import type { Proposal } from '../api';
+import { ProposalWeb } from '../review/ProposalWeb';
+import type { ReviewState } from '../review/useReview';
+import type { WebFound } from '../WebDetails';
+
+function inShort(web: WebFound): string | null {
+  if (web.status === 'waiting') return 'Looking it up on the web';
+  if (web.choices.length > 0 && web.choice === null) return 'Found two on the web: open it to say which';
+  return web.values.length ? `${web.values.length} found on the web` : null;
+}
+
+export function LineLookup({ r, proposal, where }: { r: ReviewState; proposal: Proposal; where: 'row' | 'detail' }) {
+  const [failure, setFailure] = useState<string | null>(null);
+  if (!proposal.web) return null;
+  if (where === 'row') {
+    const text = inShort(proposal.web);
+    return text ? (
+      <Typography variant="body2" color="primary">
+        {text}
+      </Typography>
+    ) : null;
+  }
+  return (
+    <>
+      <ProposalWeb r={{ ...r, setFailure }} proposal={proposal} />
+      {failure && <Alert severity="error">{failure}</Alert>}
+    </>
+  );
 }

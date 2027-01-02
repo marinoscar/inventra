@@ -12,7 +12,6 @@ import { askTwice, onAiJobError, usageOf } from './capture.ai';
 import { CAPTURE_INVOICE_JOB } from './capture.job-types';
 import { CaptureResults } from './capture.results';
 import type { Settled } from './capture.scope';
-import { INVOICE_LINE_LOOKUP, type InvoiceLineLookup } from './invoice.lookup';
 import { readPart, type PartPlan } from './invoice.map';
 import { pdfPages } from './invoice.pages';
 import { INVOICE_INSTRUCTIONS, invoiceInput, type InvoicePart } from './invoice.prompt';
@@ -39,7 +38,6 @@ export class CaptureInvoiceHandler implements JobHandler, OnModuleInit {
     @Optional() private readonly ai?: AiService,
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() @Inject(AI_PRICING) private readonly pricing?: AiPricing,
-    @Optional() @Inject(INVOICE_LINE_LOOKUP) private readonly lookup?: InvoiceLineLookup,
   ) {}
 
   onModuleInit(): void {
@@ -68,10 +66,8 @@ export class CaptureInvoiceHandler implements JobHandler, OnModuleInit {
         }),
       );
       const { result, lines } = readPart(response.parsed, part);
-      const context = { orgId, userId, jobId: job.id };
-      const found = this.lookup ? await Promise.all(lines.map((line) => this.lookup!.lookUp(line, context))) : lines;
-      const settled = await this.results.readyLines(orgId, sessionId, groupId, result, found, await usageOf(this.pricing, response));
-      this.logger.log(`job ${job.id}: ${found.length} line(s) for capture ${sessionId}`);
+      const settled = await this.results.readyLines(orgId, sessionId, groupId, result, lines, await usageOf(this.pricing, response));
+      this.logger.log(`job ${job.id}: ${lines.length} line(s) for capture ${sessionId}`);
       await this.announce(job, orgId, sessionId, settled);
     } catch (error) {
       await onAiJobError({ job, sessionId, error, fail, config: this.config, logger: this.logger, maxAttempts: this.profile.maxAttempts });

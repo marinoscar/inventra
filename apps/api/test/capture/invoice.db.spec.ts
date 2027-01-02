@@ -5,9 +5,10 @@ import { PDFDocument } from 'pdf-lib';
 
 import { CaptureResults } from '../../src/domain/capture/capture.results';
 import { CaptureInvoiceHandler } from '../../src/domain/capture/invoice.job';
+import { ItemLookupService } from '../../src/domain/capture/lookup.service';
 import { readPart, type PartPlan } from '../../src/domain/capture/invoice.map';
 import type { InvoiceLine, InvoiceResult } from '../../src/domain/capture/invoice.schema';
-import { call, get, keep, made, picture, place, property, system, world, type Evidence } from '../evidence/harness';
+import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
 import { hold } from './hold';
 
@@ -26,7 +27,7 @@ interface Capture {
   purpose: string;
   status: string;
   placeId: string | null;
-  proposals: Array<{ id: string; status: string; name: string; productId: string | null; line: { amount: number } }>;
+  proposals: Array<{ id: string; status: string; name: string; productId: string | null; line: { amount: number }; web: null | { status: string; reason: string | null } }>;
   accepts: Array<{ id: string; undoneAt: string | null }>;
   invoice: { seller: string | null; recorded: { purchaseId: string } | null; purchaseId: string | null; owned: Record<string, unknown> };
 }
@@ -124,4 +125,38 @@ it('is the household own: another gets 404', async () => {
   const capture = await ready(await pdf(w), read('A-5', [line('Invented rasp')]));
   expect((await accept(capture, {}, randomUUID(), w.other)).statusCode).toBe(404);
   expect((await call(w, w.other, 'PATCH', `/captures/${capture.id}/invoice`, { seller: 'x' })).statusCode).toBe(404);
+});
+
+describe('each goods line is looked up on the web', () => {
+  const inputs = async (capture: Capture) => {
+    const ids = await system(w).runAsSystem('migration-tooling', (tx) => tx.proposal.findMany({ where: { sessionId: capture.id, lookupId: { not: null } }, select: { lookupId: true } }));
+    return system(w).runAsSystem('migration-tooling', (tx) => tx.itemLookup.findMany({ where: { id: { in: ids.map((each) => each.lookupId!) } } }));
+  };
+  const goods = () => read(`L-${randomUUID().slice(0, 8)}`, [line('Invented mallet'), line('Invented fitting visit', { kind: 'service' })]);
+
+  it('sends the printed line and the shop, and nothing for a service', async () => {
+    const capture = await ready(await pdf(w), goods());
+    const sent = await inputs(capture);
+    expect(sent.map((each) => each.input)).toEqual([expect.objectContaining({ name: 'Invented mallet', line: 'INVENTED MALLET', shop: 'Northgate Hardware' })]);
+    expect(JSON.stringify(sent[0]!.input)).not.toMatch(/L-|10/);
+  });
+
+  it('looks nothing up when the person, or the household, switched it off', async () => {
+    expect(await inputs(await ready(await pdf(w), goods(), { lookUp: false }))).toEqual([]);
+    const off = jest.spyOn(w.app.get(ItemLookupService, { strict: false }), 'automatic').mockResolvedValue(false);
+    expect(await inputs(await ready(await pdf(w), goods()))).toEqual([]);
+    off.mockRestore();
+  });
+
+  it('is still added as the document says when the lookup fails', async () => {
+    // No AI key in this household, so the lookup job fails.
+    const first = await ready(await pdf(w), read('L-F', [line('Invented bench vise')]));
+    const capture = await until(
+      () => get<Capture>(w, w.home, `/captures/${first.id}`),
+      (found) => found.proposals.every((each) => each.web?.status !== 'waiting'),
+    );
+    expect(capture.proposals[0]!.web).toMatchObject({ status: 'failed' });
+    expect((await accept(capture)).statusCode).toBe(201);
+    expect(await count('Invented bench vise')).toBe(1);
+  });
 });

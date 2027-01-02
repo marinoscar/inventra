@@ -1,4 +1,5 @@
 // One thing found: a filled-in form instead of a list.
+import { ProposalWeb } from './ProposalWeb';
 import { Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 
@@ -195,6 +196,7 @@ export function OneThing({ r, one }: { r: ReviewState; one: Proposal }) {
               ))}
             </Box>
           )}
+          <ProposalWeb r={r} proposal={one} />
           {several && where}
         </Stack>
       </Box>

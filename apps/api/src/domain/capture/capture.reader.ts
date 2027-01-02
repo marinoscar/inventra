@@ -12,6 +12,7 @@ import { captureNotFound } from './capture.errors';
 import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureRepair } from './capture.repair';
+import { ItemLookupService } from './lookup.service';
 import type { ListCapturesQuery } from './capture.schemas';
 import { LIMITS } from './capture.scope';
 import { OPEN } from './capture.sections';
@@ -30,6 +31,7 @@ export class CaptureReader {
     private readonly presence: CapturePresence,
     private readonly assets: AssetsService,
     private readonly purchases: PurchasesService,
+    private readonly lookups: ItemLookupService,
   ) {}
 
   async get(principal: Principal, sessionId: string): Promise<CaptureView> {
@@ -58,7 +60,7 @@ export class CaptureReader {
   }
 
   private async views(principal: Principal, read: (tx: Prisma.TransactionClient) => Promise<SessionRow[]>): Promise<CaptureView[]> {
-    const { rows, places, products, standings, directory, recorded, owned } = await inHousehold(
+    const { rows, places, products, standings, directory, recorded, owned, web } = await inHousehold(
       this.prisma,
       principal,
       async (tx) => {
@@ -80,7 +82,8 @@ export class CaptureReader {
           products,
         );
         const directory = rows.some((row) => row.purpose === 'place') ? await this.places.directory(tx) : [];
-        return { rows, places, products, standings, directory, recorded, owned };
+        const web = await this.lookups.read(tx, proposals.flatMap((proposal) => proposal.lookupId ?? []));
+        return { rows, places, products, standings, directory, web, recorded, owned };
       },
       undefined,
       LIMITS,
@@ -90,7 +93,7 @@ export class CaptureReader {
       principal,
       rows.flatMap((row) => row.photos.map((photo) => photo.evidenceId)),
     );
-    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory, recorded, owned }));
+    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory, web, recorded, owned }));
   }
 
   /** For documents only: what is already recorded, and what "Is this the one you have?" asks about. */

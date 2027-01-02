@@ -60,3 +60,15 @@ it('keeps the document and lets the purchase be typed when it could not be read'
   expect(await screen.findByRole('heading', { level: 1, name: 'Your document is kept' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save the purchase' })).toBeInTheDocument();
 });
+
+it('says what was found on the web on the line, and shows it when the line is opened', async () => {
+  const web = {
+    lookupId: 'l1', status: 'done' as const, reason: null, choices: [], choice: null,
+    values: [{ field: 'brand', label: 'Brand', value: 'Acme', url: 'https://example.com/led', site: 'example.com', change: 'add' as const, current: null, ticked: true }],
+  };
+  show(document_({ proposals: [proposal('p1', 1, 'LED bulb', { line: line(), web }), proposal('p2', 2, 'Cordless drill', { line: line(), web: { ...web, status: 'waiting', values: [] } })] }));
+  expect(await screen.findByText('1 found on the web')).toBeInTheDocument();
+  expect(screen.getByText('Looking it up on the web')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'LED bulb' }));
+  expect(screen.getByRole('checkbox', { name: 'Use Brand from the web' })).toBeChecked();
+});

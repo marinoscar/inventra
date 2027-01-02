@@ -7,6 +7,7 @@ import { NOT_COMPARED, type PlaceHolding, type Standing } from './already-here';
 import { invoiceView, type LineData, type OwnedThing, type PartPlan, type Recorded } from './invoice.map';
 import type { AlreadyHereAction, CapturePurpose, CaptureSubject, Match, Question } from './capture.schemas';
 import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
+import { proposalWeb, type LookupRow } from './lookup.view';
 import { progressOf, type GroupStatus } from './group-state';
 import type { ProposalStatus } from './proposal-state';
 
@@ -34,6 +35,8 @@ export interface Lookups {
   pictures: ReadonlyMap<string, { picture: Picture | null }>;
   /** "Already here", by proposal id. */
   standings: ReadonlyMap<string, Standing>;
+  /** The web lookups the proposals name. */
+  web: ReadonlyMap<string, LookupRow>;
   /** Read only when a capture is of a place. */
   directory: Directory;
   /** Of a document: the purchase it is already recorded as, by capture id. */
@@ -103,7 +106,8 @@ function groupViews(row: SessionRow) {
   }));
 }
 
-function proposalView(row: ProposalRow, position: number, { places, products, standings }: Lookups) {
+function proposalView(row: ProposalRow, position: number, { places, products, standings, web }: Lookups) {
+  const lookup = row.lookupId ? web.get(row.lookupId) : undefined;
   const open = row.status === 'ready' || row.status === 'needs_answer';
   const product = row.productId ? products.get(row.productId) : undefined;
   return {
@@ -137,6 +141,8 @@ function proposalView(row: ProposalRow, position: number, { places, products, st
     match: row.match as Match | null,
     productId: row.productId,
     product: product ? { id: product.id, name: product.name, held: product.held, archived: product.archived } : null,
+    /** What the web says, shown apart and added only with the proposal. */
+    web: open && lookup ? proposalWeb(row, lookup) : null,
     labelReading: (open ? row.labelReading : null) as 'reading' | 'failed' | null,
     question: open ? questionView(row.question as Question | null) : null,
     ...(standings.get(row.id) ?? NOT_COMPARED),
@@ -169,6 +175,7 @@ export function captureView(row: SessionRow, lookups: Lookups) {
         ? placeSuggestion(row.placeResult as unknown as PlaceResult, row.placeId, lookups.directory)
         : null,
     status: row.status as 'processing' | 'ready' | 'done' | 'failed',
+    lookUp: row.lookUp,
     failureCode: row.failureCode,
     placeId: row.placeId,
     place: (row.placeId && lookups.places.get(row.placeId)) || null,

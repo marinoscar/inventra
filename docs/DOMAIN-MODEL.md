@@ -34,6 +34,10 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 
 Track it as an **asset** if you would ask "what happened to that one?". Track it as **stock** if you would ask "how many are left?". A product can have both.
 
+## Web lookups
+
+A **lookup** is what the AI provider's web search says about one product, each value with the page it came from. It is shown apart and saved only when a person adds it, as `inferred` with the page kept, never over a value that was stated, read or observed. Only names, codes and, for a receipt line, the printed line and shop are sent. Each goods line of a document is looked up as soon as it is read; services and gift cards are not.
+
 ## Sources of a fact
 
 Each stored fact says how it is known. Nothing moves up this list without a person or a document, and a weaker source never replaces a stronger one. A person who changes a value is the exception: the earlier proof was about the old value, so the new one is `stated`.

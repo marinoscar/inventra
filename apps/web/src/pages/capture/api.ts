@@ -7,6 +7,7 @@ import type { PictureData } from '../../pictures/api';
 import type { Rect } from '../../pictures/framing';
 import type { PlaceRef } from '../inventory/itemApi';
 import type { PlaceKind } from '../properties/api';
+import type { WebFound } from './WebDetails';
 
 export type CaptureStatus = 'processing' | 'ready' | 'done' | 'failed';
 export type ProposalStatus = 'ready' | 'needs_answer' | 'accepted' | 'rejected';
@@ -172,6 +173,8 @@ export interface Proposal {
   /** How many of the same product are outside this place; 0 if none. */
   heldElsewhere: number;
   question: Question | null;
+  /** What the web says about it; null: not looked up. */
+  web?: WebFound | null;
   /** A photo of the label is being read, or could not be. */
   labelReading: 'reading' | 'failed' | null;
   editedFields: string[];
@@ -294,7 +297,7 @@ const shown = (capture: Capture): Capture =>
 
 export const createCapture = (
   api: PlatformApiClient,
-  input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject; placeFromHere?: boolean },
+  input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject; placeFromHere?: boolean; lookUp?: boolean },
 ) =>
   api.post<Capture>('/captures', input).then(shown);
 /** What still waits for the person, one entry per batch; the API decides which those are. */
@@ -325,6 +328,9 @@ export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string)
   api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`).then(shown);
 export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
   api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch).then(shown);
+/** Which of two products the web found, and the details ticked or not. */
+export const setProposalWeb = (api: PlatformApiClient, id: string, body: { choice?: number; picks?: Record<string, boolean> }) =>
+  api.put<Capture>(`/proposals/${encodeURIComponent(id)}/web`, body).then(shown);
 /**
  * One press on a thing that is already here. `quantity` is the number shown on
  * the button, for "Set the count" and "Add more": the server refuses another

@@ -17,6 +17,7 @@ import { MovementsService } from '../stock/movements.service';
 import { stockError } from '../stock/stock.errors';
 import { acceptNotFound, captureError, naming, proposalNotFound, transition } from './capture.errors';
 import { CaptureMatching } from './capture.matching';
+import { withWeb } from './lookup.view';
 import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
@@ -442,7 +443,12 @@ export class CaptureAcceptService {
     placeId: string | null,
     kind: 'stock' | 'asset',
   ): Promise<Made> {
-    const suggested = untouched(proposal);
+    const lookup = proposal.lookupId && !proposal.productId ? await tx.itemLookup.findUnique({ where: { id: proposal.lookupId } }) : null;
+    const web = lookup ? withWeb(proposal, lookup) : null;
+    const values = web?.proposal ?? proposal;
+    const suggested = untouched(values);
+    // What a person ticked over their own value, they said.
+    for (const field of web?.chosen ?? []) suggested.delete(field);
     const quantity = proposal.quantity.toNumber();
     if (kind === 'asset' && !(Number.isInteger(quantity) && quantity <= MAX_ASSETS)) {
       throw captureError('CAPTURE_ASSET_QUANTITY', { proposalId: proposal.id });
@@ -455,23 +461,26 @@ export class CaptureAcceptService {
       const created = await this.products.create(
         principal,
         {
-          name: proposal.name,
-          description: proposal.description,
-          looks: proposal.looks,
-          usedFor: proposal.usedFor,
-          alsoCalled: proposal.alsoCalled,
-          labelText: proposal.labelText,
-          brand: proposal.brand,
-          model: proposal.model,
-          categoryId: proposal.categoryId,
-          attributes: proposal.attributes as Attributes,
-          extraDetails: proposal.extraDetails as Array<{ label: string; value: string }>,
+          name: values.name,
+          description: values.description,
+          looks: values.looks,
+          usedFor: values.usedFor,
+          alsoCalled: values.alsoCalled,
+          labelText: values.labelText,
+          brand: values.brand,
+          model: values.model,
+          categoryId: values.categoryId,
+          attributes: values.attributes as Attributes,
+          extraDetails: values.extraDetails as Array<{ label: string; value: string }>,
         },
         tx,
         // A line of a document: what is only likely is a suggestion, the rest was read.
         proposal.line ? { suggested: new Set((proposal.line as unknown as LineData).likely), source: 'read' } : { suggested },
       );
       productId = created.id;
+      if (web?.urls.size) {
+        await this.products.linkFromWeb(tx, { orgId: lookup!.orgId, userId: principal.userId }, productId, web.urls);
+      }
     }
 
     let lotId: string | null = null;

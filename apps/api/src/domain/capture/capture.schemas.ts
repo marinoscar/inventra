@@ -149,6 +149,8 @@ export const createCaptureSchema = z.strictObject({
   subject: z.enum(CAPTURE_SUBJECTS).default('several'),
   /** The place is where the person started from, so a receipt keeps it too (#121). */
   placeFromHere: z.boolean().optional(),
+  /** False: these are not looked up on the web. */
+  lookUp: z.boolean().default(true),
 });
 
 /** At most this many pages of documents in one capture. */
@@ -189,6 +191,17 @@ export type AcceptInvoiceInput = z.infer<typeof acceptInvoiceSchema>;
 export class UpdateInvoiceDto extends createZodDto(updateInvoiceSchema) {}
 export class UpdateLineDto extends createZodDto(updateLineSchema) {}
 export class AcceptInvoiceDto extends createZodDto(acceptInvoiceSchema) {}
+
+
+
+/** Which of two products the web found, and the details ticked or unticked. */
+export const proposalWebSchema = z
+  .strictObject({
+    choice: z.number().int().min(0).max(1).optional(),
+    picks: z.record(z.string().max(80), z.boolean()).refine((value) => Object.keys(value).length <= 100).optional(),
+  });
+export class ProposalWebDto extends createZodDto(proposalWebSchema) {}
+export type ProposalWebInput = z.infer<typeof proposalWebSchema>;
 
 export const updateCaptureSchema = z
   .strictObject({ placeId: id.nullable().optional(), purpose: z.enum(CAPTURE_PURPOSES).optional() })
