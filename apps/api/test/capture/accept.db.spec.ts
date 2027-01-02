@@ -70,7 +70,7 @@ async function ready(found: Array<Partial<NewProposal> & { name: string }>, plac
     found.map((each) => ({ photoId, ...each })),
     { model: 'invented-model', costUsd: 0.0012 },
   );
-  expect(saved).toBe(true);
+  expect(saved).toBeTruthy();
   return get<Capture>(w, w.home, `/captures/${capture.id}`);
 }
 
@@ -105,7 +105,7 @@ describe('a capture', () => {
     expect(capture.photos).toHaveLength(1);
     expect(capture.photos[0]!.picture!.urls['960']).toEqual(expect.any(String));
     const jobs = await system(w).runAsSystem('migration-tooling', (tx) =>
-      tx.job.findMany({ where: { type: 'capture.identify', subjectId: capture.id }, select: { orgId: true } }),
+      tx.job.findMany({ where: { type: 'capture.identify', payload: { path: ['sessionId'], equals: capture.id } }, select: { orgId: true } }),
     );
     expect(jobs).toEqual([{ orgId: w.households.orgIds[0] }]);
   });
@@ -113,7 +113,7 @@ describe('a capture', () => {
   it('is handed its proposals once, however often identification runs', async () => {
     const capture = await ready([{ name: 'Invented flour', expiresOn: '2027-01-09' }]);
     expect(capture).toMatchObject({ status: 'ready', model: 'invented-model', costUsd: 0.0012 });
-    expect(await results().ready(w.households.orgIds[0], capture.id, [{ name: 'Invented flour' }])).toBe(false);
+    expect(await results().ready(w.households.orgIds[0], capture.id, [{ name: 'Invented flour' }])).toBeNull();
     const again = await get<Capture>(w, w.home, `/captures/${capture.id}`);
     expect(again.proposals).toHaveLength(1);
     const listed = await get<{ items: Capture[]; total: number }>(w, w.home, '/captures?status=ready&pageSize=100');

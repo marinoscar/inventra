@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Attributes } from '@app/shared';
+import { MAX_MODEL_PHOTOS, type Attributes } from '@app/shared';
 import { AI_PRICING, AiService, type AiPricing } from '@marinoscar/platform-api/ai';
 import type { Job, JobsService } from '@marinoscar/platform-api/jobs';
 import { Prisma } from '@prisma/client';
@@ -9,7 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
 import { toDate } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
-import { askTwice, onAiJobError } from './capture.ai';
+import { askTwice, onAiJobError, recordUsage, usageOf, type AiUsage } from './capture.ai';
 import { CAPTURE_IDENTIFY_JOB } from './capture.job-types';
 import { CaptureMatching } from './capture.matching';
 import { CaptureRecovery } from './capture.recovery';
@@ -91,7 +91,8 @@ export class CapturePhotoReread {
       return { ...row, shared: shared > 0 };
     });
     if (!found) return;
-    const pictures = this.ai ? await this.evidence.forModel(orgId, found.photos.map((each) => each.photo.evidenceId)) : [];
+    const sent = found.photos.slice(0, MAX_MODEL_PHOTOS);
+    const pictures = this.ai ? await this.evidence.forModel(orgId, sent.map((each) => each.photo.evidenceId)) : [];
     if (!this.ai || pictures.length === 0) return this.fail(job, payload);
     const photoIds = pictures.map((picture) => found.photos.find((each) => each.photo.evidenceId === picture.evidenceId)!.photoId);
 
@@ -106,9 +107,10 @@ export class CapturePhotoReread {
         input: found.shared ? calledInput(input, found.name) : input,
       }),
     );
+    const usage = await usageOf(this.pricing, response);
     const [read] = toProposals(response.parsed, photoIds, { subject: 'one' });
     if (!read) return this.fail(job, payload);
-    await this.apply(payload, found.photos.map((each) => each.photoId), newProposalSchema.parse(read));
+    await this.apply(payload, found.photos.map((each) => each.photoId), newProposalSchema.parse(read), usage);
   }
 
   /** `failed`, unless another job for this item is coming. */
@@ -121,10 +123,16 @@ export class CapturePhotoReread {
     }, LIMITS);
   }
 
-  private async apply({ orgId, sessionId, proposalId }: RereadPayload, sent: readonly string[], read: NewProposal): Promise<void> {
+  private async apply(
+    { orgId, sessionId, proposalId }: RereadPayload,
+    sent: readonly string[],
+    read: NewProposal,
+    usage: AiUsage,
+  ): Promise<void> {
     await this.prisma.runInOrg(orgId, async (tx) => {
       if (!(await tx.captureSession.count({ where: { id: sessionId } }))) return;
       await lockSession(tx, sessionId);
+      await recordUsage(tx, sessionId, usage);
       const row = await tx.proposal.findUnique({ where: { id: proposalId }, include: { photos: true } });
       if (!row || row.photoReading !== 'reading') return;
       // Moved again since: the job queued for that reads them.

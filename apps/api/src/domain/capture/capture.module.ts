@@ -11,6 +11,7 @@ import { CaptureProducts } from './capture.products';
 import { CaptureRecovery } from './capture.recovery';
 import { CaptureReader } from './capture.reader';
 import { CaptureResults } from './capture.results';
+import { CaptureToReview } from './capture.to-review';
 import { CapturesController, ProposalsController } from './captures.controller';
 import { CapturesService } from './captures.service';
 import { CaptureIdentifyHandler } from './identify.job';
@@ -35,6 +36,7 @@ function aiModules() {
  *
  * Owns:
  * - Capture session: the photos or documents of one capture.
+ * - Group: photos of an items capture that one job looks at together.
  * - Proposal: one thing that may have been found.
  * - Proposal photo: which photos show a proposal, and where. `photo_id` is the main one.
  * - Label photo: a close photo of one proposal's label, kept on its capture.
@@ -47,8 +49,24 @@ function aiModules() {
  *   is only a suggestion until a person saves it, through the places context:
  *   the place and the ticked spots in one transaction, the photos as its evidence.
  *   AI suggests the purpose; only a person changes it.
+ * - Photos are looked at in groups of five, in the order taken; all the photos of
+ *   one thing are one group, of which the model is sent ten. One job per group,
+ *   so results arrive as groups finish and only a failed group is tried again.
+ *   A group `done` is not read twice (`group-state.ts`, `capture.groups.ts`).
+ * - The capture is `processing` while a group waits, `failed` when every group
+ *   failed, `done` when nothing is left for a person, else `ready`. What was
+ *   found can be reviewed and added while the rest is being looked at.
+ * - The same thing in two groups (`group-merge.ts`): a barcode or brand and model
+ *   make it one, a likely match asks "One or two?"; counts are never added, and
+ *   nothing a person decided or typed is lost.
+ * - A capture takes 40 photos and gives at most 200 proposals; what is over is
+ *   counted and said (`notShown`).
+ * - One notification, by the job that ends the looking, when nobody is watching.
+ * - "To review" (`capture.to-review.ts`, `capture.sections.ts`) lists one entry
+ *   per open capture, paged, in a fixed number of queries.
  * - Identification is a queue job that calls AI on the server, as the person who
- *   started the capture. Its prompt, schema and mapping (`identify.prompt.ts`,
+ *   started the capture. What each call cost is kept from the app's price list
+ *   (`platform/ai/ai-pricing.ts`); unknown stays unknown. Its prompt, schema and mapping (`identify.prompt.ts`,
  *   `identify.schema.ts`, `identify.map.ts`) are pure. What a photo says is data.
  * - A similarity score alone never confirms a match. `matcher.ts` (pure) decides,
  *   after identification and when a value it reads is changed; one product that
@@ -71,11 +89,15 @@ function aiModules() {
  * - Nothing stays `processing` or `reading` with no job coming: it is failed
  *   when the job settles, and when it is read or changed (`capture.recovery.ts`).
  * - Every change of a proposal's state is in `proposal-state.ts`; anything else is 409 `PROPOSAL_STATE`.
+ * - A change to many proposals (`bulk`) follows the rules of the single ones and
+ *   is all or nothing; a refusal names the proposal.
  * - An accept is one transaction, all or nothing, with an `Idempotency-Key`. A
  *   value the person did not change is stored as inferred, and the photo and
  *   its box become evidence of what was made.
  * - Every change to a capture locks its row first (`capture.scope.ts`).
  *
+ * - `GET /api/captures/to-review`, `POST /api/captures/:id/bulk`,
+ *   `POST /api/captures/:id/dismiss-failed`.
  * - `POST /api/captures`, `GET /api/captures[?status=]`, `GET /api/captures/:id`,
  *   `PATCH /api/captures/:id` (the place, the purpose), `POST /api/captures/:id/retry`,
  *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`,
@@ -85,17 +107,18 @@ function aiModules() {
  *   `POST /api/proposals/:id/label-photo`, `PATCH /api/proposals/:id/photos`.
  *
  * `status=open` lists what still waits: processing, failed, and ready with an
- * open proposal or a place seen.
+ * open proposal, a place seen or a failed group.
  *
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
  * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
- * from a photo (#63), and several photos of one item or of several (#119) built. How good identification is, is measured by hand with
+ * from a photo (#63), several photos of one item or of several (#119), and many photos at once,
+ * reviewed in one place (#120) built. How good identification is, is measured by hand with
  * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Documents and web lookups: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

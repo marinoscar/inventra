@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { registerErrorCode } from '@marinoscar/platform-api/core';
 
 import { nextStatus, type ProposalAction, type ProposalStatus } from './proposal-state';
@@ -36,4 +36,16 @@ export function transition(proposal: { id: string; status: string }, action: Pro
   const next = nextStatus(proposal.status as ProposalStatus, action);
   if (!next) throw captureError('PROPOSAL_STATE', { proposalId: proposal.id, status: proposal.status, action });
   return next;
+}
+
+/** Runs one proposal's part of an all-or-nothing command, so that a refusal names it (`details.proposalId`). */
+export async function naming<T>(proposalId: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof HttpException)) throw error;
+    const response = error.getResponse();
+    const body = (typeof response === 'string' ? { message: response } : response) as { details?: object };
+    throw new HttpException({ ...body, details: { ...body.details, proposalId } }, error.getStatus());
+  }
 }

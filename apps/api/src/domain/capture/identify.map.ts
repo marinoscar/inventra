@@ -5,12 +5,13 @@
  */
 import { CATEGORIES, EXTRA_DETAIL_LIMITS, UNITS, type AttributeDefinition, type Attributes, type CategoryDefinition } from '@app/shared';
 
-import type { NewProposal, Question } from './capture.schemas';
+import type { NewProposal, ParsedProposal as Parsed, Question } from './capture.schemas';
 import type { IdentifiedObject, IdentifyResult } from './identify.schema';
 
 /** Below this the proposal asks before it can be added. */
 export const CONFIDENCE_TO_ASK = 0.6;
-const MAX_ASSETS = 40;
+/** Things tracked one by one come to at most this many in one proposal. */
+export const MAX_ASSETS = 40;
 const ATTRIBUTE_TEXT = 300;
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -346,6 +347,37 @@ export function toProposals(
     read[index] = null;
   });
   return read.flatMap((proposal: Read | null) => proposal ?? []);
+}
+
+/**
+ * One thing with more photos than the model is sent: the rest are its photos
+ * too, kept and unframed.
+ */
+export function withRest(proposals: readonly NewProposal[], photoIds: readonly string[]): NewProposal[] {
+  const [first, ...others] = proposals;
+  if (!first || photoIds.length === 0) return [...proposals];
+  return [{ ...first, photos: [...(first.photos ?? []), ...photoIds.map((photoId) => ({ photoId, box: null }))] }, ...others];
+}
+
+/**
+ * A proposal once some photos were deleted while it was read: they are not
+ * linked or asked about, and with none left it goes with them (null).
+ */
+export function withoutLostPhotos(proposal: Parsed, kept: ReadonlySet<string>): Parsed | null {
+  const seen = proposal.photos.length || !proposal.photoId ? proposal.photos : [{ photoId: proposal.photoId, box: proposal.box }];
+  const photos = seen.filter((photo) => kept.has(photo.photoId));
+  if (photos.length === 0) return seen.length ? null : proposal;
+  const main = photos.find((photo) => photo.photoId === proposal.photoId) ?? photos[0]!;
+  let { question } = proposal;
+  const doubt = () => questionFor({ ...proposal, confidence: proposal.confidence ?? 1 });
+  if (question?.split) {
+    const photoIds = question.split.photoIds.filter((id) => kept.has(id));
+    question = photoIds.length ? { ...question, split: { ...question.split, photoIds } } : doubt();
+  } else if (question?.strays) {
+    const strays = question.strays.filter((stray) => kept.has(stray.photoId));
+    question = strays.length ? strayQuestion(proposal.name, strays) : doubt();
+  }
+  return { ...proposal, photos, photoId: main.photoId, box: main.box, sources: proposal.sources.filter((source) => kept.has(source.photoId)), question };
 }
 
 /** Where to frame each photo: around everything that was seen on it. */

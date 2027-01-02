@@ -23,7 +23,7 @@ model CaptureSession {
   /// `processing`, `ready`, `done` or `failed`.
   status      String    @default("processing") @db.VarChar(10)
   failureCode String?   @map("failure_code") @db.VarChar(40)
-  /// The AI model that answered, and what it cost.
+  /// The AI model that answered last, and what every call for it cost.
   model       String?   @db.VarChar(120)
   costUsd     Decimal?  @map("cost_usd") @db.Decimal(12, 6)
   /// When a screen last asked for it while processing: someone who stayed is not notified.
@@ -37,10 +37,39 @@ model CaptureSession {
   photos    CapturePhoto[]
   proposals Proposal[]
   accepts   CaptureAccept[]
+  groups    CaptureGroup[]
 
   @@unique([orgId, id])
   @@index([orgId, status, createdAt])
   @@map("capture_sessions")
+}
+
+// Photos of an items capture that are looked at together, by one job. Its
+// position numbers what it finds, so groups finishing together never clash.
+model CaptureGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  sessionId   String   @map("session_id") @db.Uuid
+  /// From 1, in the order the photos were taken.
+  position    Int
+  /// `waiting`, `working`, `done` or `failed` (group-state.ts).
+  status      String   @default("waiting") @db.VarChar(7)
+  failureCode String?  @map("failure_code") @db.VarChar(40)
+  model       String?  @db.VarChar(120)
+  costUsd     Decimal? @map("cost_usd") @db.Decimal(12, 6)
+  /// Things found in it that are not shown, over the capture's limit.
+  dropped     Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session   CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  photos    CapturePhoto[]
+  proposals Proposal[]
+
+  @@unique([orgId, id])
+  @@unique([orgId, sessionId, position])
+  @@map("capture_groups")
 }
 
 // Deleting the photo (the evidence) takes what was seen in it with it.
@@ -52,12 +81,15 @@ model CapturePhoto {
   position   Int
   /// A close photo of one proposal's label: not looked at with the others.
   isLabel    Boolean  @default(false) @map("is_label")
+  /// The group it is looked at in; null for a label photo, a place and a dismissed group.
+  groupId    String?  @map("group_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
   session   CaptureSession  @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   evidence  Evidence        @relation(fields: [orgId, evidenceId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  group     CaptureGroup?   @relation(fields: [orgId, groupId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   proposals Proposal[]
   shownIn   ProposalPhoto[]
 
@@ -65,6 +97,7 @@ model CapturePhoto {
   @@unique([orgId, sessionId, position])
   @@unique([orgId, sessionId, evidenceId])
   @@index([orgId, evidenceId])
+  @@index([orgId, groupId])
   @@map("capture_photos")
 }
 
@@ -75,8 +108,11 @@ model Proposal {
   /// The main photo; every photo of it is in `proposal_photos`. A trigger moves
   /// it to another one when this photo is deleted.
   photoId           String?   @map("photo_id") @db.Uuid
-  /// The number shown on the photo and in the list, from 1.
+  /// The order of the list (the screens number by rank): `(group - 1) * 40 + n`
+  /// from a group, above 10000 when a person made it.
   position          Int
+  /// The group whose photos it was found in; null when a person made it.
+  groupId           String?   @map("group_id") @db.Uuid
   /// `ready`, `needs_answer`, `accepted` or `rejected` (proposal-state.ts).
   status            String    @default("ready") @db.VarChar(12)
   name              String    @db.VarChar(200)
@@ -133,6 +169,7 @@ model Proposal {
   session   CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   photo     CapturePhoto?  @relation(fields: [orgId, photoId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   product   Product?       @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
+  group     CaptureGroup?  @relation(fields: [orgId, groupId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   decidedBy User?          @relation(fields: [decidedByUserId], references: [id], onDelete: SetNull)
   photos    ProposalPhoto[]
 
@@ -140,6 +177,7 @@ model Proposal {
   @@unique([orgId, sessionId, position])
   @@index([orgId, photoId])
   @@index([orgId, productId])
+  @@index([orgId, groupId])
   @@map("proposals")
 }
 
