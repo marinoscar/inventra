@@ -103,11 +103,16 @@ jobs:
 
   # The db tier: the whole app against the migrated, seeded database.
   api-db:
-    name: API database tests
+    name: API database tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A share of the test files each. When the suite outgrows two machines, add a number here.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       # In the background, so the image downloads while the dependencies are
       # restored (a service container blocks the job). In memory: nothing outlives the job.
@@ -140,7 +145,7 @@ jobs:
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
       # In parallel, each worker on its own copy of the database.
-      - run: npm run test:db --workspace=api -- --maxWorkers=100%
+      - run: npm run test:db --workspace=api -- --maxWorkers=100% --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   web:
     name: Web ${{ matrix.shard == 1 && 'typecheck, build, tests' || 'tests' }} (${{ matrix.shard }}/2)

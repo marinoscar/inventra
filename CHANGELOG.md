@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CI runs only the checks a change affects, in parallel, with cached dependencies. The database tests run in parallel too, each worker on its own copy of the database.
+- CI runs only the checks a change affects, in parallel, with cached dependencies. The database tests run in parallel too, each worker on its own copy of the database, split over two machines.
 - A thing you got rid of comes back with Undo in its history, not with Restore. An archived thing cannot be moved, an archived product takes no stock back, and a move is not undone into an archived place.
 - Move everything takes at most 2000 things at a time.
 - An asset's place changes only by moving it: `PATCH /api/assets/:id` no longer accepts `placeId`.
