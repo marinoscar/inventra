@@ -1,0 +1,23 @@
+{
+  "id": "063-dim-toaster",
+  "image": "images/063-dim-toaster.jpg",
+  "tags": [
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "toaster"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": null
+    }
+  ]
+}

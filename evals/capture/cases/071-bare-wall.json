@@ -1,0 +1,20 @@
+{
+  "id": "071-bare-wall",
+  "image": "images/071-bare-wall.jpg",
+  "tags": [
+    "nothing-to-find"
+  ],
+  "objects": [],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "table",
+    "wall",
+    "floor",
+    "drawer",
+    "workbench",
+    "pegboard",
+    "tile",
+    "tiles"
+  ]
+}

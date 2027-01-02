@@ -1,3 +1,4 @@
+import { EXTRA_DETAIL_LIMITS } from '@app/shared';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -5,6 +6,16 @@ export const PROPERTY_KINDS = ['home', 'cabin', 'storage', 'other'] as const;
 export const PLACE_KINDS = ['room', 'furniture', 'shelf', 'container', 'outdoor', 'other'] as const;
 
 const name = z.string().trim().min(1).max(120);
+const description = z.string().trim().min(1).max(500).nullable();
+/** The same shape and limits as a product's extra details. */
+const extraDetails = z
+  .array(
+    z.strictObject({
+      label: z.string().trim().min(1).max(EXTRA_DETAIL_LIMITS.label),
+      value: z.string().trim().min(1).max(EXTRA_DETAIL_LIMITS.value),
+    }),
+  )
+  .max(EXTRA_DETAIL_LIMITS.count);
 const sortOrder = z.number().int().min(-100_000).max(100_000);
 
 /** An IANA zone this runtime knows, such as `America/Costa_Rica`. */
@@ -41,9 +52,17 @@ export const createPlaceSchema = z.object({
   parentId: z.uuid().nullish(),
   name,
   kind: z.enum(PLACE_KINDS),
+  description: description.optional(),
+  extraDetails: extraDetails.optional(),
 });
 export const updatePlaceSchema = z
-  .object({ name: name.optional(), kind: z.enum(PLACE_KINDS).optional(), sortOrder: sortOrder.optional() })
+  .object({
+    name: name.optional(),
+    kind: z.enum(PLACE_KINDS).optional(),
+    sortOrder: sortOrder.optional(),
+    description: description.optional(),
+    extraDetails: extraDetails.optional(),
+  })
   .refine(somethingToChange, NOTHING);
 export const movePlaceSchema = z.object({ parentId: z.uuid().nullable(), propertyId: z.uuid().optional() });
 

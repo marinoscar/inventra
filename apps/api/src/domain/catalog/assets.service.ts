@@ -6,7 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateAssetInput, UpdateAssetInput } from './assets.schemas';
 import { assetNotFound, catalogConflict } from './catalog.errors';
 import { fromDate, inHousehold, lockActiveProduct, nextStamp, toDate } from './catalog.scope';
-import { FactsService } from './facts.service';
+import { FactsService, suggesting } from './facts.service';
 import { given, written } from './fields';
 import { HoldingsRegistry, type PlaceRef } from './holdings';
 
@@ -45,7 +45,12 @@ export class AssetsService {
     private readonly holdings: HoldingsRegistry,
   ) {}
 
-  create(principal: Principal, input: CreateAssetInput, tx?: Prisma.TransactionClient): Promise<AssetView> {
+  create(
+    principal: Principal,
+    input: CreateAssetInput,
+    tx?: Prisma.TransactionClient,
+    { suggested }: { suggested?: ReadonlySet<string> } = {},
+  ): Promise<AssetView> {
     return inHousehold(
       this.prisma,
       principal,
@@ -58,7 +63,7 @@ export class AssetsService {
           select: { id: true },
         });
         const by = { orgId, userId: principal.userId };
-        await this.facts.record(own, by, { assetId: id }, given(input, FACT_FIELDS), checked ? 'observed' : 'stated');
+        await this.facts.record(own, by, { assetId: id }, suggesting(given(input, FACT_FIELDS), suggested), checked ? 'observed' : 'stated');
         return this.find(own, id);
       },
       tx,
@@ -103,7 +108,7 @@ export class AssetsService {
    * for an asset that was disposed of: undoing that brings it back, with its
    * history.
    */
-  setArchived(principal: Principal, assetId: string, archived: boolean): Promise<AssetView> {
+  setArchived(principal: Principal, assetId: string, archived: boolean, outer?: Prisma.TransactionClient): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx) => {
       const asset = await this.find(tx, assetId);
       if (!archived) {
@@ -121,7 +126,7 @@ export class AssetsService {
         });
       }
       return this.find(tx, asset.id);
-    });
+    }, outer);
   }
 
   /** Locks an asset until the caller's transaction ends. For the stock context's movements. */
@@ -168,6 +173,11 @@ export class AssetsService {
       rows.flatMap((row) => row.placeId ?? []),
     );
     return rows.map((row) => view(row, places));
+  }
+
+  /** How many of a product's assets are in use (not archived). */
+  countLive(tx: Prisma.TransactionClient, productId: string): Promise<number> {
+    return tx.asset.count({ where: { productId, archivedAt: null } });
   }
 
   /** What each of these places holds, archived assets included: they still point at it. */

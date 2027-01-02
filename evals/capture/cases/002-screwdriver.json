@@ -1,0 +1,22 @@
+{
+  "id": "002-screwdriver",
+  "image": "images/002-screwdriver.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "screwdriver",
+        "flathead screwdriver",
+        "flat head screwdriver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

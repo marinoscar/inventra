@@ -1,0 +1,20 @@
+{
+  "id": "069-dim-remote",
+  "image": "images/069-dim-remote.jpg",
+  "tags": [
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "remote",
+        "remote control",
+        "tv remote"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": true
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "082-dated-rechargeables",
+  "image": "images/082-dated-rechargeables.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "aa battery",
+        "battery",
+        "aa batteries",
+        "batteries",
+        "pack of aa batteries",
+        "battery pack"
+      ],
+      "category": "batteries",
+      "count": [
+        4,
+        1
+      ],
+      "attributes": {
+        "size": "AA",
+        "rechargeable": true
+      },
+      "expiresOn": "2030-12-31",
+      "shouldAsk": false
+    }
+  ]
+}

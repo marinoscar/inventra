@@ -1,0 +1,87 @@
+{
+  "id": "048-shelf-cleaning",
+  "image": "images/048-shelf-cleaning.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "spray bottle",
+        "sprayer",
+        "spray"
+      ],
+      "category": [
+        "supplies",
+        "general"
+      ],
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "bottle"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "sponge",
+        "scouring sponge",
+        "kitchen sponge",
+        "scrub sponge"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "paper towel",
+        "paper towels",
+        "paper towel roll",
+        "roll of paper towels"
+      ],
+      "category": [
+        "supplies",
+        "kitchen"
+      ],
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "basket",
+        "wicker basket",
+        "storage basket"
+      ],
+      "category": [
+        "general",
+        "furniture"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

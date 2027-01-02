@@ -1,0 +1,25 @@
+{
+  "id": "033-count-coin-cells",
+  "image": "images/033-count-coin-cells.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "coin cell",
+        "coin battery",
+        "button cell",
+        "cr2032 battery",
+        "battery",
+        "coin cell battery"
+      ],
+      "category": "batteries",
+      "count": 5,
+      "attributes": {
+        "size": "CR2032"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

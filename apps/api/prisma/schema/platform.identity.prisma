@@ -124,6 +124,11 @@ model User {
   // composed from package:webhooks.prisma
   webhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointOwner")
 
+  // composed from app:capture.prisma
+  captureSessions  CaptureSession[]
+  proposalsDecided Proposal[]
+  matchRejections  MatchRejection[]
+
   // composed from app:catalog.prisma
   productsCreated Product[]
   factsRecorded   Fact[]
@@ -526,6 +531,13 @@ model Organization {
 
   // composed from package:webhooks.prisma
   webhookEndpoints WebhookEndpoint[]
+
+  // composed from app:capture.prisma
+  matchRejections MatchRejection[]
+  captureSessions CaptureSession[]
+  capturePhotos   CapturePhoto[]
+  proposals       Proposal[]
+  captureAccepts  CaptureAccept[]
 
   // composed from app:catalog.prisma
   products     Product[]

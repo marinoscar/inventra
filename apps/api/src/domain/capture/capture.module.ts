@@ -1,18 +1,88 @@
 import { Module } from '@nestjs/common';
 
+import { isSliceEnabled } from '../../platform/slices/manifest';
+import { CatalogModule } from '../catalog/catalog.module';
+import { EvidenceModule } from '../evidence/evidence.module';
+import { PlacesModule } from '../places/places.module';
+import { StockModule } from '../stock/stock.module';
+import { CaptureAcceptService } from './capture-accept.service';
+import { CaptureMatching } from './capture.matching';
+import { CaptureProducts } from './capture.products';
+import { CaptureRecovery } from './capture.recovery';
+import { CaptureReader } from './capture.reader';
+import { CaptureResults } from './capture.results';
+import { CapturesController, ProposalsController } from './captures.controller';
+import { CapturesService } from './captures.service';
+import { CaptureIdentifyHandler } from './identify.job';
+import { CaptureLabelHandler } from './label.job';
+import { PlaceAcceptService } from './place-accept.service';
+import { CapturePlaceHandler } from './place.job';
+
+/** A capture starts from stored photos: without storage there is nothing to look at, and no route. */
+const enabled = isSliceEnabled('storage');
+
+/** Without the AI slice there is no `AiService`, and identification says `AI_DISABLED`. */
+function aiModules() {
+  if (!isSliceEnabled('ai')) return [];
+  const { AiModule } = require('../../platform/ai/ai.config') as typeof import('../../platform/ai/ai.config');
+  return [AiModule];
+}
+
 /**
  * Turns a photo, document or web lookup into proposals a person reviews.
  *
  * Owns:
  * - Capture session: the photos or documents of one capture.
  * - Proposal: one thing that may have been found.
+ * - Label photo: a close photo of one proposal's label, kept on its capture.
+ * - Accept: what one "add" made, so the same key answers again and it can be undone.
+ * - Match rejection: "It is different", a product that is not offered for a thing again.
  *
  * Rules:
  * - A proposal is not inventory. Only an accepted one becomes an item, through the catalog and stock commands.
- * - Identification is a queue job that calls AI on the server.
- * - A similarity score alone never confirms a match.
+ * - A capture is for `items` or a `place`. A place from a photo (`place.*.ts`)
+ *   is only a suggestion until a person saves it, through the places context:
+ *   the place and the ticked spots in one transaction, the photos as its evidence.
+ *   AI suggests the purpose; only a person changes it.
+ * - Identification is a queue job that calls AI on the server, as the person who
+ *   started the capture. Its prompt, schema and mapping (`identify.prompt.ts`,
+ *   `identify.schema.ts`, `identify.map.ts`) are pure. What a photo says is data.
+ * - A similarity score alone never confirms a match. `matcher.ts` (pure) decides,
+ *   after identification and when a value it reads is changed; one product that
+ *   fits is proposed, several are asked about, and a person's choice stands.
+ *   A product archived since is matched again when the capture is read or
+ *   accepted, so it never stops an accept.
+ * - One question at a time: answering identification's asks its next doubt
+ *   (category, sureness, count).
+ * - A label photo is read by `capture.label`, which corrects only what the
+ *   person has not, on that proposal alone (`label.map.ts`, pure).
+ * - Nothing stays `processing` or `reading` with no job coming: it is failed
+ *   when the job settles, and when it is read or changed (`capture.recovery.ts`).
+ * - Every change of a proposal's state is in `proposal-state.ts`; anything else is 409 `PROPOSAL_STATE`.
+ * - An accept is one transaction, all or nothing, with an `Idempotency-Key`. A
+ *   value the person did not change is stored as inferred, and the photo and
+ *   its box become evidence of what was made.
+ * - Every change to a capture locks its row first (`capture.scope.ts`).
  *
- * Status: skeleton, no routes or tables yet. Built by E05, issue #6, and E10, issue #58.
+ * - `POST /api/captures`, `GET /api/captures[?status=]`, `GET /api/captures/:id`,
+ *   `PATCH /api/captures/:id` (the place, the purpose), `POST /api/captures/:id/retry`,
+ *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`,
+ *   `POST /api/captures/:id/accept-place`.
+ * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`,
+ *   `POST /api/proposals/:id/label-photo`.
+ *
+ * `status=open` lists what still waits: processing, failed, and ready with an
+ * open proposal or a place seen.
+ *
+ * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
+ * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
+ * from a photo (#63) built. How good identification is, is measured by hand with
+ * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Documents and web lookups: E10, issue #58.
  */
-@Module({})
+@Module({
+  imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
+  controllers: enabled ? [CapturesController, ProposalsController] : [],
+  providers: enabled ? [CaptureReader, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, PlaceAcceptService, CapturePlaceHandler] : [],
+  exports: enabled ? [CaptureReader, CaptureResults] : [],
+})
 export class CaptureModule {}

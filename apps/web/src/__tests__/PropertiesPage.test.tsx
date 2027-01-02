@@ -154,7 +154,7 @@ describe('PropertiesPage', () => {
     renderPage({ path: '/properties/h/places/rack', permissions: ['places:read'] });
 
     await screen.findByRole('region', { name: 'Rack' });
-    for (const name of [/Add place/, 'Add property', 'Edit property', 'Archive property', 'Rename', 'Move', 'Archive', 'Delete']) {
+    for (const name of [/Add place/, 'Add property', 'Edit property', 'Archive property', 'Edit', 'Move', 'Archive', 'Delete']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
   });
@@ -197,7 +197,7 @@ describe('PropertiesPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add place' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Name/ }), { target: { value: 'Tall rack' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -205,7 +205,7 @@ describe('PropertiesPage', () => {
 
     expect(calls()).toEqual([
       { call: 'POST /places', body: { propertyId: 'h', parentId: 'rack', name: 'Box', kind: 'shelf' } },
-      { call: 'PATCH /places/rack', body: { name: 'Tall rack', kind: 'furniture' } },
+      { call: 'PATCH /places/rack', body: { name: 'Tall rack', kind: 'furniture', description: null, extraDetails: [] } },
     ]);
   });
 
@@ -356,5 +356,31 @@ describe('PropertiesPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Back to Rack' }));
       expect(address()).toBe('/properties/h/places/rack');
     });
+  });
+
+  it('offers to add a place from a photo', async () => {
+    renderPage({ path: '/properties/h', permissions: [...WRITER, 'capture:use', 'inventory:write'] });
+    expect(await screen.findByRole('link', { name: 'Add a place from a photo' })).toHaveAttribute('href', '/capture?purpose=place');
+  });
+
+  it("shows a place's description and details, and saves what is edited", async () => {
+    const described = housePlaces.map((each) =>
+      each.id === 'pantry' ? { ...each, description: 'Dry and dark.', extraDetails: [{ label: 'Lockable', value: 'no' }] } : each,
+    );
+    const { calls } = renderPage({
+      path: '/properties/h/places/pantry',
+      answers: { 'GET /properties/h/places': described, 'PATCH /places/pantry': described[0] },
+    });
+    expect(await screen.findByText('Dry and dark.')).toBeInTheDocument();
+    expect(screen.getByText('Lockable:')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Pantry' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), { target: { value: ' ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls()).toEqual([
+        { call: 'PATCH /places/pantry', body: { name: 'Pantry', kind: 'room', description: null, extraDetails: [{ label: 'Lockable', value: 'no' }] } },
+      ]),
+    );
   });
 });

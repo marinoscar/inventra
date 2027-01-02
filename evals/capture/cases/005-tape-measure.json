@@ -1,0 +1,19 @@
+{
+  "id": "005-tape-measure",
+  "image": "images/005-tape-measure.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "tape measure",
+        "measuring tape"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

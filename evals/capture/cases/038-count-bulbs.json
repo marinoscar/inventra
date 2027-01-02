@@ -1,0 +1,22 @@
+{
+  "id": "038-count-bulbs",
+  "image": "images/038-count-bulbs.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "light bulb",
+        "bulb",
+        "led bulb",
+        "lightbulb",
+        "led light bulb"
+      ],
+      "category": "lighting",
+      "count": 4,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

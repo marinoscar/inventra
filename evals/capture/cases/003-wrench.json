@@ -1,0 +1,23 @@
+{
+  "id": "003-wrench",
+  "image": "images/003-wrench.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "wrench",
+        "adjustable wrench",
+        "spanner",
+        "adjustable spanner"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

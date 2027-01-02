@@ -1,0 +1,20 @@
+{
+  "id": "070-empty-shelves",
+  "image": "images/070-empty-shelves.jpg",
+  "tags": [
+    "nothing-to-find"
+  ],
+  "objects": [],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "table",
+    "wall",
+    "floor",
+    "drawer",
+    "workbench",
+    "pegboard",
+    "tile",
+    "tiles"
+  ]
+}

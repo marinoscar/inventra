@@ -1,0 +1,23 @@
+{
+  "id": "006-hand-saw",
+  "image": "images/006-hand-saw.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "saw",
+        "hand saw",
+        "handsaw",
+        "wood saw"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

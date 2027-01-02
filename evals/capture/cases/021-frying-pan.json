@@ -1,0 +1,20 @@
+{
+  "id": "021-frying-pan",
+  "image": "images/021-frying-pan.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "frying pan",
+        "pan",
+        "skillet"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

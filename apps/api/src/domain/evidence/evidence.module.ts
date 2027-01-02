@@ -75,5 +75,6 @@ const enabled = isSliceEnabled('storage');
   providers: enabled
     ? [EvidenceService, EvidenceFiles, EvidencePictures, EvidencePreviews, EvidenceLocationProcessor, EvidencePreviewHandler, EvidenceObjectRemoveHandler]
     : [],
+  exports: enabled ? [EvidenceService] : [],
 })
 export class EvidenceModule {}

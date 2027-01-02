@@ -21,7 +21,8 @@ import { PropertiesService } from './properties.service';
  * - Where an item is belongs to stock; this context never stores item quantities.
  *
  * Status: built, with printed place labels (E01, issue #2); one place
- * by id (`GET /api/places/:id`, issue #30).
+ * by id (`GET /api/places/:id`, issue #30); a description and extra details
+ * on a place (issue #63).
  */
 @Module({
   controllers: [PropertiesController, PlacesController],

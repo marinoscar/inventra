@@ -1,0 +1,94 @@
+{
+  "id": "049-shelf-office",
+  "image": "images/049-shelf-office.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "book",
+        "books",
+        "hardcover book"
+      ],
+      "category": "general",
+      "count": 3,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "router",
+        "wifi router",
+        "wireless router",
+        "wi fi router"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "headphones",
+        "headset"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "calculator"
+      ],
+      "category": [
+        "electronics",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "keyboard",
+        "computer keyboard"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "mouse",
+        "computer mouse"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "lamp",
+        "table lamp",
+        "desk lamp"
+      ],
+      "category": [
+        "lighting",
+        "furniture"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

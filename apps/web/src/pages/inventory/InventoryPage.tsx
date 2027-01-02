@@ -17,6 +17,7 @@ import { PictureGrid } from '../../pictures/PictureGrid';
 import { listProperties, type Property } from '../properties/api';
 import { errorMessage } from '../properties/errors';
 import { listInventory, type InventoryList, type InventoryRow } from './api';
+import { CaptureButton } from './CaptureButton';
 
 const PAGE_SIZES = [20, 50, 100];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -497,6 +498,7 @@ export function InventoryPage() {
                 ))}
               </Box>
               {addByHand}
+              <CaptureButton />
             </Box>
           )}
         </Box>
@@ -505,6 +507,7 @@ export function InventoryPage() {
           <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
             <Stack spacing={2} sx={{ alignItems: 'center' }}>
               <Typography>Nothing here yet. Add your first item.</Typography>
+              <CaptureButton inline />
               {addByHand}
               {hasArchived && (
                 <Button onClick={() => change({ archived: 'true' })} sx={{ minHeight: 44 }}>

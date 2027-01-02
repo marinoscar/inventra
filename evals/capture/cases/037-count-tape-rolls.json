@@ -1,0 +1,22 @@
+{
+  "id": "037-count-tape-rolls",
+  "image": "images/037-count-tape-rolls.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "tape",
+        "duct tape",
+        "tape roll",
+        "roll of tape",
+        "adhesive tape"
+      ],
+      "category": "supplies",
+      "count": 3,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

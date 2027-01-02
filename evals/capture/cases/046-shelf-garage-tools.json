@@ -1,0 +1,128 @@
+{
+  "id": "046-shelf-garage-tools",
+  "image": "images/046-shelf-garage-tools.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "tape measure",
+        "measuring tape"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "wrench",
+        "adjustable wrench",
+        "spanner",
+        "adjustable spanner"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "screwdriver",
+        "flathead screwdriver",
+        "flat head screwdriver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "pliers",
+        "needle nose pliers"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "tape",
+        "duct tape",
+        "tape roll",
+        "roll of tape",
+        "adhesive tape"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "level",
+        "spirit level",
+        "bubble level"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

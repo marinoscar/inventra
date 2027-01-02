@@ -8,7 +8,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { evidenceError, evidenceNotFound, fileNotFound, linkNotFound } from './evidence.errors';
 import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, PDF_PAGE_MAX_BYTES, PDF_PAGE_MAX_SIDE, PDF_PAGE_MIME_TYPES, type StoredFile } from './evidence.files';
 import { canBeMain, hasMain, itemTarget, lockItems, promoteMain, type ItemTarget } from './evidence.main';
-import { EvidencePictures, isDrawable, previewIds } from './evidence.pictures';
+import { applyFocus } from './evidence.focus';
+import { EvidencePictures, isDrawable, previewIds, previewObjects } from './evidence.pictures';
 import { EvidencePreviews } from './evidence.previews';
 import { renderPicture, type Rendered } from './evidence.render';
 import { sniffMimeType } from './evidence.sniff';
@@ -23,7 +24,7 @@ import {
   type EvidenceRow,
   type EvidenceView,
 } from './evidence.view';
-import type { Region } from '../picture-source';
+import type { Picture, Region } from '../picture-source';
 
 interface Household {
   orgId: string;
@@ -266,14 +267,19 @@ export class EvidenceService {
    * Says what a file supports. The database refuses a target that is not the
    * household's. The same link twice is the same link.
    */
-  async addLink(principal: Principal, evidenceId: string, input: CreateLinkInput): Promise<EvidenceLinkView> {
+  async addLink(
+    principal: Principal,
+    evidenceId: string,
+    input: CreateLinkInput,
+    outer?: Prisma.TransactionClient,
+  ): Promise<EvidenceLinkView> {
     const household = householdOf(principal);
     const { orgId } = household;
     const target = targetOf(input);
     const id = target.id.toLowerCase();
     const item = itemTarget(target);
     try {
-      return await this.run(household, async (tx) => {
+      const work = async (tx: Prisma.TransactionClient) => {
         // The file first, then the item: the order every command takes them in.
         const held = await tx.$queryRaw<unknown[]>`SELECT 1 FROM evidence WHERE id = ${evidenceId}::uuid FOR SHARE`;
         if (held.length === 0) throw evidenceNotFound();
@@ -302,11 +308,70 @@ export class EvidenceService {
             select: LINK_SELECT,
           }),
         );
-      });
+      };
+      return await (outer ? work(outer) : this.run(household, work));
     } catch (error) {
       if (prismaCode(error) === 'P2003') throw new NotFoundException(`${LINK_TARGETS[target.key]} not found`);
       throw error;
     }
+  }
+
+  /**
+   * For another context: which of these are files of the household, with their
+   * type and picture. An id that is not there has no entry.
+   */
+  async describe(principal: Principal, ids: readonly string[]): Promise<Map<string, { mimeType: string; picture: Picture | null }>> {
+    const household = householdOf(principal);
+    const rows = await this.run(household, (tx) => tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: EVIDENCE_SELECT }));
+    const pictures = await this.pictures.of(household.orgId, rows);
+    return new Map(rows.map((row) => [row.id, { mimeType: row.mimeType, picture: pictures.get(row.id) ?? null }]));
+  }
+
+  /**
+   * For a job of another context that sends a photo to a model: the largest
+   * small version (the right way up, no metadata), made from the original when
+   * the preview job has not run yet. HEIC is decoded too. A file that cannot be
+   * decoded is left out.
+   */
+  async forModel(orgId: string, ids: readonly string[]): Promise<Array<{ evidenceId: string; mimeType: string; bytes: Buffer }>> {
+    const file = { storageKey: true, storageProvider: true, bucket: true, mimeType: true } as const;
+    const found = await this.prisma.runInOrg(orgId, async (tx) => {
+      const rows = await tx.evidence.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, previewState: true, previews: true, object: { select: file } },
+      });
+      const largest = rows.map((row) => (row.previewState === 'ready' ? previewObjects(row.previews)['1920'] : undefined));
+      const stored = await tx.storageObject.findMany({
+        where: { id: { in: largest.filter((id) => id !== undefined) } },
+        select: { id: true, ...file },
+      });
+      return rows.map((row, index) => ({ row, preview: stored.find((object) => object.id === largest[index]) }));
+    });
+
+    const pictures: Array<{ evidenceId: string; mimeType: string; bytes: Buffer }> = [];
+    // In the order asked for.
+    for (const id of ids) {
+      const match = found.find(({ row }) => row.id === id);
+      if (!match) continue;
+      if (match.preview) {
+        pictures.push({ evidenceId: id, mimeType: 'image/webp', bytes: await this.files.read(match.preview as StoredFile) });
+        continue;
+      }
+      const bytes = await this.files.read(match.row.object as StoredFile);
+      let rendered: Rendered;
+      try {
+        rendered = await renderPicture(bytes);
+      } catch {
+        continue;
+      }
+      pictures.push({ evidenceId: id, mimeType: 'image/webp', bytes: rendered.files.at(-1)!.bytes });
+    }
+    return pictures;
+  }
+
+  /** Where a model saw the things in a photo. Never over a person's own frame. */
+  async frameByAi(orgId: string, evidenceId: string, region: Region): Promise<void> {
+    await this.prisma.runInOrg(orgId, (tx) => applyFocus(tx, evidenceId, region, 'ai'));
   }
 
   async removeLink(principal: Principal, linkId: string): Promise<void> {

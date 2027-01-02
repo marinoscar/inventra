@@ -204,3 +204,44 @@ describe('AssetPage', () => {
     );
   });
 });
+
+describe('How to find it', () => {
+  const words = () => bulb({ looks: 'Pear shaped, frosted', alsoCalled: ['globe', 'light'], labelText: 'E26 8W 2700K' });
+
+  it('shows the words the item is found by', async () => {
+    open(words());
+    const card = within(await screen.findByRole('region', { name: 'How to find it' }));
+    for (const text of ['Pear shaped, frosted', 'Lights a lamp', 'globe, light', 'E26 8W 2700K']) expect(card.getByText(text)).toBeInTheDocument();
+  });
+
+  it('saves only what changed, with updatedAt', async () => {
+    const { calls } = open(words(), WRITER, { 'PATCH /products/bulb': words() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit how to find it' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Looks like' }), { target: { value: 'Round and frosted' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Also called (separate with commas)' }), { target: { value: 'globe, lamp bulb' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls()).toEqual([
+        { call: 'PATCH /products/bulb', body: { updatedAt: '2027-01-01T00:00:00.000Z', looks: 'Round and frosted', alsoCalled: ['globe', 'lamp bulb'] } },
+      ]),
+    );
+  });
+
+  it('says when someone else changed the item', async () => {
+    open(words(), WRITER, {
+      'PATCH /products/bulb': () => {
+        throw createTestApiError(409, 'Changed', 'RECORD_CHANGED');
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit how to find it' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Looks like' }), { target: { value: 'Other' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone changed this');
+  });
+
+  it('is read only without inventory:write, and on the screen of one tracked thing too', async () => {
+    renderAt('/inventory/assets/a1', { 'GET /assets/a1': asset(), 'GET /products/drill': drill({ looks: 'Yellow and black' }) }, ['inventory:read']);
+    expect(await screen.findByText('Yellow and black')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit how to find it' })).not.toBeInTheDocument();
+  });
+});

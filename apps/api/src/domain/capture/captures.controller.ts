@@ -1,0 +1,129 @@
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Principal } from '@marinoscar/platform-api/core';
+import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
+
+import { idempotencyKeySchema } from '../stock/movements.schemas';
+import { stockError } from '../stock/stock.errors';
+import { CaptureAcceptService } from './capture-accept.service';
+import { CaptureReader } from './capture.reader';
+import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, LabelPhotoDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
+import { CapturesService } from './captures.service';
+import { PlaceAcceptService } from './place-accept.service';
+
+const uuid = (id: string) => id.toLowerCase();
+
+/** `/api/captures`: photos looked at, what was found, and adding it. */
+@ApiTags('Capture')
+@Controller('captures')
+export class CapturesController {
+  constructor(
+    private readonly captures: CapturesService,
+    private readonly accepts: CaptureAcceptService,
+    private readonly reader: CaptureReader,
+    private readonly placeAccepts: PlaceAcceptService,
+  ) {}
+
+  @Post()
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Start a capture from stored photos' })
+  create(@CurrentPrincipal() principal: Principal, @Body() body: CreateCaptureDto) {
+    return this.captures.create(principal, body);
+  }
+
+  @Get()
+  @Auth({ permissions: ['capture:use'] })
+  list(@CurrentPrincipal() principal: Principal, @Query() query: ListCapturesQueryDto) {
+    return this.reader.list(principal, query);
+  }
+
+  @Get(':id')
+  @Auth({ permissions: ['capture:use'] })
+  get(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.captures.watch(principal, uuid(id));
+  }
+
+  @Patch(':id')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Say where the things go, or what the photos are for' })
+  update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateCaptureDto) {
+    return this.captures.update(principal, uuid(id), body);
+  }
+
+  @Post(':id/retry')
+  @Auth({ permissions: ['capture:use'] })
+  retry(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.captures.retry(principal, uuid(id));
+  }
+
+  @Post(':id/accept')
+  @Auth({ permissions: ['capture:use', 'inventory:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: 'Add the chosen proposals to inventory, all or nothing' })
+  accept(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: AcceptDto,
+  ) {
+    const parsed = idempotencyKeySchema.safeParse(key);
+    if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
+    return this.accepts.accept(principal, uuid(id), body, parsed.data);
+  }
+
+  @Post(':id/accept-place')
+  @Auth({ permissions: ['capture:use', 'places:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: 'Save the place in the photos, with the ticked spots, all or nothing' })
+  acceptPlace(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: AcceptPlaceDto,
+  ) {
+    const parsed = idempotencyKeySchema.safeParse(key);
+    if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
+    return this.placeAccepts.accept(principal, uuid(id), body, parsed.data);
+  }
+
+  @Post(':id/accepts/:acceptId/undo')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use', 'inventory:write'] })
+  @ApiOperation({ summary: 'Undo everything one accept added' })
+  undo(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('acceptId', ParseUUIDPipe) acceptId: string,
+  ) {
+    return this.accepts.undo(principal, uuid(id), uuid(acceptId));
+  }
+}
+
+/** `/api/proposals`: one thing that may have been found. Each answers with its capture. */
+@ApiTags('Capture')
+@Controller('proposals')
+export class ProposalsController {
+  constructor(private readonly captures: CapturesService) {}
+
+  @Patch(':id')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Correct a value, or answer the question' })
+  update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateProposalDto) {
+    return this.captures.updateProposal(principal, uuid(id), body);
+  }
+
+  @Post(':id/label-photo')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Read a photo of the label into this proposal' })
+  labelPhoto(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: LabelPhotoDto) {
+    return this.captures.readLabel(principal, uuid(id), body);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use'] })
+  reject(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.captures.reject(principal, uuid(id));
+  }
+}

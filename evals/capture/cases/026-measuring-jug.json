@@ -1,0 +1,24 @@
+{
+  "id": "026-measuring-jug",
+  "image": "images/026-measuring-jug.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "measuring jug",
+        "measuring cup",
+        "jug",
+        "measuring pitcher"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {
+        "capacity": 1,
+        "capacity_unit": "l"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

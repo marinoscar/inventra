@@ -35,6 +35,7 @@ import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
 import { useEvidenceCard } from './EvidenceCard';
+import { FindCard } from './FindCard';
 import { proofsFor } from './evidenceApi';
 import { HistoryCard } from './HistoryCard';
 import {
@@ -480,7 +481,10 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
           {evidence.card}
           <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
         </Stack>
-        <Details rows={productRows(product, product.facts)} files={evidence.files} />
+        <Stack spacing={3} sx={{ minWidth: 0 }}>
+          <Details rows={productRows(product, product.facts)} files={evidence.files} />
+          <FindCard product={product} canEdit={canWrite && !product.archivedAt} onSaved={() => void reload()} />
+        </Stack>
       </Box>
       {stock.element}
       {pictures.element}
