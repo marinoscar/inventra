@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { JobsService } from '@marinoscar/platform-api/jobs';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
+import { TextMatchRegistry, type TextMatcher } from '../text-match';
 import { PlacesService } from '../places/places.service';
 import { InventoryService, thingsCte, type Found, type InventoryRow } from '../stock/inventory.service';
 import { compactCode, normalize, oneTypoApart, readFacts, terms, words, type Facts, type NamedPlace, type Understood } from './query-parse';
@@ -32,7 +33,8 @@ export interface SearchResult extends Pick<InventoryRow, 'productId' | 'assetId'
 
 /** How near in meaning a result is looked for, how far the words are, how many words make a sentence. */
 const NEAR_MOST = 30;
-const WORDS_MOST = 100;
+/** Every hit of the words is wanted: its totals and pages are the answer's own. */
+const EVERY = 1_000_000;
 const SENTENCE_WORDS = 4;
 
 /** One typed word and what is looked for in its place: itself, or its corrections. */
@@ -71,7 +73,7 @@ function matchedOn(fields: EntryField[], looked: readonly string[]): EntryField[
  * page, the command line and the agent all call `search`.
  */
 @Injectable()
-export class SearchService {
+export class SearchService implements TextMatcher, OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
@@ -80,7 +82,25 @@ export class SearchService {
     private readonly jobs: JobsService,
     private readonly vectors: SearchVectors,
     private readonly ai: SearchAi,
+    private readonly matchers: TextMatchRegistry,
   ) {}
+
+  onModuleInit(): void {
+    this.matchers.register(this);
+  }
+
+  /** The things these words find, for a list that filters and sorts them itself: those with every word, else with any. */
+  async matching(principal: Principal, q: string, archived: boolean): Promise<string[]> {
+    await this.refresh(principal);
+    return inHousehold(this.prisma, principal, async (tx, orgId) => {
+      const facts = readFacts(q, await this.namedPlaces(tx));
+      const wanted = await this.correct(tx, orgId, terms(facts.rest));
+      if (!wanted.length && !facts.understood.length) return [];
+      const every = { page: 1, pageSize: EVERY, archived };
+      const { rows, exactTotal } = await this.find(tx, orgId, every, facts, wanted, compactCode(facts.rest));
+      return rows.filter((hit) => hit.exact || exactTotal === 0).map((hit) => hit.asset_id ?? hit.product_id);
+    });
+  }
 
   async search(principal: Principal, query: SearchQuery) {
     await this.refresh(principal);
@@ -144,7 +164,7 @@ export class SearchService {
       const code = compactCode(facts.rest);
       const [near] = await this.vectors.near(tx, orgId, model, [vector], NEAR_MOST);
       const ids = near!.map((each) => each.entryId);
-      const narrow = { ...query, page: 1, pageSize: WORDS_MOST };
+      const narrow = { ...query, page: 1, pageSize: EVERY };
       const none: Facts = { understood: [], rest: '' };
       const filtered = facts.understood.length > 0;
       const byFacts = typed.length || filtered ? await this.find(tx, orgId, narrow, facts, typed, code) : { rows: [] as Hit[] };
@@ -160,20 +180,19 @@ export class SearchService {
         const passing = new Set(rows.map((hit) => hit.entry_id));
         return ids.filter((id) => passing.has(id));
       };
-      const exactWords = byFacts.rows.filter((hit) => hit.exact && typed.length > 0);
+      // Facts with no word left are an answer by themselves: all they hold, and all that is near.
+      const factsAlone = filtered && !typed.length;
+      const close = new Set(near!.filter((each) => factsAlone || each.score >= SIMILARITY_BEST).map((each) => each.entryId));
       const name = normalize(facts.rest).trim();
       const { best, related } = merge({
         pinned: byFacts.rows.filter((hit) => hit.coded || (name !== '' && normalize(hit.name) === name)).map((hit) => hit.entry_id),
-        words: exactWords.map((hit) => hit.entry_id),
+        words: byFacts.rows.filter((hit) => factsAlone || (hit.exact && typed.length > 0)).map((hit) => hit.entry_id),
         partial: byFacts.rows.filter((hit) => !hit.exact && typed.length > 0).map((hit) => hit.entry_id),
-        near: inOrder(nearFacts.rows),
-        // Facts with no word left are an answer by themselves.
-        close: (filtered && !typed.length) || near!.some((each) => each.score >= SIMILARITY_BEST && held.has(each.entryId)),
+        near: inOrder(nearFacts.rows).filter((id) => close.has(id)),
+        weak: inOrder(nearFacts.rows).filter((id) => !close.has(id)),
         otherWords: loose.filter((hit) => !held.has(hit.entry_id)).map((hit) => hit.entry_id),
         otherNear: inOrder(looseNear).filter((id) => !held.has(id)),
       });
-      // Facts and no word or meaning left: what the facts hold is the answer.
-      if (!typed.length && !best.length && filtered) best.push(...byFacts.rows.map((hit) => hit.entry_id));
 
       const order = [...best, ...related];
       const shown = order.slice((page - 1) * pageSize, page * pageSize);
@@ -253,6 +272,8 @@ export class SearchService {
   /** What changed since the last search is found by this one. */
   async refresh(principal: Principal): Promise<void> {
     const [orgId, written] = await inHousehold(this.prisma, principal, async (tx, org) => [org, await this.index.refresh(tx, org, REFRESH_NOW)] as const);
+    // New and edited items get their vectors without waiting for a search by meaning.
+    if (written > 0 && (await this.ai.canEmbed(principal.userId, orgId))) await enqueueEmbed(this.jobs, orgId, principal.userId);
     if (written === REFRESH_NOW) await this.enqueue(SEARCH_REINDEX_JOB, orgId, principal.userId);
   }
 
@@ -294,14 +315,21 @@ export class SearchService {
   async find(
     tx: Prisma.TransactionClient,
     orgId: string,
-    { category, propertyId, placeId, page, pageSize }: Pick<SearchQuery, 'category' | 'propertyId' | 'placeId' | 'page' | 'pageSize'>,
+    {
+      category,
+      propertyId,
+      placeId,
+      page,
+      pageSize,
+      archived = false,
+    }: Pick<SearchQuery, 'category' | 'propertyId' | 'placeId' | 'page' | 'pageSize'> & { archived?: boolean },
     facts: Facts,
     wanted: Term[],
     code: string,
     /** Only these entries; they are what is looked for, whatever their words. */
     only?: readonly string[],
   ): Promise<{ rows: Hit[]; total: number; exactTotal: number }> {
-    const filters = [Prisma.sql`NOT t.archived`];
+    const filters = [Prisma.sql`t.archived = ${archived}`];
     if (only) filters.push(Prisma.sql`e.id = ANY(${[...only]}::uuid[])`);
     const inside: string[] = [];
     const within = async (scope: { propertyId?: string; placeId?: string }) => this.places.within(tx, scope);

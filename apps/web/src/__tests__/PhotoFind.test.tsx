@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
@@ -61,6 +61,49 @@ describe('PhotoFind', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add it from this photo' }));
     expect(await screen.findByText('/capture/c1')).toBeInTheDocument();
+  });
+
+  it('shows nothing of the last photo for a new one', async () => {
+    const host = uploadHost({ 'POST /search/photo': found, 'POST /search/reject': undefined }, ['inventory:read']);
+    const panel = (file: File) => (
+      <PlatformHostProvider host={host}>
+        <MemoryRouter>
+          <PhotoFind file={file} onClose={() => undefined} putPart={putPart} />
+        </MemoryRouter>
+      </PlatformHostProvider>
+    );
+    const { rerender } = render(panel(invented('finder.jpg')));
+    fireEvent.click(await screen.findByRole('button', { name: 'Not this one' }));
+    rerender(panel(invented('other.jpg')));
+    // At once: no result of the first photo while the second is searched.
+    expect(screen.queryByRole('region', { name: 'Similar things' })).not.toBeInTheDocument();
+    // And what was rejected for the first is offered again for the second.
+    expect(await screen.findByRole('region', { name: 'Same one' })).toBeInTheDocument();
+  });
+
+  it('removes a photo left before it was searched, and leaves a searched one to the API', async () => {
+    const processing = { 'GET /storage/objects/o1': { id: 'o1', status: 'processing' }, 'POST /storage/objects/o1/upload/complete': { id: 'o1', status: 'processing' } };
+    const panel = (host: ReturnType<typeof uploadHost>) =>
+      render(
+        <PlatformHostProvider host={host}>
+          <MemoryRouter>
+            <PhotoFind file={invented('finder.jpg')} onClose={() => undefined} putPart={putPart} />
+          </MemoryRouter>
+        </PlatformHostProvider>,
+      );
+    const removed = (host: ReturnType<typeof uploadHost>) => host.requests.filter((request) => request.method === 'DELETE').map((request) => request.path);
+
+    const early = uploadHost(processing, ['inventory:read']);
+    const left = panel(early);
+    await waitFor(() => expect(early.requests.map((request) => request.path)).toContain('/storage/objects/o1/upload/complete'));
+    left.unmount();
+    await waitFor(() => expect(removed(early)).toEqual(['/storage/objects/o1']));
+
+    const late = uploadHost({ 'POST /search/photo': found }, ['inventory:read']);
+    const searched = panel(late);
+    await screen.findByRole('region', { name: 'Same one' });
+    searched.unmount();
+    expect(removed(late)).toEqual([]);
   });
 
   it('says AI is off', async () => {

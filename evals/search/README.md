@@ -50,6 +50,8 @@ OPENAI_API_KEY=... node scripts/eval-search.mjs --provider openai --split tune \
 
 Tuning, from the tune split: meaning alone claims a best match only from a similarity of 0.6; a picture with another color or none is not "Same one" (prompt); "things" and "stuff" are not searched for.
 
+After the review fixes (only what is close in meaning is a Best match): tune 93.3% words, 100% pictures, $0.0147; held 95% words, 100% pictures, $0.0064; nothing not owned claimed. The tune drop was two sentence searches ("power goes out", "bought for the garage"); a repeat of the `use` and `facts` searches ($0.0009, not stored) found both, with `use` and `facts` at 100% in the first three, so the model's reading of a sentence varies between runs.
+
 Without AI, over all thirds: name 100%, facts 100%, another name 80% (only names recorded on the item are found), nothing claimed.
 
 Missed: "power screwdriver" (lists the screwdrivers before the drills) and, held, "dry the air in the damp cellar" (the dehumidifier is not in the first three).

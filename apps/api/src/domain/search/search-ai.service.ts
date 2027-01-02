@@ -4,7 +4,8 @@
  * the caller is told so and answers with words and facts alone.
  */
 import { Injectable, Optional } from '@nestjs/common';
-import { AiError, AiService } from '@marinoscar/platform-api/ai';
+import { ModuleRef } from '@nestjs/core';
+import { AiError, AiService, UsableModelsService } from '@marinoscar/platform-api/ai';
 import type { z } from 'zod';
 
 import { SEARCH_EMBED_FEATURE_ID } from '../../platform/ai/search.features';
@@ -23,7 +24,21 @@ export const meaningOff = (error: unknown): Meaning => (AiError.isAiError(error)
 export class SearchAi {
   private readonly kept = new Map<string, { until: number; value: unknown }>();
 
-  constructor(@Optional() private readonly ai?: AiService) {}
+  constructor(
+    private readonly moduleRef: ModuleRef,
+    @Optional() private readonly ai?: AiService,
+  ) {}
+
+  /** Whether AI is on and this person can call the embedding model now; no provider is asked. */
+  async canEmbed(userId: string, orgId: string): Promise<boolean> {
+    if (!this.ai) return false;
+    try {
+      const usable = await this.moduleRef.get(UsableModelsService, { strict: false }).listForUser(userId, { orgId });
+      return usable.some((model) => model.provider === EMBEDDING.provider && model.modelId === EMBEDDING.model);
+    } catch {
+      return false;
+    }
+  }
 
   /** What was answered for the same question in the last 10 minutes, else asked now. */
   private async remember<T>(key: string, ask: () => Promise<T>): Promise<T> {

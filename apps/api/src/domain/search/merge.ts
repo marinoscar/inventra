@@ -5,7 +5,8 @@
  * - Facts filter Best matches; what fits the words or the meaning but not the
  *   facts is listed under Also related.
  * - Lists are merged by rank (reciprocal rank fusion), each thing once.
- * - Meaning alone claims nothing unless something is close: see `close`.
+ * - Only what is close in meaning (`near`) is a Best match; the rest of what is
+ *   near (`weak`) is listed under Also related.
  */
 const RRF_K = 60;
 
@@ -22,23 +23,20 @@ export function fuse(...lists: readonly (readonly string[])[]): string[] {
 export interface Lists {
   /** A code, model or name exactly as typed. */
   pinned: readonly string[];
-  /** Facts hold: every word found; some words found; near in meaning. */
+  /** Facts hold: every word found; some words found; near enough in meaning to be a match; only somewhat near. */
   words: readonly string[];
   partial: readonly string[];
   near: readonly string[];
-  /** Something is close enough in meaning to be called a match without a word for it. */
-  close?: boolean;
+  weak: readonly string[];
   /** Facts do not hold: words found, or near in meaning. */
   otherWords: readonly string[];
   otherNear: readonly string[];
 }
 
-export function merge({ pinned, words, partial, near, close = true, otherWords, otherNear }: Lists): { best: string[]; related: string[] } {
-  const claim = close || words.length > 0;
-  const best = [...new Set([...pinned, ...(claim ? fuse(words, near) : [])])];
+export function merge({ pinned, words, partial, near, weak, otherWords, otherNear }: Lists): { best: string[]; related: string[] } {
+  const best = [...new Set([...pinned, ...fuse(words, near)])];
   const taken = new Set(best);
-  // Unclaimed, what is near keeps its place ahead of the rest.
-  const rest = [...(claim ? [] : near), ...fuse(partial, otherWords, otherNear)];
-  const related = [...new Set(rest)].filter((id) => !taken.has(id));
+  // What is somewhat near keeps its place ahead of the rest.
+  const related = [...new Set([...weak, ...fuse(partial, otherWords, otherNear)])].filter((id) => !taken.has(id));
   return { best, related };
 }

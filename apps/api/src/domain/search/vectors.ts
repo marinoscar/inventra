@@ -12,8 +12,8 @@ export const embeddingKey = (model: string = EMBEDDING.model, dimensions: number
 /** Below this, two texts are not about the same thing (measured: unrelated searches reach about 0.3). */
 export const SIMILARITY_MIN = 0.3;
 /**
- * Meaning alone claims a Best match only when something is this near; below it,
- * what is near is listed as related. Measured with evals/search: a thing not
+ * Only what is this near in meaning is a Best match; below it, what is near is
+ * listed as related. Measured with evals/search: a thing not
  * owned ("chainsaw" beside a hand saw) reaches just under it.
  */
 export const SIMILARITY_BEST = 0.6;

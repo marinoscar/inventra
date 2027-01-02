@@ -37,6 +37,10 @@ import { SearchService } from './search.service';
  * - A picture is described, searched, and looked at again beside the
  *   candidates; an id that was not sent is ignored. The photo is removed by
  *   `search.photo.discard` unless it was kept.
+ * - Writing entries queues `search.embed` when the person can embed, so new and
+ *   edited things are findable by meaning and picture.
+ * - The inventory list's words are answered here too, through `../text-match`;
+ *   its own filters and sort stay.
  * - AI off, no key or a limit: words and facts answer, and say so.
  *
  * Status: text and attribute search (#38), meaning and pictures (#40):
