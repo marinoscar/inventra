@@ -5,7 +5,7 @@ import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
 import { CATALOG_PERMISSIONS } from '../catalog/catalog.permissions';
 import { ASK_PERMISSIONS } from './ask.permissions';
-import { EditProposalDto } from './proposed-changes.schemas';
+import { ConfirmProposalDto, EditProposalDto } from './proposed-changes.schemas';
 import { ProposedChangesService } from './proposed-changes.service';
 
 const CHANGE = { permissions: [ASK_PERMISSIONS.ASK_USE.id, CATALOG_PERMISSIONS.INVENTORY_WRITE.id] };
@@ -32,9 +32,9 @@ export class ProposedChangesController {
   @Post(':id/confirm')
   @Auth(CHANGE)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Make the changes, all or none. 409 PROPOSAL_STALE with the new before and after when stock changed.' })
-  confirm(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.proposals.confirm(principal, id);
+  @ApiOperation({ summary: 'Make the changes, all or none. Send the `updatedAt` you saw; 409 PROPOSAL_STALE with the new before and after when it or the stock changed.' })
+  confirm(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ConfirmProposalDto) {
+    return this.proposals.confirm(principal, id, body);
   }
 
   @Post(':id/dismiss')

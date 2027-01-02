@@ -242,7 +242,7 @@ export function ProposedChangesCard({ proposal: given, onChanged }: { proposal: 
       )}
       {allowed && (
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', pt: 1 }}>
-          <Button variant="contained" startIcon={<CheckIcon />} disabled={busy || blocked} onClick={() => void run(() => confirmProposal(api, proposal.id))} sx={ACTION}>
+          <Button variant="contained" startIcon={<CheckIcon />} disabled={busy || blocked} onClick={() => void run(() => confirmProposal(api, proposal.id, proposal.updatedAt))} sx={ACTION}>
             {verb(changes)}
           </Button>
           {changes.some((change) => EDITABLE.includes(change.command.type)) && (

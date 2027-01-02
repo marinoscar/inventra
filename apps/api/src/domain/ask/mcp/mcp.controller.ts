@@ -27,6 +27,8 @@ export class McpController {
     if (origin && (!appUrl || origin !== new URL(appUrl).origin)) return reply.status(403).send(rpcError(-32000, 'Origin not allowed'));
     // No sessions and no server stream: nothing to GET or DELETE.
     if (req.method !== 'POST') return reply.status(405).header('allow', 'POST').send(rpcError(-32000, 'Method not allowed'));
+    // One message a request: a batch would pass the checks below and the limit as one call.
+    if (Array.isArray(req.body)) return reply.status(400).send(rpcError(-32600, 'Batch requests are not supported'));
     if ((req.body as { method?: unknown } | undefined)?.method === 'subscriptions/listen') {
       return reply.status(404).send(rpcError(-32601, 'Method not found'));
     }

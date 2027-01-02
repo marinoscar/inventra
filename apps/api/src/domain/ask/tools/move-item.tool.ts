@@ -10,6 +10,8 @@ import { proposal } from './proposal';
 import { stockChange } from './stock-change';
 import { askTool, cut, MAX_ROWS, routePermissions } from './types';
 
+const CALLED = new Set(['name', 'category', 'alsoCalled']);
+
 interface Thing {
   name: string;
   lotId?: string;
@@ -24,7 +26,9 @@ async function things(deps: ToolDeps, principal: Principal, phrase: string): Pro
   const found = await deps.searches.search(principal, searchQuerySchema.parse({ q: phrase, pageSize: MAX_ROWS }));
   const list: Thing[] = [];
   for (const hit of found.items.filter((item) => item.tier === 'exact')) {
-    const literal = holds([hit.name, hit.category ?? '', ...hit.matchedOn.map((field) => field.value)], phrase);
+    // Only what a thing is called may move it at once: never "Used for", a description or a label.
+    const called = hit.matchedOn.filter((each) => CALLED.has(each.field)).map((each) => each.value);
+    const literal = holds([hit.name, hit.category ?? '', ...called], phrase);
     if (hit.assetId) {
       list.push({ name: hit.name, assetId: hit.assetId, quantity: 1, at: hit.places[0]?.path ?? [], literal });
       continue;

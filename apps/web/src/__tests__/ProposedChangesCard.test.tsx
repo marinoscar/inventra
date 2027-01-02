@@ -23,6 +23,8 @@ describe('ProposedChangesCard', () => {
     expect(screen.getByText('Recorded 2 changes')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     expect(host.requests).toHaveLength(1);
+    // The revision on the screen goes with the confirmation.
+    expect(host.requests[0]).toMatchObject({ body: { updatedAt: '2027-01-02T10:00:00.000Z' } });
   });
 
   it('shows the new numbers of a stale proposal for another confirmation', async () => {

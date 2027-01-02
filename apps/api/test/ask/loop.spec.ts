@@ -100,3 +100,24 @@ it('tells the model there is no such tool, and goes on', async () => {
   expect(result).toMatchObject({ status: 'done', content: 'I cannot do that.', steps: [{ tool: 'delete_everything', outcome: 'error' }] });
   expect(ran).toEqual([]);
 });
+
+it.each([
+  ['Stop', 'stopped'],
+  ['the time limit', 'failed'],
+])('keeps a move that was still committing at %s, so it can be undone', async (how, status) => {
+  const stop = new AbortController();
+  const moved = { name: 'Invented drill', quantity: 1, from: [], to: ['Attic'], movementId: 'm-1', undoable: true };
+  const move = defineTool({
+    name: 'move_item',
+    description: 'Move',
+    parameters: z.strictObject({}),
+    execute: async () => {
+      if (how === 'Stop') stop.abort();
+      await new Promise((done) => setTimeout(done, 150));
+      return { moved };
+    },
+  });
+  play(calls(['move_item', {}]), says('Done.'));
+  const result = await ask({ tools: [move], signal: stop.signal, ...(how === 'Stop' ? {} : { timeoutMs: 50 }) });
+  expect(result).toMatchObject({ status, moves: [moved], steps: [{ label: 'Moved it' }] });
+});

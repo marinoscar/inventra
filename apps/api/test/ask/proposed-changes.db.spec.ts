@@ -17,6 +17,7 @@ type Proposal = {
   id: string;
   status: string;
   movementIds: string[];
+  updatedAt: string;
   changes: Array<{ summary: string; before?: { quantity: number }; after?: { quantity: number; moved?: number }; problem?: string }>;
 };
 
@@ -47,7 +48,9 @@ const write = (url: string, payload: object, token = w.home) =>
     headers: { authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
     payload,
   });
-const confirm = (id: string, token = w.home) => call(w, token, 'POST', `/proposed-changes/${id}/confirm`);
+/** Confirms the revision on the screen: the one given, else the one there now. */
+const confirm = async (id: string, token = w.home, updatedAt?: string) =>
+  call(w, token, 'POST', `/proposed-changes/${id}/confirm`, { updatedAt: updatedAt ?? (await get<Proposal>(w, w.home, `/proposed-changes/${id}`)).updatedAt });
 
 async function propose(...changes: object[]): Promise<Proposal> {
   ai.play(calls(['propose_changes', { changes }]), says('Confirm these changes.'));
@@ -112,7 +115,7 @@ it('is confirmed only by the person who asked', async () => {
   // Another member of the household who may change the inventory.
   const viewer = await get<{ id: string }>(w, w.viewer, '/auth/me');
   await system(w).runAsSystem('migration-tooling', (tx) => tx.proposedChange.update({ where: { id }, data: { userId: viewer.id } }));
-  expect((await confirm(id)).statusCode).toBe(404);
+  expect((await confirm(id, w.home, new Date().toISOString())).statusCode).toBe(404);
 });
 
 it('expires after a day, and can be dismissed', async () => {
@@ -148,4 +151,28 @@ it('takes an edited quantity and place, and an edited new item', async () => {
   expect([done.status, done.movementIds.length]).toEqual(['confirmed', 1]);
   const found = await get<{ items: Array<{ name: string }> }>(w, w.home, '/search?q=cloth tape');
   expect(found.items.map((each) => each.name)).toEqual(['Invented cloth tape']);
+});
+
+it('confirms only the revision the person saw', async () => {
+  const { productId, lotId } = await stock();
+  const seen = await propose({ kind: 'use', lotId, quantity: 1 });
+  await call(w, w.home, 'PATCH', `/proposed-changes/${seen.id}`, { edits: [{ index: 0, quantity: 4 }] });
+  const old = await confirm(seen.id, w.home, seen.updatedAt);
+  expect([old.statusCode, old.json().code]).toEqual([409, 'PROPOSAL_STALE']);
+  expect(old.json().details.proposal.changes[0].after.quantity).toBe(0);
+  expect((await call(w, w.home, 'POST', `/proposed-changes/${seen.id}/confirm`)).statusCode).toBe(400);
+  expect(await lots(productId)).toEqual([['garage', 4]]);
+  expect((await confirm(seen.id, w.home, old.json().details.proposal.updatedAt)).statusCode).toBe(200);
+});
+
+it('shows what a record holds now when it changed under an edit of it', async () => {
+  const { productId } = await stock();
+  ai.play(calls(['propose_edit', { productId, changes: { name: 'Invented lamp' } }]), says('Confirm this.'));
+  const res = await call(w, w.home, 'POST', `/conversations/${randomUUID()}/messages`, { text: 'Call it a lamp' });
+  const proposal = JSON.parse(res.payload.split('event: proposal\ndata: ')[1]!.split('\n\n')[0]!) as Proposal;
+  const record = await get<{ updatedAt: string }>(w, w.home, `/products/${productId}`);
+  await call(w, w.home, 'PATCH', `/products/${productId}`, { name: 'Invented globe', updatedAt: record.updatedAt });
+  const stale = await confirm(proposal.id);
+  expect([stale.statusCode, stale.json().code]).toEqual([409, 'PROPOSAL_STALE']);
+  expect(stale.json().details.proposal.changes[0].before).toEqual({ name: 'Invented globe' });
 });

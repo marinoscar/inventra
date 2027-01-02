@@ -63,7 +63,9 @@ function toError(error: unknown): ToolError {
     const message = typeof body === 'object' ? body.message : body;
     return { error: code ?? `HTTP_${error.getStatus()}`, message: [message ?? error.message].flat().join('; ') };
   }
-  logger.error(error instanceof Error ? error.message : 'Unknown tool failure');
+  // The name and code only: a message can quote what the household typed or keeps.
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  logger.error(['Tool failed', name, code].filter((part) => typeof part === 'string').join(' '));
   return { error: 'TOOL_FAILED', message: 'That could not be done.' };
 }
 
