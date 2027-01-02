@@ -15,6 +15,7 @@ export function titleOf(batch: ReviewBatch): string {
   }
   if (batch.section === 'working') return `${count(batch.photoCount, 'photo', 'photos')}, ${where(batch) ?? 'no place yet'}`;
   if (batch.purpose === 'place') return 'A place to name';
+  if (batch.purpose === 'invoice') return `A receipt or order, ${count(batch.counts.open, 'line', 'lines')}`;
   const left = batch.counts.accepted > 0 ? ' left' : '';
   const things = `${count(batch.counts.open, 'thing', 'things')}${left}`;
   const place = where(batch);

@@ -10,6 +10,7 @@ import { BatchNotices, Notices } from './Notices';
 import { AddByHand, LoosePhotos, Mover, Retake } from './parts';
 import { ResultPhoto } from './ResultPhoto';
 import { action, PageHeader, Shell } from './Shell';
+import { setCapturePurpose } from '../api';
 import type { ReviewState } from './useReview';
 
 const buttons = { gap: 1.5, flexWrap: 'wrap', mb: 2 } as const;
@@ -46,9 +47,20 @@ export function NothingFound({ r }: { r: ReviewState }) {
       <Stack direction="row" useFlexGap sx={buttons}>
         <Retake />
         <AddByHand r={r} />
+        <ReadAsDocument r={r} />
       </Stack>
       <ResultPhoto r={r} />
     </Shell>
+  );
+}
+
+/** The person can say what the first look did not: these are a receipt. */
+function ReadAsDocument({ r }: { r: ReviewState }) {
+  const { api } = usePlatformHost();
+  return (
+    <Button color="inherit" onClick={() => void setCapturePurpose(api, r.capture.id, 'invoice').then(r.show)} sx={{ minHeight: 44 }}>
+      It is a receipt or order
+    </Button>
   );
 }
 

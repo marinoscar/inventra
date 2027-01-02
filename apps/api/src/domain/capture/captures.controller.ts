@@ -9,6 +9,9 @@ import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureReader } from './capture.reader';
 import {
   AcceptDto,
+  AcceptInvoiceDto,
+  UpdateInvoiceDto,
+  UpdateLineDto,
   AcceptPlaceDto,
   AlreadyHereDto,
   BulkDto,
@@ -22,6 +25,7 @@ import {
   UpdateCaptureDto,
   UpdateProposalDto,
 } from './capture.schemas';
+import { InvoiceAcceptService } from './invoice-accept.service';
 import { CaptureToReview } from './capture.to-review';
 import { CapturesService } from './captures.service';
 import { PlaceAcceptService } from './place-accept.service';
@@ -46,6 +50,7 @@ export class CapturesController {
     private readonly placeAccepts: PlaceAcceptService,
     private readonly photos: ProposalPhotosService,
     private readonly reviews: CaptureToReview,
+    private readonly invoices: InvoiceAcceptService,
   ) {}
 
   @Post()
@@ -129,6 +134,26 @@ export class CapturesController {
     return this.accepts.accept(principal, uuid(id), body, requiredKey(key));
   }
 
+  @Patch(':id/invoice')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Put right what was read about the purchase' })
+  updateInvoice(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateInvoiceDto) {
+    return this.invoices.update(principal, uuid(id), body);
+  }
+
+  @Post(':id/accept-invoice')
+  @Auth({ permissions: ['capture:use', 'inventory:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: "Add a document's lines and its purchase, all or nothing" })
+  acceptInvoice(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: AcceptInvoiceDto,
+  ) {
+    return this.invoices.accept(principal, uuid(id), body, requiredKey(key));
+  }
+
   @Post(':id/accept-place')
   @Auth({ permissions: ['capture:use', 'places:write'] })
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
@@ -163,6 +188,7 @@ export class ProposalsController {
     private readonly captures: CapturesService,
     private readonly photos: ProposalPhotosService,
     private readonly accepts: CaptureAcceptService,
+    private readonly invoices: InvoiceAcceptService,
   ) {}
 
   @Post(':id/already-here')
@@ -213,5 +239,12 @@ export class ProposalsController {
   @Auth({ permissions: ['capture:use'] })
   reject(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string) {
     return this.captures.reject(principal, uuid(id));
+  }
+
+  @Patch(':id/line')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Say whether a line of a document is the thing already recorded' })
+  updateLine(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateLineDto) {
+    return this.invoices.updateLine(principal, uuid(id), body);
   }
 }

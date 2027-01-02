@@ -22,4 +22,4 @@ It drops and recreates the databases `inventra_e2e_desktop` and
   production: `apps/api/test/test-only.spec.ts` and `test-only.db.spec.ts`.
 - Move between pages with `open()`, not `page.goto`: leaving during a full load
   loses the session.
-- Not covered: adding an item from an invoice (receipts, #60, are not built).
+- The journey ends with a photographed receipt: read as one, then added.

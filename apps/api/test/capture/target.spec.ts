@@ -34,7 +34,7 @@ const MODELS = [
 function harnessOf(options: AiRuntimeHarnessOptions = {}): AiRuntimeHarness {
   const harness: AiRuntimeHarness = createAiRuntimeHarness({
     models: MODELS,
-    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, objects: [], strayPhotos: [] }) }) },
+    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects: [], strayPhotos: [] }) }) },
     // Reads the harness's own services, as the app's resolver reads the app's.
     targetResolver: new FeatureTargetResolver({
       get: (token: unknown) =>

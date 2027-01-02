@@ -52,6 +52,8 @@ export const identifiedObjectSchema = z.object({
 export const identifyResultSchema = z.object({
   /** The photos are of a room or a piece of storage as a whole, not of particular things. */
   showsPlace: z.boolean(),
+  /** The pictures are of a receipt, invoice or order, not of things. */
+  showsDocument: z.boolean(),
   objects: z.array(identifiedObjectSchema).refine((objects) => objects.length <= MAX_OBJECTS),
   /** Only when the person says the photos are of one thing: those that show something else. */
   strayPhotos: z.array(z.object({ photo: photoNumber, looksLike: z.string() })),

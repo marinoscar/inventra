@@ -1,0 +1,16 @@
+{
+  "feature": "capture_identify",
+  "colors": [
+    [
+      210,
+      200,
+      180
+    ]
+  ],
+  "output": {
+    "showsPlace": false,
+    "showsDocument": true,
+    "objects": [],
+    "strayPhotos": []
+  }
+}

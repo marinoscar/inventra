@@ -1,0 +1,23 @@
+{
+  "createdAt": "2027-01-02T15:29:18.708Z",
+  "model": "gpt-6-luna",
+  "cases": 15,
+  "header": [
+    75,
+    75
+  ],
+  "lines": [
+    66,
+    66
+  ],
+  "counts": [
+    66,
+    66
+  ],
+  "extra": 0,
+  "leaked": 0,
+  "input": 28019,
+  "output": 18787,
+  "costUsd": 0.0122,
+  "failures": []
+}
