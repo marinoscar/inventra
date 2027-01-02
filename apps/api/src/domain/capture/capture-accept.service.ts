@@ -21,8 +21,8 @@ import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
 import type { ProposalAction } from './proposal-state';
 import { LIMITS, lockAcceptKey, lockPlacing, lockSession, settleSession } from './capture.scope';
-import type { AcceptInput, AcceptedItem, AlreadyHereAction } from './capture.schemas';
-import { scopeOf } from './already-here';
+import type { AcceptInput, AcceptedItem, AlreadyHereAction, AlreadyHereInput } from './capture.schemas';
+import { sameThing, scopeOf } from './already-here';
 import { trackAsOf } from './capture.view';
 import { MAX_ASSETS } from './identify.map';
 
@@ -36,9 +36,9 @@ type Region = { x: number; y: number; w: number; h: number };
  * already there, so that undo takes back only what no standing accept relies on.
  * `action`: it was an answer to "already here", not an add.
  */
-type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction };
+type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction; quantity?: number };
 const answered = (items: Made[]): AcceptedItem[] =>
-  items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, ...item }) => item);
+  items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, quantity: _quantity, ...item }) => item);
 /** What a command that closes a proposal writes on it. */
 const closed = (principal: Principal, acceptId: string, item: Made) => ({
   labelReading: null,
@@ -125,11 +125,13 @@ export class CaptureAcceptService {
         if (first) return { id: first.id, items: answered(first.result as unknown as Made[]) };
         await lockSession(tx, sessionId);
         const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
-        // A capture of a place compares with what is there, so adding to places is one at a time.
-        if (session.placeId) await lockPlacing(tx, orgId);
+        // The place everything without its own goes to: the one given now, else the capture's.
+        const into = input.placeId === undefined ? session.placeId : input.placeId;
+        // Going into a place, it is compared with what is there, so adding to places is one at a time.
+        if (into) await lockPlacing(tx, orgId);
         // A product archived since the screen was read stops nothing: that row is matched again.
         await this.matching.rematchArchived(tx, { id: { in: input.proposalIds }, sessionId }, { ask: false });
-        if (session.placeId) await this.matching.catchUp(tx, { id: { in: input.proposalIds }, sessionId });
+        if (into) await this.matching.catchUp(tx, { id: { in: input.proposalIds }, sessionId });
         const found = await tx.proposal.findMany({
           where: { id: { in: input.proposalIds }, sessionId },
           include: INCLUDE,
@@ -142,12 +144,12 @@ export class CaptureAcceptService {
         }
 
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
-        const placeOf = (proposal: Proposal) => proposal.placeId ?? (input.placeId === undefined ? session.placeId : input.placeId);
+        const placeOf = (proposal: Proposal) => proposal.placeId ?? into;
         // Products, then places, as everywhere: locked up front and in order, so two accepts never wait on each other.
         // In a capture of a place for update: nothing else is added to them while "already here" is decided.
         for (const [id, proposalId] of inOrder(found, (proposal) => proposal.productId)) {
           await naming(proposalId, async () => {
-            if (session.placeId) await lockProduct(tx, id, 'update');
+            if (into) await lockProduct(tx, id, 'update');
             await lockActiveProduct(tx, id);
           });
         }
@@ -155,10 +157,9 @@ export class CaptureAcceptService {
 
         const known = await this.known.read(tx, found.flatMap((proposal) => proposal.productId ?? []));
         // Worked out again now: someone may have added it since the list was read.
-        const comparedWith = session.placeId && (input.placeId === undefined ? session.placeId : input.placeId);
         const standings = await this.presence.read(
           tx,
-          found.map((proposal) => ({ proposal, capturePlaceId: comparedWith })),
+          found.map((proposal) => ({ proposal, capturePlaceId: into })),
           known,
         );
         const here = found.find((proposal) => standings.get(proposal.id)?.alreadyHere);
@@ -191,10 +192,13 @@ export class CaptureAcceptService {
 
   /**
    * What a person does with something that is already here. Each is recorded as
-   * an accept, so the same key answers the same and `undo` takes it back.
+   * an accept, so the same key answers the same and `undo` takes it back. For
+   * something counted, setting the count, adding more and leaving it are about
+   * every undecided row that shows it there (`sameThing`), in one record.
+   * `quantity` is the number the person was shown: another one refuses.
    */
-  async alreadyHere(principal: Principal, proposalId: string, action: AlreadyHereAction, key: string) {
-    const requestHash = hashOf(['already-here', proposalId, action]);
+  async alreadyHere(principal: Principal, proposalId: string, { action, quantity }: AlreadyHereInput, key: string) {
+    const requestHash = hashOf(['already-here', proposalId, action, quantity ?? null]);
     const sessionId = await inHousehold(
       this.prisma,
       principal,
@@ -206,52 +210,80 @@ export class CaptureAcceptService {
         if (await this.first(tx, orgId, key, requestHash)) return sessionId;
         await lockSession(tx, sessionId);
         await lockPlacing(tx, orgId);
-        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
+        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true, status: true } });
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
-        await this.matching.rematchArchived(tx, { id: proposalId }, { ask: false });
-        if (session.placeId) await this.matching.catchUp(tx, { id: proposalId });
-        const proposal = await tx.proposal.findUnique({ where: { id: proposalId }, include: INCLUDE });
+        await this.matching.rematchArchived(tx, { sessionId }, { ask: false });
+        if (session.placeId) await this.matching.catchUp(tx, { sessionId });
+        const rows = await tx.proposal.findMany({ where: { sessionId }, include: INCLUDE, orderBy: { position: 'asc' } });
+        const proposal = rows.find((row) => row.id === proposalId);
         if (!proposal) throw proposalNotFound();
         const adds = action === 'set_count' || action === 'add_more';
-        const status = transition(proposal, ACTION_TRANSITIONS[action]);
-        if (action !== 'leave') await this.assertRead(tx, proposal);
+        transition(proposal, ACTION_TRANSITIONS[action]);
 
         if (proposal.productId) await lockProduct(tx, proposal.productId, 'update');
         const known = await this.known.read(tx, proposal.productId ? [proposal.productId] : []);
-        const standings = await this.presence.read(tx, [{ proposal, capturePlaceId: session.placeId }], known);
+        const capture = { rows, looking: session.status === 'processing' };
+        const standings = await this.presence.read(tx, [{ proposal, capturePlaceId: session.placeId, capture }], known);
         const here = standings.get(proposal.id)!.alreadyHere;
         if (!here) throw captureError('NOT_ALREADY_HERE', { proposalId });
-        if (action === 'set_count' && !here.counted) throw captureError('CAPTURE_NOT_COUNTED', { proposalId });
-        const placeId = proposal.placeId ?? session.placeId!;
-        if (adds) await this.places.lockUsable(tx, placeId);
+        if (action === 'set_count') {
+          if (!here.counted) throw captureError('CAPTURE_NOT_COUNTED', { proposalId });
+          // More photos may show more of it, and the count would come out short.
+          if (here.blocked === 'looking') throw captureError('CAPTURE_STILL_LOOKING', { proposalId });
+        }
+        if (adds && quantity !== (action === 'set_count' ? here.seen : here.toAdd)) throw captureError('ALREADY_HERE_CHANGED', { proposalId });
+
+        const together = here.counted && (adds || action === 'leave');
+        const targets = together ? await this.sameRows(tx, rows, here, session.placeId!) : [proposal];
+        for (const target of targets) {
+          transition(target, ACTION_TRANSITIONS[action]);
+          if (action !== 'leave') await this.assertRead(tx, target);
+        }
+        const placeOf = (target: Proposal) => target.placeId ?? session.placeId!;
+        if (adds) for (const [id, of] of inOrder(targets, placeOf)) await naming(of, () => this.places.lockUsable(tx, id));
 
         const { id: acceptId } = await tx.captureAccept.create({
           data: { orgId, sessionId, idempotencyKey: key, requestHash },
           select: { id: true },
         });
-        const nothing: Made = {
+        const nothing = (target: Proposal): Made => ({
           action,
-          proposalId,
+          proposalId: target.id,
           productId: here.productId,
           lotId: null,
           assetIds: [],
           movementId: null,
           createdProduct: false,
-        };
-        let item = nothing;
-        if (action === 'add_more') {
-          item = { ...(await this.add(principal, tx, acceptId, proposal, placeId, trackAsOf(proposal, known.get(here.productId)))), action };
-        } else if (action === 'set_count') {
-          item = { ...nothing, ...(await this.setCount(principal, tx, acceptId, proposal, session.placeId!, placeId)) };
-        } else if (action === 'keep_photos') {
-          item = { ...nothing, ...(await this.keepPhotos(principal, tx, proposal, here.productId, session.placeId!)) };
+          ...(adds ? { quantity: quantity! } : {}),
+        });
+        const items: Made[] = [];
+        let counted: string | null = null;
+        for (const target of targets) {
+          let item = nothing(target);
+          if (action === 'add_more') {
+            const kind = trackAsOf(target, known.get(here.productId));
+            item = { ...item, ...(await naming(target.id, () => this.add(principal, tx, acceptId, target, placeOf(target), kind))) };
+          } else if (action === 'set_count') {
+            // One movement sets the number; the photos of every row are its proof.
+            if (!counted) {
+              counted = await this.setCount(principal, tx, acceptId, target, session.placeId!, placeOf(target), quantity!);
+              item.movementId = counted;
+            }
+            item = { ...item, ...(await this.linkPhotos(principal, tx, target, [{ productId: here.productId }, { movementId: counted }])) };
+          } else if (action === 'keep_photos') {
+            item = { ...item, ...(await this.keepPhotos(principal, tx, target, here.productId, session.placeId!)) };
+          }
+          items.push(item);
         }
-        await tx.captureAccept.update({ where: { id: acceptId }, data: { result: [item] } });
+        await tx.captureAccept.update({ where: { id: acceptId }, data: { result: items } });
 
         if (action === 'another') {
           await tx.proposal.update({ where: { id: proposalId }, data: { anotherOfProductId: here.productId } });
         } else {
-          await tx.proposal.update({ where: { id: proposalId }, data: { status, ...closed(principal, acceptId, item) } });
+          for (const [index, target] of targets.entries()) {
+            const status = transition(target, ACTION_TRANSITIONS[action]);
+            await tx.proposal.update({ where: { id: target.id }, data: { status, ...closed(principal, acceptId, items[index]!) } });
+          }
           await settleSession(tx, sessionId);
         }
         return sessionId;
@@ -260,6 +292,22 @@ export class CaptureAcceptService {
       LIMITS,
     );
     return this.reader.get(principal, sessionId);
+  }
+
+  /** The undecided rows that are one number, as "already here" counts them. */
+  private async sameRows(tx: Tx, rows: readonly Proposal[], here: { productId: string; scopePlaceId: string }, capturePlaceId: string) {
+    const branches = await this.places.branches(tx, [capturePlaceId, ...rows.flatMap((row) => row.placeId ?? [])]);
+    const branchOf = (id: string) => branches.get(id) ?? new Set<string>();
+    const ids = new Set(
+      sameThing(
+        rows.map((row) => ({ ...row, quantity: row.quantity.toNumber() })),
+        here.productId,
+        capturePlaceId,
+        here.scopePlaceId,
+        branchOf,
+      ).map((row) => row.id),
+    );
+    return rows.filter((row) => ids.has(row.id));
   }
 
   /** The accept already made with this key, for the same request. */
@@ -277,18 +325,16 @@ export class CaptureAcceptService {
   }
 
   /** The ledger's count of the place, and the photos as proof of it. */
-  private async setCount(principal: Principal, tx: Tx, acceptId: string, proposal: Proposal, capturePlaceId: string, intoPlaceId: string) {
+  private async setCount(principal: Principal, tx: Tx, acceptId: string, proposal: Proposal, capturePlaceId: string, intoPlaceId: string, countedQuantity: number) {
     const productId = proposal.productId!;
     const placeIds = await this.placesHere(tx, capturePlaceId, proposal);
     const done = await this.movements.count(
       principal,
-      { productId, placeIds, intoPlaceId, countedQuantity: proposal.quantity.toNumber() },
+      { productId, placeIds, intoPlaceId, countedQuantity },
       { key: movementKey('capture', proposal.id, acceptId), via: 'capture' },
       tx,
     );
-    const movementId = done.movement.id;
-    const links = await this.linkPhotos(principal, tx, proposal, [{ productId }, { movementId }]);
-    return { movementId, ...links };
+    return done.movement.id;
   }
 
   /** The new photos join what is already here: the product, and the asset too when just one is here. */

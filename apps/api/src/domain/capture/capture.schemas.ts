@@ -231,7 +231,16 @@ export const acceptSchema = z.strictObject({
   placeId: id.nullable().optional(),
 });
 
-export const alreadyHereSchema = z.strictObject({ action: z.enum(ALREADY_HERE_ACTIONS) });
+export const alreadyHereSchema = z
+  .strictObject({
+    action: z.enum(ALREADY_HERE_ACTIONS),
+    /** For `set_count` and `add_more`: the number the person was shown. */
+    quantity: z.number().min(0).max(1_000_000_000).optional(),
+  })
+  .refine((body) => (body.action === 'set_count' || body.action === 'add_more') === (body.quantity !== undefined), {
+    message: 'Give quantity with set_count and add_more only',
+    path: ['quantity'],
+  });
 
 /** One change to many proposals: where they go, what they are, or "do not add". */
 export const bulkSchema = z.strictObject({
@@ -360,7 +369,16 @@ export const proposalViewSchema = z.object({
    * sent outside it: in its own). `held` is what is there, `seen` what the photos show.
    */
   alreadyHere: z
-    .object({ productId: z.uuid(), productName: z.string(), held: z.number(), counted: z.boolean(), seen: z.number() })
+    .object({
+      productId: z.uuid(),
+      productName: z.string(),
+      held: z.number(),
+      counted: z.boolean(),
+      seen: z.number(),
+      toAdd: z.number(),
+      blocked: z.enum(['looking', 'question']).nullable(),
+      scopePlaceId: z.uuid(),
+    })
     .nullable(),
   /** The same product outside that place; 0 when none. */
   heldElsewhere: z.number(),
@@ -431,6 +449,8 @@ export const captureViewSchema = z.object({
       id: z.uuid(),
       /** What was done with something already here; null: an add. */
       action: z.enum(ALREADY_HERE_ACTIONS).nullable(),
+      /** The number set (`set_count`) or added (`add_more`); null otherwise. */
+      quantity: z.number().nullable(),
       proposalIds: z.array(z.uuid()),
       /** Set when it saved a place. */
       placeId: z.uuid().nullable(),

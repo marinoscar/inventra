@@ -2,12 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { PlacesService } from '../places/places.service';
-import { NOT_COMPARED, standingOf, type Seen, type Standing } from './already-here';
+import { NOT_COMPARED, standingOf, type Seeing, type Seen, type Standing } from './already-here';
 import { CaptureProducts } from './capture.products';
 import { trackAsOf, type KnownProduct } from './capture.view';
 
 export interface Compared extends Omit<Seen, 'quantity'> {
-  id: string;
   quantity: Prisma.Decimal;
   trackAs: string | null;
   categoryId: string | null;
@@ -17,6 +16,8 @@ export interface Compared extends Omit<Seen, 'quantity'> {
 export interface Placed {
   proposal: Compared;
   capturePlaceId: string | null;
+  /** Every row of its capture, and whether it is still being looked at; left out, the row stands alone. */
+  capture?: { rows: readonly Compared[]; looking: boolean };
 }
 
 /** The "already here" rule for many proposals at once, in a fixed number of queries. */
@@ -33,14 +34,24 @@ export class CapturePresence {
     const products = known ?? (await this.known.read(tx, compared.flatMap((each) => each.proposal.productId ?? [])));
     const branches = await this.places.branches(
       tx,
-      compared.flatMap((each) => [each.capturePlaceId!, ...(each.proposal.placeId ? [each.proposal.placeId] : [])]),
+      compared.flatMap((each) =>
+        [each.capturePlaceId, each.proposal.placeId, ...(each.capture?.rows.map((row) => row.placeId) ?? [])].flatMap((id) => id ?? []),
+      ),
     );
     const branchOf = (id: string) => branches.get(id) ?? new Set<string>();
+    const number = (row: Compared): Seen => ({ ...row, quantity: row.quantity.toNumber() });
+    const seeing = new Map<readonly Compared[], Seeing>();
+    const seeingOf = ({ rows, looking }: NonNullable<Placed['capture']>) => {
+      let known = seeing.get(rows);
+      if (!known) seeing.set(rows, (known = { rows: rows.map(number), looking }));
+      return known;
+    };
     return new Map<string, Standing>(
-      placed.map(({ proposal, capturePlaceId }) => {
+      placed.map(({ proposal, capturePlaceId, capture }) => {
         const product = proposal.productId ? products.get(proposal.productId) : undefined;
-        const seen = { ...proposal, quantity: proposal.quantity.toNumber() };
-        const standing = capturePlaceId ? standingOf(seen, capturePlaceId, product, branchOf, trackAsOf(proposal, product)) : NOT_COMPARED;
+        const standing = capturePlaceId
+          ? standingOf(number(proposal), capturePlaceId, product, branchOf, trackAsOf(proposal, product), capture && seeingOf(capture))
+          : NOT_COMPARED;
         return [proposal.id, standing];
       }),
     );

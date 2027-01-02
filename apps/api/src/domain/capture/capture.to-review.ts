@@ -6,11 +6,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
-import { CaptureMatching } from './capture.matching';
 import { CapturePresence } from './capture.presence';
-import { CaptureRecovery } from './capture.recovery';
+import { CaptureRepair } from './capture.repair';
 import { REVIEW_SECTIONS, type ReviewSection, type ToReviewItem, type ToReviewQuery } from './capture.schemas';
-import { LIMITS, lockSession } from './capture.scope';
+import { LIMITS } from './capture.scope';
 import { SECTIONS } from './capture.sections';
 import { progressOf } from './group-state';
 import { OPEN_STATUSES } from './proposal-state';
@@ -30,9 +29,8 @@ export class CaptureToReview {
   constructor(
     private readonly prisma: PrismaService,
     private readonly places: PlacesService,
-    private readonly recovery: CaptureRecovery,
+    private readonly repairs: CaptureRepair,
     private readonly evidence: EvidenceService,
-    private readonly matching: CaptureMatching,
     private readonly presence: CapturePresence,
   ) {}
 
@@ -42,9 +40,12 @@ export class CaptureToReview {
       principal,
       async (tx) => {
         let found = await this.page(tx, query);
-        // One whose job is gone is failed before it is shown, and then belongs elsewhere.
-        if (await this.repair(tx, found.sessions)) found = await this.page(tx, query);
-        await this.catchUp(tx, found.sessions);
+        // Put right before it is shown, as when a capture is opened; one failed here belongs elsewhere.
+        const shown = await tx.captureSession.findMany({
+          where: { id: { in: found.sessions.map((session) => session.id) } },
+          select: { id: true, purpose: true, status: true, placeId: true, proposals: true },
+        });
+        if (await this.repairs.repair(tx, shown)) found = await this.page(tx, query);
         return { ...found, ...(await this.details(tx, found.sessions)) };
       },
       undefined,
@@ -123,28 +124,6 @@ export class CaptureToReview {
       skip = 0;
     }
     return { sessions, total, readyCount };
-  }
-
-  /** True when something on the page was abandoned. Only those are locked. */
-  private async repair(tx: Tx, sessions: readonly Session[]): Promise<boolean> {
-    const processing = sessions.filter((session) => session.status === 'processing').map((session) => session.id);
-    const lost = [...(await this.recovery.abandoned(tx, processing)).keys()].sort();
-    for (const id of lost) {
-      await lockSession(tx, id);
-      await this.recovery.failAbandonedCapture(tx, id);
-    }
-    return lost.length > 0;
-  }
-
-  /** As when a capture is opened, so that the numbers agree: see `CaptureReader.repair`. */
-  private async catchUp(tx: Tx, sessions: readonly Session[]): Promise<void> {
-    const placed = sessions.filter((session) => session.purpose === 'items' && session.placeId).map((session) => session.id);
-    if (!placed.length) return;
-    const behind = await this.matching.behind(tx, { sessionId: { in: placed } });
-    for (const id of [...new Set(behind.map((row) => row.sessionId))].sort()) {
-      await lockSession(tx, id);
-      await this.matching.catchUp(tx, { sessionId: id });
-    }
   }
 
   /** The statuses of the open proposals that are already here, per capture. */

@@ -13,6 +13,8 @@ const CODES = {
   ALREADY_HERE: { status: 409, message: 'This is already here, so nothing was added. Check the list again.' },
   NOT_ALREADY_HERE: { status: 409, message: 'This is no longer listed as already here. Check the list again.' },
   CAPTURE_NOT_COUNTED: { status: 409, message: 'This is tracked one by one, so there is no count to set.' },
+  ALREADY_HERE_CHANGED: { status: 409, message: 'The number changed since you saw it, so nothing was done. Check it again.' },
+  CAPTURE_STILL_LOOKING: { status: 409, message: 'Some photos are still being looked at. Set the count when they are done.' },
   CAPTURE_PLACE_EXISTS: { status: 409, message: 'You already have a place with this name. Add the photo to it?' },
 } as const;
 

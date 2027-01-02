@@ -342,8 +342,13 @@ export class EvidenceService {
   itemsShownBy(tx: Prisma.TransactionClient, evidenceIds: readonly string[]) {
     return tx.evidenceLink.findMany({
       where: { evidenceId: { in: [...evidenceIds] }, OR: [{ productId: { not: null } }, { assetId: { not: null } }] },
-      select: { evidenceId: true, productId: true, assetId: true },
+      select: { evidenceId: true, productId: true, assetId: true, region: true },
     });
+  }
+
+  /** For another context, in its transaction: whether any proof was filed since then. */
+  async linkedSince(tx: Prisma.TransactionClient, since: Date): Promise<boolean> {
+    return (await tx.evidenceLink.count({ where: { createdAt: { gte: since } }, take: 1 })) > 0;
   }
 
   /**

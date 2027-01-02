@@ -66,9 +66,11 @@ export class ItemsService {
    */
   undo(principal: Principal, { productId, movementId, assetId, createdProduct }: UndoItemInput): Promise<{ productArchived: boolean }> {
     const added = { productId, movementId: movementId ?? null, assetIds: assetId ? [assetId] : [], createdProduct };
-    return inHousehold(this.prisma, principal, async (tx) => ({
-      productArchived: await this.takeBack(principal, added, { key: `item-undo:${movementId ?? assetId}` }, tx),
-    }));
+    return inHousehold(this.prisma, principal, async (tx) => {
+      // Only what an add by hand answers: a `receive` of that product, never another movement of the history.
+      if (movementId && !(await this.movements.isReceiveOf(tx, movementId, productId))) throw stockError('UNDO_NOT_POSSIBLE');
+      return { productArchived: await this.takeBack(principal, added, { key: `item-undo:${movementId ?? assetId}` }, tx) };
+    });
   }
 
   /**
