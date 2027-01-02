@@ -6,7 +6,23 @@ import { EvidenceModule } from '../evidence/evidence.module';
 import { PlacesModule } from '../places/places.module';
 import { SearchModule } from '../search/search.module';
 import { StockModule } from '../stock/stock.module';
+import { isSliceEnabled } from '../../platform/slices/manifest';
+import { AskCloseHandler, AskCloseTask } from './ask-close.job';
 import { AskToolsService } from './ask-tools.service';
+import './ask.settings';
+import { ConversationsController, MessagesController } from './conversations.controller';
+import { ConversationsService } from './conversations.service';
+import './proposed-changes.errors';
+import { ProposedChangesController } from './proposed-changes.controller';
+import { ProposedChangesService } from './proposed-changes.service';
+
+const ai = isSliceEnabled('ai');
+
+function aiModules() {
+  if (!ai) return [];
+  const { AiModule } = require('../../platform/ai/ai.config') as typeof import('../../platform/ai/ai.config');
+  return [AiModule];
+}
 
 /**
  * Answers questions from the household's records and proposes changes.
@@ -26,12 +42,16 @@ import { AskToolsService } from './ask-tools.service';
  * - The MCP server offers the same tools under the same rules.
  * - Success is reported only after the command commits.
  *
- * Status: the tools (#42), no routes or tables yet. The conversation (#43),
- * stored proposals (#44); purchases and web lookup have no tool until #59 and #61.
+ * Status: the tools (#42) and the conversation (#43): `/api/conversations`,
+ * `POST /api/messages/:id/stop`, held to 8 steps, 60 seconds and the
+ * `ask.costLimitUsd` setting. Proposals are kept and confirmed, edited or
+ * dismissed at `/api/proposed-changes/:id` (#44). No screen or card yet (#45). Purchases and web lookup have
+ * no tool until #59 and #61.
  */
 @Module({
-  imports: [PlacesModule, CatalogModule, StockModule, SearchModule, EvidenceModule, CaptureModule],
-  providers: [AskToolsService],
+  imports: [PlacesModule, CatalogModule, StockModule, SearchModule, EvidenceModule, CaptureModule, ...aiModules()],
+  controllers: ai ? [ConversationsController, MessagesController, ProposedChangesController] : [],
+  providers: [AskToolsService, ...(ai ? [ConversationsService, ProposedChangesService, AskCloseHandler, AskCloseTask] : [])],
   exports: [AskToolsService],
 })
 export class AskModule {}

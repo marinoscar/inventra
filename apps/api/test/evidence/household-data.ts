@@ -179,6 +179,20 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   const lots = await app.get(PrismaSystemService).runAsSystem('migration-tooling', (tx) =>
     tx.stockLot.findMany({ where: { productId: product.id }, select: { id: true } }),
   );
+  // A conversation with a step. Written as rows: answering needs a model.
+  await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
+    const { orgId, createdByUserId } = await tx.property.findUniqueOrThrow({ where: { id: property.id } });
+    const conversation = await tx.conversation.create({ data: { orgId, userId: createdByUserId!, title: `${mark} question` } });
+    const message = await tx.message.create({
+      data: { orgId, conversationId: conversation.id, role: 'assistant', content: `${mark} answer`, status: 'done' },
+    });
+    await tx.proposedChange.create({
+      data: { orgId, userId: createdByUserId!, conversationId: conversation.id, messageId: message.id, changes: [], basis: {}, expiresAt: new Date() },
+    });
+    await tx.messageStep.create({
+      data: { orgId, messageId: message.id, position: 0, tool: 'find_items', label: 'Searched your things', durationMs: 1, outcome: 'ok' },
+    });
+  });
   return { productId: product.id, assetId: asset.assetId, lotIds: lots.map((lot) => lot.id), evidenceId: evidence.id, mark };
 }
 

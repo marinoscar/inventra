@@ -152,7 +152,7 @@ export class ProductsService {
     );
   }
 
-  update(principal: Principal, productId: string, input: UpdateProductInput): Promise<ProductView> {
+  update(principal: Principal, productId: string, input: UpdateProductInput, outer?: Prisma.TransactionClient): Promise<ProductView> {
     return this.coded(() =>
       inHousehold(this.prisma, principal, async (tx, orgId) => {
         const before = await this.find(tx, productId);
@@ -184,7 +184,7 @@ export class ProductsService {
         const fields = new Set<string>([...FACT_FIELDS, ...Object.keys({ ...was, ...is }).filter((key) => key.startsWith('attributes.'))]);
         await this.facts.record(tx, { orgId, userId: principal.userId }, { productId: id }, written(was, is, [...fields]), 'stated');
         return after;
-      }),
+      }, outer),
     );
   }
 
