@@ -2,6 +2,9 @@
 import sharp from 'sharp';
 
 import type { Region } from '../picture-source';
+import { decodeHeic } from './evidence.heic';
+import { heicProfile, withPngProfile } from './evidence.icc';
+import { sniffMimeType } from './evidence.sniff';
 
 export const PREVIEW_SIZES = [320, 960, 1920] as const;
 export type PreviewSize = (typeof PREVIEW_SIZES)[number];
@@ -52,24 +55,49 @@ export function autoFocus(x: number, y: number): Region {
   return { x: at(x), y: at(y), w: AUTO_FOCUS_SIDE, h: AUTO_FOCUS_SIDE };
 }
 
-/** Throws when the bytes cannot be decoded (a broken file, or HEIC, which this build does not read). */
-export async function renderPicture(bytes: Buffer, maxSide = Infinity): Promise<Rendered> {
+const INSIDE = { width: PREVIEW_SIZES[2], height: PREVIEW_SIZES[2], fit: 'inside', withoutEnlargement: true } as const;
+
+/** The picture as sRGB pixels, no larger than the largest small version, and its own size the right way up. */
+async function decodePicture(bytes: Buffer, maxSide: number) {
+  const tooLarge = (width: number, height: number) => {
+    if (Math.max(width, height) > maxSide) throw new Error(`Larger than ${maxSide} px a side`);
+  };
+  if (sniffMimeType(bytes) === 'image/heic') return decodeHeicPicture(bytes, tooLarge);
+
   // Read from the header: a picture too large is refused before it is decoded.
   const { orientation = 1, width: storedWidth, height: storedHeight } = await sharp(bytes).metadata();
-  if (Math.max(storedWidth!, storedHeight!) > maxSide) throw new Error(`Larger than ${maxSide} px a side`);
-
+  tooLarge(storedWidth!, storedHeight!);
   // `rotate()` with no angle applies the EXIF orientation. WebP output carries no metadata.
   const decoded = await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
-    .resize({ width: PREVIEW_SIZES[2], height: PREVIEW_SIZES[2], fit: 'inside', withoutEnlargement: true })
+    .resize(INSIDE)
     .toColourspace('srgb')
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const source = () => sharp(decoded.data, { raw: decoded.info });
-
   const sideways = orientation >= 5;
-  const width = sideways ? storedHeight! : storedWidth!;
-  const height = sideways ? storedWidth! : storedHeight!;
+  return { decoded, width: sideways ? storedHeight! : storedWidth!, height: sideways ? storedWidth! : storedHeight! };
+}
+
+/** HEIC arrives the right way up (libheif turns it), so the EXIF orientation is not applied again. */
+async function decodeHeicPicture(bytes: Buffer, tooLarge: (width: number, height: number) => void) {
+  const { data, width, height } = await decodeHeic(bytes, { maxPixels: MAX_INPUT_PIXELS });
+  tooLarge(width, height);
+  const resized = sharp(data, { raw: { width, height, channels: 3 }, limitInputPixels: MAX_INPUT_PIXELS }).resize(INSIDE);
+  const profile = heicProfile(bytes);
+  const toSrgb = async () => {
+    // A profile that cannot be read leaves the colours as decoded.
+    if (!profile) return null;
+    const png = withPngProfile(await resized.clone().png({ compressionLevel: 1 }).toBuffer(), profile);
+    return sharp(png).toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }).catch(() => null);
+  };
+  const decoded = (await toSrgb()) ?? (await resized.toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }));
+  return { decoded, width, height };
+}
+
+/** Throws when the bytes cannot be decoded (a broken file). */
+export async function renderPicture(bytes: Buffer, maxSide = Infinity): Promise<Rendered> {
+  const { decoded, width, height } = await decodePicture(bytes, maxSide);
+  const source = () => sharp(decoded.data, { raw: decoded.info });
 
   const files: Rendered['files'] = [];
   const long = Math.max(decoded.info.width, decoded.info.height);

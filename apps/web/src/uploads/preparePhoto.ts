@@ -1,7 +1,8 @@
 // Gets a chosen file ready to send: a photo is turned the right way up, shrunk
 // and saved again as JPEG. Drawing it again drops its location and camera data.
 // A file the browser cannot decode (some HEIC) goes up as it is, and the API
-// removes the location data (it never relies on the browser alone).
+// removes the location data (it never relies on the browser alone) and makes the
+// preview of an HEIC.
 //
 // Documents (PDF) go up untouched. Page 1 is drawn after the file is kept
 // (pdfPreview.ts).

@@ -47,6 +47,9 @@ const enabled = isSliceEnabled('storage');
  *   under `evidence-previews/`, made by a job and deleted with the original.
  *   A PDF's are made from page 1 as the browser drew it: untrusted input, taken
  *   once, only while the PDF has none. A PDF added another way stays `none`.
+ * - An HEIC (HEVC) is decoded by `libheif-js` in a worker thread, one at a
+ *   time, with a timeout, and refused past 80 megapixels before any pixel is
+ *   decoded. It shows only through its small versions; Download gives the file.
  * - A document (PDF, invoice, manual, warranty) gets no automatic frame.
  * - A person's frame is never replaced by an automatic one or by AI.
  * - Other contexts get a record's picture from `PictureRegistry`
@@ -64,7 +67,7 @@ const enabled = isSliceEnabled('storage');
  * Status: storing and linking (E04, issue #28), location removal (#29), small
  * versions, framing and the main picture (#66) and PDF page previews (#97)
  * built; bounded after review (#98). Screens: the card and `/evidence/:id`
- * (#30). HEIC cannot be decoded here (`previewState: failed`).
+ * (#30). HEIC small versions (#105) built.
  */
 @Module({
   imports: enabled ? storageModules() : [],

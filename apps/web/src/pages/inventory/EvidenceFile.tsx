@@ -153,5 +153,13 @@ function Pdf({ file, page, mark }: { file: Evidence; page: number; mark: Mark | 
 export function EvidenceFile({ file, page, mark }: { file: Evidence; page: number | null; mark: Mark | null }) {
   if (file.mimeType === 'application/pdf') return <Pdf key={file.id} file={file} page={page ?? 1} mark={mark} />;
   if (file.picture) return <Photo key={file.id} file={file} mark={mark} />;
+  // An HEIC has nothing to show until its preview is made.
+  if (file.previewState === 'pending') {
+    return (
+      <Typography role="status" color="text.secondary">
+        The preview is being made. It appears here in a moment.
+      </Typography>
+    );
+  }
   return <Typography color="text.secondary">This kind of file cannot be shown here. Download it to see it.</Typography>;
 }
