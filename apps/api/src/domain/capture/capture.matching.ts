@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 
 import { ProductsService } from '../catalog/products.service';
 import { transition } from './capture.errors';
-import type { Question } from './capture.schemas';
+import type { Match, Question } from './capture.schemas';
 import { isMatchQuestion, matchQuestion, matchThing, proposedProduct, thingKey, type MatchSubject } from './matcher';
 import { OPEN_STATUSES } from './proposal-state';
 
@@ -16,6 +16,11 @@ const subjectOf = (row: Row): MatchSubject => ({
   attributes: row.attributes as Attributes,
   extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
 });
+
+const pointsAt = (row: Row): string[] => [
+  ...(row.productId ? [row.productId] : []),
+  ...((row.match as Match | null)?.candidates ?? []).map((candidate) => candidate.productId),
+];
 
 /**
  * Matches proposals to the household's products (`matcher.ts` decides) and
@@ -30,7 +35,7 @@ export class CaptureMatching {
    * Writes `match` on the open proposals, the product when exactly one fits (never
    * over the person's own choice), and the question when several do.
    */
-  async run(tx: Tx, where: { sessionId: string } | { id: string }): Promise<void> {
+  async run(tx: Tx, where: Prisma.ProposalWhereInput, { ask = true }: { ask?: boolean } = {}): Promise<void> {
     const rows = await tx.proposal.findMany({ where: { ...where, status: { in: [...OPEN_STATUSES] } }, orderBy: { position: 'asc' } });
     if (rows.length === 0) return;
     const candidates = await this.products.matchCandidates(tx);
@@ -51,7 +56,7 @@ export class CaptureMatching {
       if (!chosen) data.productId = proposedProduct(match);
       // One question at a time: what identification asked comes first.
       if (!asked || isMatchQuestion(asked)) {
-        const question = chosen ? null : matchQuestion(match);
+        const question = chosen || !ask ? null : matchQuestion(match);
         if (question) {
           data.question = question;
           data.status = transition(row, 'ask');
@@ -62,6 +67,39 @@ export class CaptureMatching {
       }
       await tx.proposal.update({ where: { id: row.id }, data });
     }
+  }
+
+  /** The proposals among these that point at, or offer, an archived product. */
+  private async archivedAmong(tx: Tx, rows: readonly Row[]) {
+    const ids = [...new Set(rows.flatMap(pointsAt))];
+    const products = ids.length ? await this.products.brief(tx, ids) : [];
+    const archived = new Set(products.filter((product) => product.archivedAt).map(({ id }) => id));
+    return { archived, stale: rows.filter((row) => pointsAt(row).some((id) => archived.has(id))) };
+  }
+
+  /** The captures with a proposal among these that needs `rematchArchived`: one read for a whole list. */
+  async staleSessions(tx: Tx, rows: readonly Row[]): Promise<ReadonlySet<string>> {
+    return new Set((await this.archivedAmong(tx, rows)).stale.map((row) => row.sessionId));
+  }
+
+  /**
+   * Matches again the open proposals that point at, or offer, a product that has
+   * been archived since, so that it never stops an accept. A choice of that
+   * product is forgotten. With `ask` false no question is raised: one fitting
+   * product, else a new one. True: something was matched again.
+   */
+  async rematchArchived(tx: Tx, where: Prisma.ProposalWhereInput, options: { ask?: boolean } = {}): Promise<boolean> {
+    const rows = await tx.proposal.findMany({ where: { AND: [where, { status: { in: [...OPEN_STATUSES] } }] } });
+    const { archived, stale } = await this.archivedAmong(tx, rows);
+    for (const row of stale) {
+      if (!row.productId || !archived.has(row.productId)) continue;
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: { productId: null, editedFields: row.editedFields.filter((field) => field !== 'productId') },
+      });
+    }
+    if (stale.length) await this.run(tx, { id: { in: stale.map((row) => row.id) } }, options);
+    return stale.length > 0;
   }
 
   /**

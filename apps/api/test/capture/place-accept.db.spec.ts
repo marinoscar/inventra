@@ -10,6 +10,7 @@ import type { PlaceResult } from '../../src/domain/capture/place.map';
 import { CapturePlaceHandler } from '../../src/domain/capture/place.job';
 import { call, get, keep, made, picture, system, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
+import { hold } from './hold';
 
 const w = world();
 
@@ -50,7 +51,7 @@ const found: PlaceResult = {
 };
 
 beforeAll(async () => {
-  jobs = [CaptureIdentifyHandler, CapturePlaceHandler].map((handler) => jest.spyOn(handler.prototype, 'process').mockResolvedValue());
+  jobs = [CaptureIdentifyHandler, CapturePlaceHandler].map((handler) => hold(handler));
   photo = await keep(w, w.home, await picture(800, 600));
 });
 afterAll(() => jobs.forEach((job) => job.mockRestore()));

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { CAPTURE_PLACE_FEATURE_ID } from '../../platform/ai/capture-place.feature';
 import { CAPTURE_READY_EVENT } from '../../platform/notifications/capture-ready.notification';
 import { EvidenceService } from '../evidence/evidence.service';
+import { CAPTURE_PLACE_JOB } from './capture.job-types';
 import { askTwice, onAiJobError, usageOf } from './capture.ai';
 import { CaptureResults, type PendingCapture } from './capture.results';
 import type { CapturePurpose } from './capture.schemas';
@@ -17,8 +18,7 @@ import { toPlaceResult } from './place.map';
 import { PLACE_INSTRUCTIONS, placeInput } from './place.prompt';
 import { PLACE_SCHEMA_NAME, placeAnswerSchema } from './place.schema';
 
-/** The job type. Permanent once jobs of this type exist: never rename it. */
-export const CAPTURE_PLACE_JOB = 'capture.place';
+export { CAPTURE_PLACE_JOB };
 
 const payloadSchema = z.object({ sessionId: z.uuid(), orgId: z.uuid() });
 
@@ -30,6 +30,8 @@ export function enqueueLook(jobs: JobsService, tx: Prisma.TransactionClient, org
     reason: 'upload',
     subjectType: 'capture_session',
     subjectId: sessionId,
+    // A retry must get its own job, even while the one that failed is still finishing.
+    skipDedup: true,
     payload: { sessionId, orgId },
     orgId,
   });
@@ -65,10 +67,10 @@ export class CapturePlaceHandler implements JobHandler, OnModuleInit {
 
   async process(job: Job): Promise<void> {
     const { sessionId, orgId } = payloadSchema.parse(job.payload);
-    const capture = await this.results.pending(orgId, sessionId);
-    if (!capture) return;
     const fail = (code: string) => this.results.fail(orgId, sessionId, code);
     try {
+      const capture = await this.results.pending(orgId, sessionId);
+      if (!capture) return;
       await this.look(job, orgId, sessionId, capture);
     } catch (error) {
       await onAiJobError({ job, sessionId, error, fail, config: this.config, logger: this.logger, maxAttempts: this.profile.maxAttempts });

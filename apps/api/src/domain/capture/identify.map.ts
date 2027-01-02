@@ -128,6 +128,33 @@ export function questionFor(found: { name: string; categoryId: string | null; qu
   return null;
 }
 
+type Doubtful = Parameters<typeof questionFor>[0] & { editedFields: readonly string[] };
+
+/**
+ * The next doubt once one of `questionFor`'s questions is answered, in the order
+ * it asks them: category, sureness, count. Null for any other question (which
+ * product it is), and when nothing is left. `found` already holds the answer.
+ */
+export function followUpQuestion(answered: Question, found: Doubtful): Question | null {
+  const asked = answered.options.some((option) => option.values.categoryId)
+    ? 'category'
+    : answered.options.some((option) => option.values.quantity !== undefined)
+      ? 'count'
+      : answered.options[0]?.id === 'yes'
+        ? 'confidence'
+        : null;
+  if (asked === null || asked === 'count') return null;
+  // Somebody who named it, or said yes, is sure of what it is; one who counted, of how many.
+  const sure = asked === 'confidence' || found.editedFields.includes('name');
+  return questionFor({
+    ...found,
+    // "Something else" may leave it without a category: that was answered, not asked again.
+    categoryId: found.categoryId ?? 'general',
+    confidence: sure ? 1 : found.confidence,
+    countIsCertain: found.countIsCertain || found.editedFields.includes('quantity'),
+  });
+}
+
 function toProposal(found: IdentifiedObject, photoIds: readonly string[]): NewProposal | null {
   const name = cut(found.name, 200);
   if (!name) return null;

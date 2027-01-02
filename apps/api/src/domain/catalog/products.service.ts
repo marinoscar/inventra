@@ -231,9 +231,9 @@ export class ProductsService {
     }));
   }
 
-  /** Id, name and archive state of these products, for another context's screens. */
+  /** Id, name, category and archive state of these products, for another context's screens. */
   brief(tx: Prisma.TransactionClient, ids: readonly string[]) {
-    return tx.product.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, archivedAt: true } });
+    return tx.product.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, categoryId: true, archivedAt: true } });
   }
 
   private async find(tx: Prisma.TransactionClient, id: string): Promise<ProductView> {

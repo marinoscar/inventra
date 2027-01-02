@@ -175,6 +175,11 @@ export class AssetsService {
     return rows.map((row) => view(row, places));
   }
 
+  /** How many of a product's assets are in use (not archived). */
+  countLive(tx: Prisma.TransactionClient, productId: string): Promise<number> {
+    return tx.asset.count({ where: { productId, archivedAt: null } });
+  }
+
   /** What each of these places holds, archived assets included: they still point at it. */
   async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await tx.asset.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] } }, _count: { _all: true } });

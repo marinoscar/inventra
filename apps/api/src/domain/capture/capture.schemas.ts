@@ -146,8 +146,11 @@ export const acceptPlaceSchema = z
     message: 'Give existingPlaceId, or propertyId, name and kind',
   });
 
+export const labelPhotoSchema = z.strictObject({ evidenceId: id });
+
 export const listCapturesQuerySchema = z.object({
-  status: z.enum(CAPTURE_STATUSES).optional(),
+  /** `open`: still waiting for the system or a person. */
+  status: z.enum([...CAPTURE_STATUSES, 'open']).optional(),
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -177,6 +180,7 @@ export type CreateCaptureInput = z.infer<typeof createCaptureSchema>;
 export type UpdateCaptureInput = z.infer<typeof updateCaptureSchema>;
 export type ListCapturesQuery = z.infer<typeof listCapturesQuerySchema>;
 export type UpdateProposalInput = z.infer<typeof updateProposalSchema>;
+export type LabelPhotoInput = z.infer<typeof labelPhotoSchema>;
 export type AcceptInput = z.infer<typeof acceptSchema>;
 export type AcceptPlaceInput = z.infer<typeof acceptPlaceSchema>;
 export type Question = z.infer<typeof questionSchema>;
@@ -186,6 +190,7 @@ export class CreateCaptureDto extends createZodDto(createCaptureSchema) {}
 export class UpdateCaptureDto extends createZodDto(updateCaptureSchema) {}
 export class ListCapturesQueryDto extends createZodDto(listCapturesQuerySchema) {}
 export class UpdateProposalDto extends createZodDto(updateProposalSchema) {}
+export class LabelPhotoDto extends createZodDto(labelPhotoSchema) {}
 export class AcceptDto extends createZodDto(acceptSchema) {}
 export class AcceptPlaceDto extends createZodDto(acceptPlaceSchema) {}
 
@@ -260,6 +265,8 @@ export const proposalViewSchema = z.object({
   productId: z.uuid().nullable(),
   product: z.object({ id: z.uuid(), name: z.string(), held: z.number(), archived: z.boolean() }).nullable(),
   question: questionSchema.nullable(),
+  /** A label photo being read, or that could not be. */
+  labelReading: z.enum(['reading', 'failed']).nullable(),
   /** The fields a person changed; `attributes.<key>` for one attribute. */
   editedFields: z.array(z.string()),
   accepted: z
@@ -289,7 +296,14 @@ export const captureViewSchema = z.object({
   costUsd: z.number().nullable(),
   createdAt: timestamp,
   finishedAt: timestamp.nullable(),
-  photos: z.array(z.object({ id: z.uuid(), evidenceId: z.uuid(), position: z.number().int(), picture: pictureViewSchema.nullable() })),
+  photos: z.array(z.object({
+      id: z.uuid(),
+      evidenceId: z.uuid(),
+      position: z.number().int(),
+      /** A close photo of one proposal's label. */
+      isLabel: z.boolean(),
+      picture: pictureViewSchema.nullable(),
+    })),
   proposals: z.array(proposalViewSchema),
   accepts: z.array(
     z.object({

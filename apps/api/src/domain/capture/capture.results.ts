@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDate } from '../catalog/catalog.scope';
 import { CaptureMatching } from './capture.matching';
-import { lockSession } from './capture.scope';
+import { LIMITS, lockSession } from './capture.scope';
 import { MAX_PROPOSALS, newProposalSchema, type NewProposal } from './capture.schemas';
 import type { PlaceResult } from './place.map';
 
@@ -37,7 +37,10 @@ export class CaptureResults {
     return this.prisma.runInOrg(orgId, (tx) =>
       tx.captureSession.findFirst({
         where: { id: sessionId, status: 'processing' },
-        select: { userId: true, photos: { select: { id: true, evidenceId: true }, orderBy: { position: 'asc' } } },
+        select: {
+          userId: true,
+          photos: { where: { isLabel: false }, select: { id: true, evidenceId: true }, orderBy: { position: 'asc' } },
+        },
       }),
     );
   }
@@ -109,6 +112,6 @@ export class CaptureResults {
       if (count === 0) return false;
       await write?.(tx);
       return true;
-    });
+    }, LIMITS);
   }
 }

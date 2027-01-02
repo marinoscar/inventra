@@ -10,6 +10,7 @@ import { PlacesService } from '../places/places.service';
 import { stockError } from '../stock/stock.errors';
 import { captureError, captureNotFound } from './capture.errors';
 import { CaptureReader } from './capture.reader';
+import { CaptureRecovery } from './capture.recovery';
 import { LIMITS, lockAcceptKey, lockSession } from './capture.scope';
 import type { AcceptPlaceInput, AcceptedPlace } from './capture.schemas';
 import { namesake } from './place.map';
@@ -31,6 +32,7 @@ export class PlaceAcceptService {
     private readonly places: PlacesService,
     private readonly evidence: EvidenceService,
     private readonly reader: CaptureReader,
+    private readonly recovery: CaptureRecovery,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptPlaceInput, key: string) {
@@ -46,9 +48,14 @@ export class PlaceAcceptService {
           return { id: first.id, ...(first.result as unknown as AcceptedPlace) };
         }
         await lockSession(tx, sessionId);
+        await this.recovery.failAbandonedCapture(tx, sessionId);
         const session = await tx.captureSession.findUnique({
           where: { id: sessionId },
-          select: { purpose: true, status: true, photos: { select: { evidenceId: true }, orderBy: { position: 'asc' } } },
+          select: {
+            purpose: true,
+            status: true,
+            photos: { where: { isLabel: false }, select: { evidenceId: true }, orderBy: { position: 'asc' } },
+          },
         });
         if (!session) throw captureNotFound();
         if (session.purpose !== 'place' || (session.status !== 'ready' && session.status !== 'failed')) {

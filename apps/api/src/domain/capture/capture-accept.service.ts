@@ -14,6 +14,8 @@ import { LotsService } from '../stock/lots.service';
 import { MovementsService } from '../stock/movements.service';
 import { stockError } from '../stock/stock.errors';
 import { acceptNotFound, captureError, proposalNotFound, transition } from './capture.errors';
+import { CaptureMatching } from './capture.matching';
+import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
 import { LIMITS, lockAcceptKey, lockSession, settleSession } from './capture.scope';
 import { MAX_PROPOSALS, type AcceptInput, type AcceptedItem } from './capture.schemas';
@@ -54,6 +56,8 @@ export class CaptureAcceptService {
     private readonly movements: MovementsService,
     private readonly evidence: EvidenceService,
     private readonly reader: CaptureReader,
+    private readonly matching: CaptureMatching,
+    private readonly known: CaptureProducts,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptInput, key: string) {
@@ -69,6 +73,8 @@ export class CaptureAcceptService {
           return { id: first.id, items: first.result as unknown as AcceptedItem[] };
         }
         await lockSession(tx, sessionId);
+        // A product archived since the screen was read stops nothing: that row is matched again.
+        await this.matching.rematchArchived(tx, { id: { in: input.proposalIds }, sessionId }, { ask: false });
         const found = await tx.proposal.findMany({
           where: { id: { in: input.proposalIds }, sessionId },
           include: { photo: { select: { evidenceId: true } } },
@@ -88,14 +94,17 @@ export class CaptureAcceptService {
           data: { orgId, sessionId, idempotencyKey: key, requestHash },
           select: { id: true },
         });
+        const known = await this.known.read(tx, found.flatMap((proposal) => proposal.productId ?? []));
         const items: AcceptedItem[] = [];
         for (const proposal of found) {
-          const item = await this.add(principal, tx, acceptId, proposal, placeOf(proposal));
+          const product = proposal.productId ? known.get(proposal.productId) : undefined;
+          const item = await this.add(principal, tx, acceptId, proposal, placeOf(proposal), trackAsOf(proposal, product));
           items.push(item);
           await tx.proposal.update({
             where: { id: proposal.id },
             data: {
               status: 'accepted',
+              labelReading: null,
               acceptId,
               acceptedProductId: item.productId,
               acceptedLotId: item.lotId,
@@ -164,10 +173,16 @@ export class CaptureAcceptService {
   }
 
   /** One proposal into one product (new or known) with its stock or assets, and the photo as evidence. */
-  private async add(principal: Principal, tx: Tx, acceptId: string, proposal: Proposal, placeId: string | null): Promise<AcceptedItem> {
+  private async add(
+    principal: Principal,
+    tx: Tx,
+    acceptId: string,
+    proposal: Proposal,
+    placeId: string | null,
+    kind: 'stock' | 'asset',
+  ): Promise<AcceptedItem> {
     const suggested = untouched(proposal);
     const quantity = proposal.quantity.toNumber();
-    const kind = trackAsOf(proposal);
     if (kind === 'asset' && !(Number.isInteger(quantity) && quantity <= MAX_PROPOSALS)) {
       throw captureError('CAPTURE_ASSET_QUANTITY', { proposalId: proposal.id });
     }
@@ -215,10 +230,18 @@ export class CaptureAcceptService {
       }
     }
 
-    if (proposal.photo) {
-      const region = (proposal.box as { x: number; y: number; w: number; h: number } | null) ?? undefined;
+    // What it was seen in, then the photo of its label.
+    const label = proposal.labelPhotoId
+      ? await tx.capturePhoto.findUnique({ where: { id: proposal.labelPhotoId }, select: { evidenceId: true } })
+      : null;
+    const region = (proposal.box as { x: number; y: number; w: number; h: number } | null) ?? undefined;
+    const proofs = [
+      ...(proposal.photo ? [{ evidenceId: proposal.photo.evidenceId, region }] : []),
+      ...(label ? [{ evidenceId: label.evidenceId, region: undefined }] : []),
+    ];
+    for (const proof of proofs) {
       const link = (target: { productId: string } | { assetId: string } | { movementId: string }) =>
-        this.evidence.addLink(principal, proposal.photo!.evidenceId, { ...target, region }, tx);
+        this.evidence.addLink(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
       if (kind === 'stock' || createdProduct) await link({ productId });
       for (const assetId of assetIds) await link({ assetId });
       if (movementId) await link({ movementId });

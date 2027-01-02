@@ -70,21 +70,44 @@ function words(name: string): Set<string> {
 
 const numbers = (set: ReadonlySet<string>) => [...set].filter((word) => /^\d/.test(word)).sort().join(' ');
 
-function alike(a: string, b: string): number {
-  const left = words(a);
-  const right = words(b);
-  if (left.size === 0 || right.size === 0) return 0;
+interface Named {
+  words: Set<string>;
+  numbers: string;
+}
+
+/**
+ * The words of each name of a thing, worked out once: the same products are
+ * compared with every proposal. A thing given here is not changed afterwards.
+ */
+const known = new WeakMap<object, Named[]>();
+
+function namesOf(thing: Pick<MatchSubject, 'name' | 'alsoCalled'>): Named[] {
+  let names = known.get(thing);
+  if (!names) {
+    names = [thing.name, ...(thing.alsoCalled ?? [])].map((name) => {
+      const found = words(name);
+      return { words: found, numbers: numbers(found) };
+    });
+    known.set(thing, names);
+  }
+  return names;
+}
+
+function alike(left: Named, right: Named): number {
+  if (left.words.size === 0 || right.words.size === 0) return 0;
   // "M4 screws" and "M6 screws" share most words and are not the same thing.
-  const [mine, theirs] = [numbers(left), numbers(right)];
-  if (mine && theirs && mine !== theirs) return 0;
-  const shared = [...left].filter((word) => right.has(word)).length;
-  return (2 * shared) / (left.size + right.size);
+  if (left.numbers && right.numbers && left.numbers !== right.numbers) return 0;
+  let shared = 0;
+  for (const word of left.words) if (right.words.has(word)) shared += 1;
+  return (2 * shared) / (left.words.size + right.words.size);
 }
 
 /** The best likeness over the names and other names of both. */
 export function similarity(a: Pick<MatchSubject, 'name' | 'alsoCalled'>, b: Pick<MatchSubject, 'name' | 'alsoCalled'>): number {
-  const theirs = [b.name, ...(b.alsoCalled ?? [])];
-  return Math.max(...[a.name, ...(a.alsoCalled ?? [])].flatMap((mine) => theirs.map((other) => alike(mine, other))));
+  let best = 0;
+  const theirs = namesOf(b);
+  for (const mine of namesOf(a)) for (const other of theirs) best = Math.max(best, alike(mine, other));
+  return best;
 }
 
 /** A digit code of any width (UPC-A is EAN-13 with a 0 in front) in one form. */

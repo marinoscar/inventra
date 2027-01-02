@@ -87,6 +87,11 @@ export class LotsService {
     return sum._sum.quantity ?? new Prisma.Decimal(0);
   }
 
+  /** Whether the product was ever kept as stock: emptied lots count. */
+  async hasLots(tx: Prisma.TransactionClient, productId: string): Promise<boolean> {
+    return (await tx.stockLot.count({ where: { productId }, take: 1 })) > 0;
+  }
+
   /** Lots that still hold something. An emptied lot is history, not a thing in a place. */
   async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await tx.stockLot.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] }, quantity: { gt: 0 } }, _count: { _all: true } });
