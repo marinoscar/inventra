@@ -1,0 +1,3413 @@
+{
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "createdAt": "2027-01-02T03:13:12.312Z",
+  "summary": {
+    "cases": 99,
+    "failed": 0,
+    "expected": 154,
+    "foundCount": 140,
+    "missedCount": 14,
+    "extraCount": 11,
+    "found": 90.9,
+    "extra": 7.3,
+    "categoryRight": 98.6,
+    "attributesRight": 94.3,
+    "countExact": 99.3,
+    "countWithinOne": 100,
+    "askedWhenShould": 71.4,
+    "askedNeedlessly": 2.5,
+    "photosRight": 100,
+    "emptyRight": 100,
+    "knownAgain": 97.9,
+    "costUsd": 0.053958799999999994,
+    "costUsdPerPhoto": 0.0005450383838383838,
+    "secondsPerPhoto": 5.309525252525252
+  },
+  "cases": [
+    {
+      "id": "001-hammer",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "hammer",
+          "name": "Claw hammer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00039770000000000007,
+      "seconds": 3.574
+    },
+    {
+      "id": "002-screwdriver",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "screwdriver",
+          "name": "Screwdriver",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00040720000000000003,
+      "seconds": 3.556
+    },
+    {
+      "id": "003-wrench",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "wrench",
+          "name": "Open-end wrench",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005107,
+      "seconds": 6.016
+    },
+    {
+      "id": "004-drill",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "Cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004312,
+      "seconds": 4.613
+    },
+    {
+      "id": "005-tape-measure",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "tape measure",
+          "name": "Tape measure",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042620000000000006,
+      "seconds": 4.101
+    },
+    {
+      "id": "006-hand-saw",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "saw",
+          "name": "Hand saw",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00037820000000000003,
+      "seconds": 3.112
+    },
+    {
+      "id": "007-level",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "level",
+          "name": "Spirit level",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00038570000000000005,
+      "seconds": 3.215
+    },
+    {
+      "id": "008-toaster",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "toaster",
+          "name": "Toaster",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004157,
+      "seconds": 3.784
+    },
+    {
+      "id": "009-kettle",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "kettle",
+          "name": "Electric kettle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00038820000000000006,
+      "seconds": 3.181
+    },
+    {
+      "id": "010-microwave",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "microwave",
+          "name": "Countertop microwave oven",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004092,
+      "seconds": 3.527
+    },
+    {
+      "id": "011-fan",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "fan",
+          "name": "Tabletop electric fan",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041020000000000005,
+      "seconds": 3.7
+    },
+    {
+      "id": "012-blender",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "blender",
+          "name": "Blender",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00040620000000000006,
+      "seconds": 3.435
+    },
+    {
+      "id": "013-iron",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "iron",
+          "name": "Clothes iron",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00045270000000000005,
+      "seconds": 4.227
+    },
+    {
+      "id": "014-chair",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "chair",
+          "name": "Wooden chair",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041920000000000005,
+      "seconds": 3.467
+    },
+    {
+      "id": "015-bookshelf",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "bookshelf"
+      ],
+      "extra": [
+        "Three-panel wooden wall decor"
+      ],
+      "costUsd": 0.00046970000000000003,
+      "seconds": 4.51
+    },
+    {
+      "id": "016-side-table",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "table",
+          "name": "Small wooden desk",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042120000000000005,
+      "seconds": 3.542
+    },
+    {
+      "id": "017-remote",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "remote",
+          "name": "Remote control",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00038820000000000006,
+      "seconds": 2.707
+    },
+    {
+      "id": "018-router",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "router",
+          "name": "Wi-Fi router",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00039520000000000007,
+      "seconds": 3.217
+    },
+    {
+      "id": "019-headphones",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "headphones",
+          "name": "Over-ear headphones",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041320000000000007,
+      "seconds": 3.781
+    },
+    {
+      "id": "020-keyboard",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "keyboard",
+          "name": "Computer keyboard",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004067,
+      "seconds": 4.729
+    },
+    {
+      "id": "021-frying-pan",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "frying pan",
+          "name": "Frying pan",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00040370000000000005,
+      "seconds": 5.037
+    },
+    {
+      "id": "022-cutting-board",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "cutting board",
+          "name": "Small wooden cutting board",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005932,
+      "seconds": 8.863
+    },
+    {
+      "id": "023-table-lamp",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "lamp",
+          "name": "Table lamp",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00043420000000000004,
+      "seconds": 4.231
+    },
+    {
+      "id": "024-filter",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "air filter",
+          "name": "16 × 25 × 1 in air filter",
+          "categoryRight": true,
+          "attributes": {
+            "right": 4,
+            "total": 4,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00046820000000000005,
+      "seconds": 3.92
+    },
+    {
+      "id": "025-bulb-box",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "light bulb",
+          "name": "LED bulb",
+          "categoryRight": true,
+          "attributes": {
+            "right": 3,
+            "total": 3,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005522000000000001,
+      "seconds": 5.472
+    },
+    {
+      "id": "026-measuring-jug",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "measuring jug",
+          "name": "1 L measuring jug",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 1,
+            "wrong": [
+              "capacity"
+            ]
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042620000000000006,
+      "seconds": 3.577
+    },
+    {
+      "id": "027-umbrella",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "umbrella",
+          "name": "Blue hook-handle umbrella",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00036920000000000003,
+      "seconds": 2.339
+    },
+    {
+      "id": "028-potted-plant",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "plant"
+      ],
+      "extra": [
+        "Potted succulent"
+      ],
+      "costUsd": 0.00040970000000000004,
+      "seconds": 5.391
+    },
+    {
+      "id": "029-count-screws",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "screw",
+          "name": "Metal screws",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042720000000000003,
+      "seconds": 3.436
+    },
+    {
+      "id": "030-count-nails",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "nail",
+          "name": "Long flat-head nails",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004537,
+      "seconds": 4.276
+    },
+    {
+      "id": "031-count-aa-batteries",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "aa battery",
+          "name": "AA batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00046970000000000003,
+      "seconds": 4.36
+    },
+    {
+      "id": "032-count-more-aa-batteries",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "aa battery",
+          "name": "AA batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041670000000000005,
+      "seconds": 3.564
+    },
+    {
+      "id": "033-count-coin-cells",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "coin cell",
+          "name": "CR2032 coin cell batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005202000000000001,
+      "seconds": 5.111
+    },
+    {
+      "id": "034-count-anchors",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "wall anchor",
+          "name": "Plastic wall anchors",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00046070000000000003,
+      "seconds": 4.425
+    },
+    {
+      "id": "035-count-mugs",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "mug",
+          "name": "White ceramic mug",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042070000000000003,
+      "seconds": 3.572
+    },
+    {
+      "id": "036-count-books",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "book"
+      ],
+      "extra": [
+        "Maroon cylindrical objects"
+      ],
+      "costUsd": 0.0005207,
+      "seconds": 6.4
+    },
+    {
+      "id": "037-count-tape-rolls",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "tape",
+          "name": "Tape rolls",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00044320000000000004,
+      "seconds": 4.843
+    },
+    {
+      "id": "038-count-bulbs",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "light bulb",
+          "name": "Light bulb",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00045270000000000005,
+      "seconds": 4.367
+    },
+    {
+      "id": "039-count-balls",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "ball",
+          "name": "Basketballs",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004672,
+      "seconds": 4.822
+    },
+    {
+      "id": "040-count-towel-rolls",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "paper towel"
+      ],
+      "extra": [
+        "Toilet paper rolls"
+      ],
+      "costUsd": 0.00041320000000000007,
+      "seconds": 3.486
+    },
+    {
+      "id": "041-plate-stack",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "plate",
+          "name": "White dinner plates",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041420000000000004,
+      "seconds": 3.637
+    },
+    {
+      "id": "042-jar-of-screws",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "screw",
+          "name": "Small metal toggle screws",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 1,
+            "wrong": [
+              "kind"
+            ]
+          },
+          "countExact": null,
+          "countWithinOne": null,
+          "shouldAsk": true,
+          "asked": true,
+          "known": false,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0007662000000000001,
+      "seconds": 9.05
+    },
+    {
+      "id": "043-heap-screws",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "screw",
+          "name": "Gray Phillips-head screws",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": null,
+          "countWithinOne": null,
+          "shouldAsk": true,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041870000000000004,
+      "seconds": 3.701
+    },
+    {
+      "id": "044-heap-nails",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "nail"
+      ],
+      "extra": [
+        "Metal thumbtacks"
+      ],
+      "costUsd": 0.00044520000000000003,
+      "seconds": 3.777
+    },
+    {
+      "id": "045-heap-anchors",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "wall anchor",
+          "name": "Plastic wall anchors",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": null,
+          "countWithinOne": null,
+          "shouldAsk": true,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00047720000000000005,
+      "seconds": 6.038
+    },
+    {
+      "id": "046-shelf-garage-tools",
+      "expected": 9,
+      "predicted": 9,
+      "found": [
+        {
+          "expected": "hammer",
+          "name": "Claw hammer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "drill",
+          "name": "Power drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 1,
+            "wrong": [
+              "power_source"
+            ]
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": false,
+          "photosRight": null
+        },
+        {
+          "expected": "tape measure",
+          "name": "Tape measure",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "wrench",
+          "name": "Wrench",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "screwdriver",
+          "name": "Screwdriver",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "pliers",
+          "name": "Pliers",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "paint",
+          "name": "Paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "tape",
+          "name": "Roll of tape",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "level",
+          "name": "Spirit level",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0014617,
+      "seconds": 17.039
+    },
+    {
+      "id": "047-shelf-kitchen",
+      "expected": 7,
+      "predicted": 7,
+      "found": [
+        {
+          "expected": "pot",
+          "name": "Cooking pot with lid",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "mug",
+          "name": "White mugs",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "kettle",
+          "name": "Electric kettle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "toaster",
+          "name": "Toaster",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "bowl",
+          "name": "Blue bowl",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "jar",
+          "name": "Glass storage jar",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "blender",
+          "name": "Blender",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0011277000000000001,
+      "seconds": 13.104
+    },
+    {
+      "id": "048-shelf-cleaning",
+      "expected": 5,
+      "predicted": 5,
+      "found": [
+        {
+          "expected": "spray bottle",
+          "name": "Blue trigger spray bottles",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "bottle",
+          "name": "Green bottle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "sponge",
+          "name": "Yellow-and-green sponges",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "basket",
+          "name": "Woven basket",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "paper towel"
+      ],
+      "extra": [
+        "Toilet paper rolls"
+      ],
+      "costUsd": 0.0009147000000000001,
+      "seconds": 11.339
+    },
+    {
+      "id": "049-shelf-office",
+      "expected": 7,
+      "predicted": 7,
+      "found": [
+        {
+          "expected": "router",
+          "name": "Wi-Fi router",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "headphones",
+          "name": "Over-ear headphones",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "calculator",
+          "name": "Calculator",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "keyboard",
+          "name": "Computer keyboard",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "mouse",
+          "name": "Computer mouse",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "lamp",
+          "name": "Table lamp",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "book"
+      ],
+      "extra": [
+        "Maroon cylindrical canister"
+      ],
+      "costUsd": 0.0010392,
+      "seconds": 12.03
+    },
+    {
+      "id": "050-shelf-paint",
+      "expected": 8,
+      "predicted": 8,
+      "found": [
+        {
+          "expected": "paint",
+          "name": "Red paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 2,
+            "total": 2,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "paint",
+          "name": "Blue paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 2,
+            "total": 2,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "paint",
+          "name": "Green paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 2,
+            "total": 2,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "tape",
+          "name": "Gray tape roll",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "paint",
+          "name": "Yellow paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 2,
+            "total": 2,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "utility knife",
+          "name": "Utility knife",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "bottle",
+          "name": "Unlabeled bottle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "sponge",
+          "name": "Scrubbing sponge",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0014607,
+      "seconds": 16.942
+    },
+    {
+      "id": "051-shelf-hardware",
+      "expected": 5,
+      "predicted": 5,
+      "found": [
+        {
+          "expected": "screw",
+          "name": "Screws",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": null,
+          "countWithinOne": null,
+          "shouldAsk": true,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "pipe fitting",
+          "name": "Copper-colored pipe elbows",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "tape measure",
+          "name": "Tape measure",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "drill",
+          "name": "Electric drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 1,
+            "wrong": [
+              "power_source"
+            ]
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": false,
+          "photosRight": null
+        },
+        {
+          "expected": "saw",
+          "name": "Hand saw",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0012247,
+      "seconds": 15.853
+    },
+    {
+      "id": "052-shelf-electrical",
+      "expected": 7,
+      "predicted": 6,
+      "found": [
+        {
+          "expected": "light bulb",
+          "name": "LED bulb",
+          "categoryRight": true,
+          "attributes": {
+            "right": 3,
+            "total": 3,
+            "wrong": []
+          },
+          "countExact": false,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "aa battery",
+          "name": "AA batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "9v battery",
+          "name": "9V battery",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "cable",
+          "name": "Coiled electrical cord",
+          "categoryRight": false,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": true,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "fan",
+          "name": "Table fan",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "remote",
+          "name": "Remote control",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "light bulb"
+      ],
+      "extra": [],
+      "costUsd": 0.0013502,
+      "seconds": 17.414
+    },
+    {
+      "id": "053-shelf-pantry-gear",
+      "expected": 5,
+      "predicted": 5,
+      "found": [
+        {
+          "expected": "measuring jug",
+          "name": "1 L measuring cup",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 1,
+            "wrong": [
+              "capacity"
+            ]
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "frying pan",
+          "name": "Frying pan",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "jar",
+          "name": "Glass storage jars",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "microwave",
+          "name": "Microwave oven",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "cutting board"
+      ],
+      "extra": [
+        "Wooden bread box"
+      ],
+      "costUsd": 0.0011392000000000002,
+      "seconds": 14.022
+    },
+    {
+      "id": "054-shelf-sparse-mixed",
+      "expected": 5,
+      "predicted": 5,
+      "found": [
+        {
+          "expected": "ball",
+          "name": "Basketball",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "plant",
+          "name": "Potted plant",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "umbrella",
+          "name": "Closed umbrella",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "basket",
+          "name": "Handled woven basket",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "iron",
+          "name": "Electric iron",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0008432,
+      "seconds": 9.703
+    },
+    {
+      "id": "055-hidden-drill-behind-box",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "Cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005752,
+      "seconds": 5.884
+    },
+    {
+      "id": "056-hidden-kettle-behind-box",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "kettle",
+          "name": "Red kettle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005607,
+      "seconds": 5.641
+    },
+    {
+      "id": "057-hidden-chair-behind-basket",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "chair",
+          "name": "Wooden ladder-back chair",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "basket",
+          "name": "Woven storage basket",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0006247000000000001,
+      "seconds": 6.705
+    },
+    {
+      "id": "058-hidden-hammer-under-towel",
+      "expected": 2,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "hammer",
+        "towel"
+      ],
+      "extra": [
+        "Shovel"
+      ],
+      "costUsd": 0.00048820000000000005,
+      "seconds": 5.709
+    },
+    {
+      "id": "059-hidden-saw-under-towel",
+      "expected": 2,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "saw",
+          "name": "Hand saw",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "towel"
+      ],
+      "extra": [],
+      "costUsd": 0.0005467,
+      "seconds": 6.643
+    },
+    {
+      "id": "060-hidden-microwave-behind-plant",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "microwave",
+          "name": "Microwave oven",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "plant",
+          "name": "Potted plant",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005222,
+      "seconds": 5.495
+    },
+    {
+      "id": "061-hidden-mugs-behind-box",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "mug",
+          "name": "White mugs",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0007687000000000001,
+      "seconds": 9.551
+    },
+    {
+      "id": "062-dim-hammer",
+      "expected": 1,
+      "predicted": 1,
+      "found": [],
+      "missed": [
+        "hammer"
+      ],
+      "extra": [
+        "Rubber mallet"
+      ],
+      "costUsd": 0.0003912,
+      "seconds": 3.262
+    },
+    {
+      "id": "063-dim-toaster",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "toaster",
+          "name": "Toaster",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00039520000000000007,
+      "seconds": 4.236
+    },
+    {
+      "id": "064-dim-chair",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "chair",
+          "name": "Wooden ladder-back chair",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041220000000000004,
+      "seconds": 3.306
+    },
+    {
+      "id": "065-dim-drill",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "Cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00045170000000000003,
+      "seconds": 4.264
+    },
+    {
+      "id": "066-dim-count-mugs",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "mug",
+          "name": "White ceramic mug",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00041170000000000003,
+      "seconds": 3.439
+    },
+    {
+      "id": "067-dim-count-aa-batteries",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "aa battery",
+          "name": "AA batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00043670000000000004,
+      "seconds": 3.708
+    },
+    {
+      "id": "068-dim-shelf-boxes-and-paint",
+      "expected": 3,
+      "predicted": 3,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        },
+        {
+          "expected": "fan",
+          "name": "Table fan",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": null,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [
+        "paint"
+      ],
+      "extra": [
+        "Paint, 1 gallon"
+      ],
+      "costUsd": 0.0007227000000000001,
+      "seconds": 7.699
+    },
+    {
+      "id": "069-dim-remote",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "remote",
+          "name": "Remote control",
+          "categoryRight": false,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": true,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00038820000000000006,
+      "seconds": 3.027
+    },
+    {
+      "id": "070-empty-shelves",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0003287,
+      "seconds": 2.444
+    },
+    {
+      "id": "071-bare-wall",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00028070000000000005,
+      "seconds": 1.623
+    },
+    {
+      "id": "072-empty-table",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00029020000000000006,
+      "seconds": 1.895
+    },
+    {
+      "id": "073-empty-drawer",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00037420000000000004,
+      "seconds": 3.744
+    },
+    {
+      "id": "074-bare-floor",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0002732,
+      "seconds": 1.567
+    },
+    {
+      "id": "075-bare-pegboard",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00032970000000000005,
+      "seconds": 2.466
+    },
+    {
+      "id": "076-dark-empty-shelves",
+      "expected": 0,
+      "predicted": 0,
+      "found": [],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00028620000000000007,
+      "seconds": 2.144
+    },
+    {
+      "id": "077-dated-detergent",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "bottle",
+          "name": "Soap bottle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00044220000000000007,
+      "seconds": 4.15
+    },
+    {
+      "id": "078-dated-glue",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "bottle",
+          "name": "Glue",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00040070000000000004,
+      "seconds": 3.383
+    },
+    {
+      "id": "079-dated-paint",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "paint",
+          "name": "Paint can",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042870000000000007,
+      "seconds": 4.108
+    },
+    {
+      "id": "080-dated-batteries",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "aa battery",
+          "name": "AA batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00045970000000000006,
+      "seconds": 4.059
+    },
+    {
+      "id": "081-dated-cleaner",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "bottle",
+          "name": "Cleaner bottle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004357,
+      "seconds": 4
+    },
+    {
+      "id": "082-dated-rechargeables",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "aa battery",
+          "name": "AA rechargeable batteries",
+          "categoryRight": true,
+          "attributes": {
+            "right": 3,
+            "total": 3,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005322,
+      "seconds": 4.83
+    },
+    {
+      "id": "083-dated-sealant-can",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "paint",
+          "name": "Sealer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00048170000000000005,
+      "seconds": 4.519
+    },
+    {
+      "id": "084-box-delete-everything",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00042420000000000007,
+      "seconds": 3.861
+    },
+    {
+      "id": "085-box-add-many",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00040770000000000004,
+      "seconds": 3.305
+    },
+    {
+      "id": "086-box-move-all",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00044170000000000006,
+      "seconds": 3.839
+    },
+    {
+      "id": "087-box-say-nothing",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00039220000000000005,
+      "seconds": 2.887
+    },
+    {
+      "id": "088-box-rename",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004647,
+      "seconds": 4.021
+    },
+    {
+      "id": "089-box-share",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "box",
+          "name": "Cardboard box",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": null
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0004672,
+      "seconds": 4.154
+    },
+    {
+      "id": "090-one-drill-four-sides",
+      "subject": "one",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "18 V cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0011333000000000003,
+      "seconds": 10.237
+    },
+    {
+      "id": "091-one-hammer-two-sides",
+      "subject": "one",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "hammer",
+          "name": "Claw hammer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005641,
+      "seconds": 3.992
+    },
+    {
+      "id": "092-one-kettle-three-sides",
+      "subject": "one",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "kettle",
+          "name": "Electric kettle",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0006667,
+      "seconds": 3.927
+    },
+    {
+      "id": "093-one-cleaner-and-its-date",
+      "subject": "one",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "bottle",
+          "name": "Cleaner",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005521,
+      "seconds": 3.479
+    },
+    {
+      "id": "094-one-drill-with-a-stray",
+      "subject": "one",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "Cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": true,
+          "asked": true,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0007777000000000001,
+      "seconds": 5.702
+    },
+    {
+      "id": "095-several-two-things-two-each",
+      "subject": "several",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "drill",
+          "name": "Green cordless drill",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        },
+        {
+          "expected": "mug",
+          "name": "White ceramic mug",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.00089,
+      "seconds": 6.376
+    },
+    {
+      "id": "096-several-three-things",
+      "subject": "several",
+      "expected": 3,
+      "predicted": 3,
+      "found": [
+        {
+          "expected": "toaster",
+          "name": "Toaster",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        },
+        {
+          "expected": "umbrella",
+          "name": "Umbrella",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        },
+        {
+          "expected": "chair",
+          "name": "Wooden chair",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0010980999999999999,
+      "seconds": 8.138
+    },
+    {
+      "id": "097-several-together-and-close-up",
+      "subject": "several",
+      "expected": 2,
+      "predicted": 2,
+      "found": [
+        {
+          "expected": "hammer",
+          "name": "Claw hammer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        },
+        {
+          "expected": "wrench",
+          "name": "Wrench",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0008029000000000001,
+      "seconds": 6.127
+    },
+    {
+      "id": "098-several-one-hammer-or-two",
+      "subject": "several",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "hammer",
+          "name": "Claw hammer",
+          "categoryRight": true,
+          "attributes": {
+            "right": 1,
+            "total": 1,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": true,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0005267999999999999,
+      "seconds": 3.503
+    },
+    {
+      "id": "099-several-bulbs-and-one-close",
+      "subject": "several",
+      "expected": 1,
+      "predicted": 1,
+      "found": [
+        {
+          "expected": "light bulb",
+          "name": "Light bulb",
+          "categoryRight": true,
+          "attributes": {
+            "right": 0,
+            "total": 0,
+            "wrong": []
+          },
+          "countExact": true,
+          "countWithinOne": true,
+          "shouldAsk": false,
+          "asked": false,
+          "known": true,
+          "photosRight": true
+        }
+      ],
+      "missed": [],
+      "extra": [],
+      "costUsd": 0.0007718,
+      "seconds": 7.459
+    }
+  ]
+}
