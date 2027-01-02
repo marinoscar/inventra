@@ -132,7 +132,7 @@ export class ConversationsService {
         client: this.ai.forUser(principal.userId, { orgId: principal.activeOrgId, feature: ASK_FEATURE_ID }),
         tools: this.tools.defined(principal, { via: 'ask', message: { id: userMessageId, text: input.text }, attachments: files }),
         instructions: instructions(today, files.length),
-        input: [...history, { type: 'message', role: 'user', content: [{ type: 'text', text: input.text }] }],
+        input: [...history, { type: 'message', role: 'user', content: [{ type: 'text', text: input.text || '(No words, only files.)' }] }],
         costLimitUsd,
         pricing: this.pricing,
         signal: AbortSignal.any([signal, stop.signal]),
@@ -173,7 +173,7 @@ export class ConversationsService {
       return await inHousehold(this.prisma, principal, async (tx, orgId) => {
         const found = await tx.conversation.findUnique({ where: { id: conversationId }, select: { userId: true } });
         if (found && found.userId !== principal.userId) throw notFound();
-        if (!found) await tx.conversation.create({ data: { id: conversationId, orgId, userId: principal.userId, title: text.slice(0, 80) } });
+        if (!found) await tx.conversation.create({ data: { id: conversationId, orgId, userId: principal.userId, title: text.slice(0, 80) || 'Files' } });
 
         let files: { evidenceId: string; storageObjectId: string }[] = [];
         if (ids.length) {

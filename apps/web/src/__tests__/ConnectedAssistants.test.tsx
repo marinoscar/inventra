@@ -42,9 +42,11 @@ describe('ProposalPage', () => {
     const proposal = {
       id: 'p1',
       status: 'open',
-      changes: [{ index: 0, command: { type: 'item.create', input: { quantity: 12 } }, subject: { name: 'AA batteries' }, places: { to: ['Utility room'] } }],
+      movementIds: [],
+      changes: [{ summary: 'Add 12 AA batteries to Utility room', index: 0, command: { type: 'item.create', input: { quantity: 12, placeId: 'x' } }, subject: { name: 'AA batteries' }, places: { to: ['Utility room'] } }],
     };
     const host = createTestPlatformHost({
+      permissions: ['inventory:write'],
       responses: { 'GET /proposed-changes/p1': proposal, 'POST /proposed-changes/p1/confirm': { ...proposal, status: 'confirmed' } },
     });
     render(
@@ -57,8 +59,8 @@ describe('ProposalPage', () => {
       </PlatformHostProvider>,
     );
 
-    expect(await screen.findByText('Add AA batteries, 12, to Utility room')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    expect(await screen.findByText('Done. The changes were made.')).toBeInTheDocument();
+    expect(await screen.findByText('Add 12 AA batteries to Utility room')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add 12' }));
+    expect(await screen.findByText('Recorded')).toBeInTheDocument();
   });
 });

@@ -7,25 +7,27 @@
  * 1. the person's message is itself a request to move ("move the drill to the attic"), or says
  *    they did it ("I moved the drill to the attic"),
  *    and what the model passes is what that message says;
- * 2. exactly one item and exactly one existing place fit those words;
+ * 2. exactly one item and exactly one existing place fit those words, and
+ *    when the message says where from ("from the garage"), the item is there;
  * 3. it can be undone (#25): every move can, through `MovementsService.undo`.
  */
 import { normalize, words } from '../../search/query-parse';
 
 const REQUEST =
-  /^(?:(?:(?:please|can you|could you|would you)[, ]+)*(?:please )?(?:move|put|take|bring|carry)|i(?: have|'ve)?(?: just)? (?:moved|put|took|brought|carried)) (?:(?:the|my|our|a|an) )?(.+?) (?:to|into|onto|in|on) (?:(?:the|my|our) )?(.+?)(?:[, ]+please)?\s*[.!?]*$/;
+  /^(?:(?:(?:please|can you|could you|would you)[, ]+)*(?:please )?(?:move|put|take|bring|carry)|i(?: have|'ve)?(?: just)? (?:moved|put|took|brought|carried)) (?:(?:the|my|our|a|an) )?(.+?)(?: (?:from|out of) (?:(?:the|my|our) )?(.+?)(?= (?:to|into|onto) ))? (?:to|into|onto|in|on) (?:(?:the|my|our) )?(.+?)(?:[, ]+please)?\s*[.!?]*$/;
 /** More than one thing or place, or words this cannot follow: a person confirms. */
 const UNCLEAR = /[,;:"]|\b(?:and|or|from|not|to|it|them|this|that|these|those|all|everything|some)\b/;
 
-export function parseMoveRequest(text: string): { item: string; to: string } | null {
+export function parseMoveRequest(text: string): { item: string; to: string; from?: string } | null {
   const trimmed = text.trim();
   if (trimmed.length > 200 || /[\r\n]/.test(trimmed)) return null;
   const found = REQUEST.exec(normalize(trimmed).trim());
   if (!found) return null;
   // "I moved it there?" asks; it does not say.
   if (/^i\b/.test(normalize(trimmed)) && trimmed.endsWith('?')) return null;
-  const [, item, to] = found as unknown as [string, string, string];
-  return UNCLEAR.test(item) || UNCLEAR.test(to) ? null : { item, to };
+  const [, item, from, to] = found as unknown as [string, string, string | undefined, string];
+  if ([item, to, from ?? ''].some((part) => UNCLEAR.test(part))) return null;
+  return from ? { item, from, to } : { item, to };
 }
 
 const ARTICLES = new Set(['the', 'my', 'our', 'a', 'an']);
@@ -50,13 +52,15 @@ export interface MoveFacts {
   /** What the model passed; ids mean it chose, so a person confirms. */
   item: string | undefined;
   to: string | undefined;
-  /** What fits: `literal` when the words are really there, `named` when the name is exactly that. */
-  items: readonly { literal: boolean }[];
+  /** What fits: `at` is where it is, from the property down; `literal` when the words are really there, `named` when the name is exactly that. */
+  items: readonly { literal: boolean; at?: readonly string[] }[];
   places: readonly { named: boolean }[];
 }
 
 export function mayMoveAtOnce({ message, item, to, items, places }: MoveFacts): boolean {
   const asked = message ? parseMoveRequest(message) : null;
   if (!asked || !item || !to || !sameWords(asked.item, item) || !sameWords(asked.to, to)) return false;
+  const from = asked.from;
+  if (from && !items[0]?.at?.some((name) => sameWords(name, from))) return false;
   return items.length === 1 && items[0]!.literal && places.length === 1 && places[0]!.named;
 }

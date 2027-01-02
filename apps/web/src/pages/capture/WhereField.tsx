@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 
@@ -38,6 +38,14 @@ export function WhereField({ label, places, value, onChange, known }: WhereField
   const preferred = places.options.find((option) => option.placeId === (value.placeId ?? lastPlaceId()))?.propertyId;
   const none = text !== null && value.unresolved && places.loaded && found.length === 0;
   const offers = none && viewer.hasPermission('places:write') ? offerNewPlaces(places.options, places.properties, text, preferred) : [];
+
+  // Typed before the places had loaded: take the one that fits once they have.
+  const only = found.length === 1 ? found[0]!.placeId : null;
+  useEffect(() => {
+    if (only) onChange({ placeId: only, unresolved: false });
+    // Only a newly found match matters, not a new callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [only]);
 
   const type = (next: string) => {
     setText(next);

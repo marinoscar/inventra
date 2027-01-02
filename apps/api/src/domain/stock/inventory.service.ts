@@ -55,6 +55,7 @@ const SORT_COLUMNS = {
   quantity: Prisma.sql`quantity`,
   lastConfirmed: Prisma.sql`last_confirmed_at`,
   expiry: Prisma.sql`next_expiry`,
+  added: Prisma.sql`added_at`,
 } as const;
 
 function orderBy(sort: ListInventoryQuery['sort']): Prisma.Sql {
@@ -94,7 +95,7 @@ export function thingsCte(orgId: string, inside: string[]): Prisma.Sql {
                NULL::uuid AS asset_place_id, h.next_expiry, h.last_confirmed_at,
                p.archived_at IS NOT NULL AS archived,
                coalesce(h.unplaced, false) AS unplaced, coalesce(h.in_places, false) AS in_places,
-               coalesce(h.unplaced_quantity, 0) AS unplaced_quantity
+               coalesce(h.unplaced_quantity, 0) AS unplaced_quantity, p.created_at AS added_at
         FROM products p
         LEFT JOIN held h ON h.product_id = p.id
         WHERE p.org_id = ${orgId}::uuid
@@ -106,7 +107,7 @@ export function thingsCte(orgId: string, inside: string[]): Prisma.Sql {
                1, p.unit, false, a.place_id, NULL::date, a.last_confirmed_at,
                a.archived_at IS NOT NULL OR p.archived_at IS NOT NULL,
                a.place_id IS NULL, coalesce(a.place_id = ANY(${inside}::uuid[]), false),
-               CASE WHEN a.place_id IS NULL THEN 1 ELSE 0 END
+               CASE WHEN a.place_id IS NULL THEN 1 ELSE 0 END, a.created_at
         FROM assets a
         JOIN products p ON p.org_id = a.org_id AND p.id = a.product_id
         WHERE a.org_id = ${orgId}::uuid

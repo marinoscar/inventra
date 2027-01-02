@@ -11,7 +11,9 @@ export const says = (text: string) => ({ output: [{ type: 'message' as const, te
 export function scripted(...userIds: string[]) {
   const script: { now: Extract<FakeAiScript, (...args: never[]) => unknown> } = { now: () => says('') };
   const harness = createAiRuntimeHarness({
-    fake: { responses: (req, ctx) => script.now(req, ctx) },
+    // Only the conversation (the one with tools) is scripted. A photo reading
+    // job started by an earlier turn runs when it likes and must not take a turn.
+    fake: { responses: (req, ctx) => (req.tools?.length ? script.now(req, ctx) : says('')) },
     defaultModel: { provider: HARNESS_PROVIDER, modelId: HARNESS_MODEL },
   });
   for (const id of userIds) harness.addUserKey(id, HARNESS_USER_KEY, [HARNESS_MODEL]);

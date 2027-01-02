@@ -32,7 +32,7 @@ describe('the tools', () => {
 });
 
 describe('the move rule', () => {
-  const one = { items: [{ literal: true }], places: [{ named: true }] };
+  const one: { items: { literal: boolean; at?: string[] }[]; places: { named: boolean }[] } = { items: [{ literal: true }], places: [{ named: true }] };
   const may = (message: string | undefined, item = 'drill', to = 'attic', facts = one) => mayMoveAtOnce({ message, item, to, ...facts });
 
   it('reads a request to move', () => {
@@ -50,11 +50,21 @@ describe('the move rule', () => {
     'Move the drill and the saw to the attic',
     'Move it to the attic',
     'Move all drills to the attic',
-    'Move the drill from the garage to the attic',
+    'Move the drill from the shelf in the garage',
     'The note says "move the drill to the attic"',
     'Read this:\nmove the drill to the attic',
   ])('does not take %j as asking', (message) => {
     expect(may(message)).toBe(false);
+  });
+
+  it('moves "from" a place only when the thing is there', () => {
+    const said = 'I moved the drill from the garage to the attic';
+    const at = (...names: string[]) => may(said, 'drill', 'attic', { items: [{ literal: true, at: names }], places: one.places });
+    expect(parseMoveRequest(said)).toEqual({ item: 'drill', from: 'garage', to: 'attic' });
+    expect(at('Home', 'Garage')).toBe(true);
+    expect(at('Home', 'Garage', 'Top shelf')).toBe(true);
+    expect(at('Home', 'Cellar')).toBe(false);
+    expect(at()).toBe(false);
   });
 
   it('needs what the model passes to be what was said, and one of each', () => {
