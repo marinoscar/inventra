@@ -1,0 +1,12 @@
+{
+  "name": "inventra-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End to end: the real API, web app, PostgreSQL and job worker.",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

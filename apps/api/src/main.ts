@@ -18,6 +18,7 @@ import { STORAGE_OPTIONS, simpleUploadFileSizeLimit, type ResolvedStorageModuleO
 import { AppModule } from './app.module';
 import { MCP_BODY_LIMIT_BYTES } from './domain/ask/mcp/mcp.files';
 import { MCP_PATH } from './domain/ask/mcp/mcp.oauth';
+import { assertNoRecordedAiInProduction } from './platform/ai/recorded/recorded.guard';
 import { isSliceEnabled } from './platform/slices/manifest';
 import { PrismaService } from './prisma/prisma.service';
 
@@ -63,6 +64,7 @@ async function bootstrap(): Promise<void> {
   if (process.env.NODE_ENV === 'production' && process.env.TEST_AUTH_ENABLED === 'true') {
     throw new Error('TEST_AUTH_ENABLED must not be true in production');
   }
+  assertNoRecordedAiInProduction(process.env);
   // Fail fast, before a port is bound: a bad TENANCY_MODE, or stored
   // credentials without the SECRETS_ENCRYPTION_KEY that decrypts them.
   verifyTenancyModeAtStartup(process.env, logger);

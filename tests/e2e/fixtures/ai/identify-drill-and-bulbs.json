@@ -1,0 +1,22 @@
+{
+  "feature": "capture_identify",
+  "colors": [[40, 110, 170]],
+  "output": {
+    "showsPlace": false,
+    "objects": [
+      {
+        "photo": 1, "name": "Cordless drill", "description": "A blue cordless drill.", "brand": null, "model": null,
+        "category": "tools", "attributes": [], "extraDetails": [], "quantity": 1, "countIsCertain": true,
+        "looks": "blue", "usedFor": "drilling holes", "alsoCalled": ["drill"], "labelText": null, "expiresOn": null,
+        "box": null, "confidence": 0.97, "photos": [{ "photo": 1, "box": null }], "sources": [], "maybeSameAs": null
+      },
+      {
+        "photo": 1, "name": "LED bulb", "description": "Warm white LED bulbs.", "brand": null, "model": null,
+        "category": "lighting", "attributes": [], "extraDetails": [], "quantity": 3, "countIsCertain": false,
+        "looks": "white", "usedFor": "lamps", "alsoCalled": ["light bulb"], "labelText": null, "expiresOn": null,
+        "box": null, "confidence": 0.95, "photos": [{ "photo": 1, "box": null }], "sources": [], "maybeSameAs": null
+      }
+    ],
+    "strayPhotos": []
+  }
+}

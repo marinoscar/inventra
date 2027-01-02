@@ -8,5 +8,14 @@ import { AiModule as PlatformAiModule } from '@marinoscar/platform-api/ai';
 
 import { AiHostModule } from './ai-host.module';
 import { AiPriceList } from './ai-pricing';
+import { recordedAiDirectory } from './recorded/recorded.guard';
+
+// The end-to-end test's provider, only in a process that runs as a test (#47).
+// Before `forRoot()`, which mounts the providers registered by then.
+const recorded = recordedAiDirectory();
+if (recorded) {
+  const { registerRecordedAi } = require('./recorded/recorded.provider') as typeof import('./recorded/recorded.provider');
+  registerRecordedAi(recorded);
+}
 
 export const AiModule = PlatformAiModule.forRoot({ imports: [AiHostModule], pricing: { useClass: AiPriceList } });
