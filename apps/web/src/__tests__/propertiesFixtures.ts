@@ -18,6 +18,8 @@ export const place = (over: Partial<Place> & Pick<Place, 'id' | 'name' | 'path'>
   parentId: null,
   kind: 'room',
   sortOrder: 0,
+  description: null,
+  extraDetails: [],
   archivedAt: null,
   labelCode: over.id,
   depth: over.path.length,

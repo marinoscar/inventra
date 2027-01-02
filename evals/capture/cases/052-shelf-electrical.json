@@ -1,0 +1,117 @@
+{
+  "id": "052-shelf-electrical",
+  "image": "images/052-shelf-electrical.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "light bulb",
+        "bulb",
+        "led bulb",
+        "lightbulb",
+        "led light bulb",
+        "light bulb box",
+        "box of light bulbs"
+      ],
+      "category": "lighting",
+      "count": 1,
+      "attributes": {
+        "base": "E26",
+        "power": 9,
+        "color": 2700
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "light bulb",
+        "bulb",
+        "led bulb",
+        "lightbulb",
+        "led light bulb"
+      ],
+      "category": "lighting",
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "aa battery",
+        "battery",
+        "aa batteries",
+        "batteries",
+        "pack of aa batteries",
+        "battery pack"
+      ],
+      "category": "batteries",
+      "count": [
+        4,
+        1
+      ],
+      "attributes": {
+        "size": "AA"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "9v battery",
+        "battery",
+        "9 volt battery"
+      ],
+      "category": "batteries",
+      "count": 1,
+      "attributes": {
+        "size": "9V"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "cable",
+        "usb cable",
+        "charging cable",
+        "cord"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "fan",
+        "electric fan",
+        "pedestal fan",
+        "desk fan",
+        "table fan"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "remote",
+        "remote control",
+        "tv remote"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

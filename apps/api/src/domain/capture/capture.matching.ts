@@ -1,0 +1,118 @@
+import { Injectable } from '@nestjs/common';
+import type { Attributes } from '@app/shared';
+import { Prisma } from '@prisma/client';
+
+import { ProductsService } from '../catalog/products.service';
+import { transition } from './capture.errors';
+import type { Match, Question } from './capture.schemas';
+import { isMatchQuestion, matchQuestion, matchThing, proposedProduct, thingKey, type MatchSubject } from './matcher';
+import { OPEN_STATUSES } from './proposal-state';
+
+type Tx = Prisma.TransactionClient;
+type Row = Prisma.ProposalGetPayload<object>;
+
+const subjectOf = (row: Row): MatchSubject => ({
+  ...row,
+  attributes: row.attributes as Attributes,
+  extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
+});
+
+const pointsAt = (row: Row): string[] => [
+  ...(row.productId ? [row.productId] : []),
+  ...((row.match as Match | null)?.candidates ?? []).map((candidate) => candidate.productId),
+];
+
+/**
+ * Matches proposals to the household's products (`matcher.ts` decides) and
+ * remembers what somebody said is different. It runs inside the caller's
+ * transaction, with the capture locked.
+ */
+@Injectable()
+export class CaptureMatching {
+  constructor(private readonly products: ProductsService) {}
+
+  /**
+   * Writes `match` on the open proposals, the product when exactly one fits (never
+   * over the person's own choice), and the question when several do.
+   */
+  async run(tx: Tx, where: Prisma.ProposalWhereInput, { ask = true }: { ask?: boolean } = {}): Promise<void> {
+    const rows = await tx.proposal.findMany({ where: { ...where, status: { in: [...OPEN_STATUSES] } }, orderBy: { position: 'asc' } });
+    if (rows.length === 0) return;
+    const candidates = await this.products.matchCandidates(tx);
+    const rejections = await tx.matchRejection.findMany({
+      where: { OR: [{ proposalId: { in: rows.map((row) => row.id) } }, { thingKey: { in: rows.map((row) => thingKey(subjectOf(row))) } }] },
+    });
+
+    for (const row of rows) {
+      const subject = subjectOf(row);
+      const key = thingKey(subject);
+      const rejected = new Set(
+        rejections.filter((each) => each.proposalId === row.id || each.thingKey === key).map((each) => each.productId),
+      );
+      const match = matchThing(subject, candidates, rejected);
+      const chosen = row.editedFields.includes('productId');
+      const asked = row.question as Question | null;
+      const data: Prisma.ProposalUncheckedUpdateInput = { match };
+      if (!chosen) data.productId = proposedProduct(match);
+      // One question at a time: what identification asked comes first.
+      if (!asked || isMatchQuestion(asked)) {
+        const question = chosen || !ask ? null : matchQuestion(match);
+        if (question) {
+          data.question = question;
+          data.status = transition(row, 'ask');
+        } else if (asked) {
+          data.question = Prisma.DbNull;
+          data.status = transition(row, 'withdraw');
+        }
+      }
+      await tx.proposal.update({ where: { id: row.id }, data });
+    }
+  }
+
+  /** The proposals among these that point at, or offer, an archived product. */
+  private async archivedAmong(tx: Tx, rows: readonly Row[]) {
+    const ids = [...new Set(rows.flatMap(pointsAt))];
+    const products = ids.length ? await this.products.brief(tx, ids) : [];
+    const archived = new Set(products.filter((product) => product.archivedAt).map(({ id }) => id));
+    return { archived, stale: rows.filter((row) => pointsAt(row).some((id) => archived.has(id))) };
+  }
+
+  /** The captures with a proposal among these that needs `rematchArchived`: one read for a whole list. */
+  async staleSessions(tx: Tx, rows: readonly Row[]): Promise<ReadonlySet<string>> {
+    return new Set((await this.archivedAmong(tx, rows)).stale.map((row) => row.sessionId));
+  }
+
+  /**
+   * Matches again the open proposals that point at, or offer, a product that has
+   * been archived since, so that it never stops an accept. A choice of that
+   * product is forgotten. With `ask` false no question is raised: one fitting
+   * product, else a new one. True: something was matched again.
+   */
+  async rematchArchived(tx: Tx, where: Prisma.ProposalWhereInput, options: { ask?: boolean } = {}): Promise<boolean> {
+    const rows = await tx.proposal.findMany({ where: { AND: [where, { status: { in: [...OPEN_STATUSES] } }] } });
+    const { archived, stale } = await this.archivedAmong(tx, rows);
+    for (const row of stale) {
+      if (!row.productId || !archived.has(row.productId)) continue;
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: { productId: null, editedFields: row.editedFields.filter((field) => field !== 'productId') },
+      });
+    }
+    if (stale.length) await this.run(tx, { id: { in: stale.map((row) => row.id) } }, options);
+    return stale.length > 0;
+  }
+
+  /**
+   * "It is different": none of these products is offered for this proposal, or
+   * for a thing named like this, again.
+   */
+  async reject(tx: Tx, orgId: string, userId: string, productIds: readonly string[], ...rows: Row[]): Promise<void> {
+    const keys = [...new Set(rows.map((row) => thingKey(subjectOf(row))))];
+    await tx.matchRejection.createMany({
+      data: keys.flatMap((key) =>
+        productIds.map((productId) => ({ orgId, productId, proposalId: rows[0]!.id, thingKey: key, createdByUserId: userId })),
+      ),
+      skipDuplicates: true,
+    });
+  }
+}

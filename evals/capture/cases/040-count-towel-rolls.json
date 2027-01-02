@@ -1,0 +1,24 @@
+{
+  "id": "040-count-towel-rolls",
+  "image": "images/040-count-towel-rolls.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "paper towel",
+        "paper towels",
+        "paper towel roll",
+        "roll of paper towels"
+      ],
+      "category": [
+        "supplies",
+        "kitchen"
+      ],
+      "count": 4,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

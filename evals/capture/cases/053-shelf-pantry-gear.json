@@ -1,0 +1,83 @@
+{
+  "id": "053-shelf-pantry-gear",
+  "image": "images/053-shelf-pantry-gear.jpg",
+  "tags": [
+    "crowded-shelf"
+  ],
+  "objects": [
+    {
+      "names": [
+        "measuring jug",
+        "measuring cup",
+        "jug",
+        "measuring pitcher"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {
+        "capacity": 1,
+        "capacity_unit": "l"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "frying pan",
+        "pan",
+        "skillet"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "jar",
+        "glass jar",
+        "empty jar",
+        "storage jar"
+      ],
+      "category": [
+        "kitchen",
+        "general"
+      ],
+      "count": 2,
+      "attributes": {
+        "material": "glass"
+      },
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "microwave",
+        "microwave oven"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "cutting board",
+        "chopping board"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "shelving",
+    "wooden shelf"
+  ]
+}

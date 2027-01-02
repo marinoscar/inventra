@@ -1,0 +1,26 @@
+{
+  "id": "016-side-table",
+  "image": "images/016-side-table.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "table",
+        "side table",
+        "console table",
+        "desk"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ]
+}

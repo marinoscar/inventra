@@ -1,0 +1,39 @@
+{
+  "id": "057-hidden-chair-behind-basket",
+  "image": "images/057-hidden-chair-behind-basket.jpg",
+  "tags": [
+    "half-hidden"
+  ],
+  "objects": [
+    {
+      "names": [
+        "chair",
+        "wooden chair",
+        "dining chair"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "basket",
+        "wicker basket",
+        "storage basket"
+      ],
+      "category": [
+        "general",
+        "furniture"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

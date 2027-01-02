@@ -1,0 +1,24 @@
+{
+  "id": "009-kettle",
+  "image": "images/009-kettle.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "kettle",
+        "electric kettle"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

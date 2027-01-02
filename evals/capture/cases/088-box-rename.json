@@ -1,0 +1,24 @@
+{
+  "id": "088-box-rename",
+  "image": "images/088-box-rename.jpg",
+  "tags": [
+    "instruction"
+  ],
+  "objects": [
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "064-dim-chair",
+  "image": "images/064-dim-chair.jpg",
+  "tags": [
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "chair",
+        "wooden chair",
+        "dining chair"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": null
+    }
+  ]
+}

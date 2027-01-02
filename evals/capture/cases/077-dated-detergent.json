@@ -1,0 +1,26 @@
+{
+  "id": "077-dated-detergent",
+  "image": "images/077-dated-detergent.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "bottle",
+        "soap",
+        "detergent",
+        "liquid soap"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2027-06-30",
+      "shouldAsk": false
+    }
+  ]
+}

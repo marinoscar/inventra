@@ -1,0 +1,23 @@
+{
+  "id": "032-count-more-aa-batteries",
+  "image": "images/032-count-more-aa-batteries.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "aa battery",
+        "battery",
+        "aa batteries",
+        "batteries"
+      ],
+      "category": "batteries",
+      "count": 9,
+      "attributes": {
+        "size": "AA"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

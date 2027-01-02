@@ -1,0 +1,37 @@
+{
+  "id": "059-hidden-saw-under-towel",
+  "image": "images/059-hidden-saw-under-towel.jpg",
+  "tags": [
+    "half-hidden"
+  ],
+  "objects": [
+    {
+      "names": [
+        "saw",
+        "hand saw",
+        "handsaw",
+        "wood saw"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "towel",
+        "cloth",
+        "blanket"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

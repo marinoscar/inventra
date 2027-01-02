@@ -1,0 +1,26 @@
+{
+  "id": "015-bookshelf",
+  "image": "images/015-bookshelf.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "bookshelf",
+        "bookcase",
+        "shelf unit",
+        "shelving unit"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ]
+}

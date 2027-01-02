@@ -1,0 +1,31 @@
+{
+  "id": "060-hidden-microwave-behind-plant",
+  "image": "images/060-hidden-microwave-behind-plant.jpg",
+  "tags": [
+    "half-hidden"
+  ],
+  "objects": [
+    {
+      "names": [
+        "microwave",
+        "microwave oven"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    },
+    {
+      "names": [
+        "plant",
+        "potted plant",
+        "house plant",
+        "houseplant"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "025-bulb-box",
+  "image": "images/025-bulb-box.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "light bulb",
+        "bulb",
+        "led bulb",
+        "lightbulb",
+        "led light bulb",
+        "light bulb box",
+        "box of light bulbs"
+      ],
+      "category": "lighting",
+      "count": 1,
+      "attributes": {
+        "base": "E26",
+        "power": 9,
+        "color": 2700
+      },
+      "shouldAsk": false
+    }
+  ]
+}

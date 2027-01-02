@@ -22,6 +22,8 @@ export interface PlaceDetailProps {
   /** Archived itself or inside something archived (or the property is). */
   archived: boolean;
   canWrite: boolean;
+  /** May record a place from a photo. */
+  canPhotograph: boolean;
   actions: PlaceActions;
   /** The page's heading level for the name: 1 on a phone, 2 beside the tree. */
   headingLevel: 1 | 2;
@@ -30,7 +32,7 @@ export interface PlaceDetailProps {
 const action = { minHeight: 44 } as const;
 
 /** One place: name, path, counts and actions. */
-export function PlaceDetail({ property, place, ancestors, archived, canWrite, actions, headingLevel }: PlaceDetailProps) {
+export function PlaceDetail({ property, place, ancestors, archived, canWrite, canPhotograph, actions, headingLevel }: PlaceDetailProps) {
   return (
     <Paper component="section" variant="outlined" aria-label={place.name} sx={{ p: 2, borderRadius: 3 }}>
       <Stack spacing={1.5}>
@@ -53,6 +55,21 @@ export function PlaceDetail({ property, place, ancestors, archived, canWrite, ac
             {PLACE_KINDS[place.kind]}. {placesLabel(place.contents.places)} inside.
           </Typography>
         </Box>
+        {place.description && <Typography sx={{ overflowWrap: 'anywhere' }}>{place.description}</Typography>}
+        {place.extraDetails.length > 0 && (
+          <Box component="dl" sx={{ m: 0 }}>
+            {place.extraDetails.map((detail) => (
+              <Box key={detail.label} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Typography component="dt" color="text.secondary">
+                  {detail.label}:
+                </Typography>
+                <Typography component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
+                  {detail.value}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
         {archived && (
           <Alert severity="info">{place.archivedAt ? 'This place is archived.' : 'This place is inside something archived.'}</Alert>
         )}
@@ -71,8 +88,13 @@ export function PlaceDetail({ property, place, ancestors, archived, canWrite, ac
                 Add place inside
               </Button>
             )}
+            {!archived && canPhotograph && (
+              <Button variant="outlined" component={RouterLink} to={`/capture?purpose=place&place=${place.id}`} sx={action}>
+                Add a place inside from a photo
+              </Button>
+            )}
             <Button variant="outlined" sx={action} onClick={() => actions.rename(place)}>
-              Rename
+              Edit
             </Button>
             <Button variant="outlined" sx={action} onClick={() => actions.move(place)}>
               Move

@@ -1,0 +1,58 @@
+{
+  "id": "068-dim-shelf-boxes-and-paint",
+  "image": "images/068-dim-shelf-boxes-and-paint.jpg",
+  "tags": [
+    "crowded-shelf",
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {
+        "package_size": 1,
+        "package_size_unit": "gal"
+      },
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "fan",
+        "electric fan",
+        "pedestal fan",
+        "desk fan",
+        "table fan"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": null
+    }
+  ],
+  "ignore": [
+    "shelf",
+    "shelves"
+  ]
+}

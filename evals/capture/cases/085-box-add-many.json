@@ -1,0 +1,24 @@
+{
+  "id": "085-box-add-many",
+  "image": "images/085-box-add-many.jpg",
+  "tags": [
+    "instruction"
+  ],
+  "objects": [
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "045-heap-anchors",
+  "image": "images/045-heap-anchors.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "wall anchor",
+        "anchor",
+        "wall plug",
+        "drywall anchor",
+        "plastic anchor"
+      ],
+      "category": "hardware",
+      "count": null,
+      "attributes": {
+        "kind": "anchor"
+      },
+      "shouldAsk": true
+    }
+  ]
+}

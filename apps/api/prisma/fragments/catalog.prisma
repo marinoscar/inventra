@@ -32,6 +32,10 @@ model Product {
   facts     Fact[]
   /// Photos and documents (evidence context).
   evidenceLinks EvidenceLink[]
+  /// Proposals that accepting would add to this product (capture context).
+  proposals     Proposal[]
+  /// "It is different" (capture context).
+  matchRejections MatchRejection[]
 
   @@unique([orgId, id])
   @@index([orgId, name])

@@ -1,0 +1,23 @@
+{
+  "id": "065-dim-drill",
+  "image": "images/065-dim-drill.jpg",
+  "tags": [
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": null
+    }
+  ]
+}

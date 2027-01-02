@@ -1,0 +1,22 @@
+{
+  "id": "029-count-screws",
+  "image": "images/029-count-screws.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "screw",
+        "screws",
+        "wood screw"
+      ],
+      "category": "hardware",
+      "count": 7,
+      "attributes": {
+        "kind": "screw"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

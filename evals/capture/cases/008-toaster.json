@@ -1,0 +1,23 @@
+{
+  "id": "008-toaster",
+  "image": "images/008-toaster.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "toaster"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

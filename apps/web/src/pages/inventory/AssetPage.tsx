@@ -12,6 +12,7 @@ import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
 import { useEvidenceCard } from './EvidenceCard';
+import { FindCard } from './FindCard';
 import { HistoryCard } from './HistoryCard';
 import { Details, ItemHeader, PlaceRow, RecordState, heldLots, productRows, useRecord, type DetailRow } from './ItemPage';
 import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
@@ -114,7 +115,10 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
           {evidence.card}
           <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} onChanged={() => void reload()} />
         </Stack>
-        <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} files={evidence.files} />
+        <Stack spacing={3} sx={{ minWidth: 0 }}>
+          <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} files={evidence.files} />
+          <FindCard product={product} canEdit={canWrite && !archivedAt} onSaved={() => void reload()} />
+        </Stack>
       </Box>
       {stock.element}
       {pictures.element}

@@ -6,7 +6,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 |---|---|---|
 | Household | The people who share records, and the boundary nobody else sees across | The people in one home |
 | Property | A site a household manages | Hillside house |
-| Place | Somewhere inside a property, in a tree of at most 8 levels. Archiving hides it with what is inside; only an empty place is deleted | Pantry, then Shelf 1 |
+| Place | Somewhere inside a property, in a tree of at most 8 levels. Archiving hides it with what is inside; only an empty place is deleted. It may carry a short description and extra details | Pantry, then Shelf 1 |
 | Product | What something is, with its traits. Has no quantity or place | LED bulb, E26, 8 W |
 | Category | The kind of product. It names the typed attributes a product has, how it is usually tracked and whether it expires | Lighting: base, power, color |
 | Asset | One physical thing tracked on its own | The drill in the garage |
@@ -19,7 +19,11 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
 | Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
-| Proposal | Something a photo, document or web page may show, waiting for a person | "Almond flour, 1 lb" |
+| Capture | One set of photos (later also documents) looked at together. Its purpose is items or a place. It is processing, ready to review, done or failed | Three photos of the pantry shelves |
+| Proposal | Something a photo, document or web page may show, waiting for a person. It is ready, needs an answer, accepted or rejected | "Almond flour, 1 lb" |
+| Match | How sure the app is that a proposal is something the household already has: match, likely, possible or none, always with the reason | "Same base, power and color" |
+| Match rejection | "It is different": a product that is not offered for that thing again | This E12 bulb is not the E26 one |
+| Accept | Adding the chosen proposals in one go, all or nothing. It can be undone as a whole | "Add 4 ready items" |
 
 ## Asset or stock?
 
@@ -40,7 +44,7 @@ Screens name them "Suggested", "You said so", "Read from a document" and "Checke
 
 ## Words that are easy to confuse
 
-- A **proposal** is not inventory.
+- A **proposal** is not inventory. Accepting it is what makes the item; a value the person did not change stays **inferred**.
 - A **similar photo** is not the same item.
 - A **correction** is a new movement, not an edit.
 - An **undo** is a new movement that reverses one earlier movement. It is final: to get the change back, do the action again.

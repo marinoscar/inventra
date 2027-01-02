@@ -1,0 +1,36 @@
+{
+  "id": "061-hidden-mugs-behind-box",
+  "image": "images/061-hidden-mugs-behind-box.jpg",
+  "tags": [
+    "half-hidden",
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "mug",
+        "cup",
+        "coffee mug"
+      ],
+      "category": "kitchen",
+      "count": 3,
+      "attributes": {},
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "box",
+        "cardboard box",
+        "carton",
+        "moving box"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

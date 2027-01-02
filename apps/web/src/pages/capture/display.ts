@@ -1,0 +1,93 @@
+// How a proposal reads in the list. Display only: what it is and whether it can
+// be added come from the API.
+import { CATEGORIES } from '@app/shared';
+
+import { dateLabel } from '../inventory/itemApi';
+import type { Capture, Proposal } from './api';
+
+export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
+export const needsYou = (proposal: Pick<Proposal, 'status'>) => proposal.status === 'needs_answer';
+
+/** What it was matched to has since been archived: the API takes nothing more into it. */
+export const isArchived = (proposal: Proposal) => Boolean(proposal.product?.archived);
+
+/** One likely match, not chosen by the person: theirs to check. */
+export const isLikely = (proposal: Proposal) =>
+  Boolean(proposal.productId) && proposal.match?.outcome === 'likely' && !proposal.editedFields.includes('productId');
+
+/** A matched product the person should look at before adding. */
+export const isDoubtful = (proposal: Proposal) => !needsYou(proposal) && (isArchived(proposal) || isLikely(proposal));
+
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export type Tone = 'primary' | 'warning' | 'neutral';
+
+export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null {
+  if (needsYou(proposal)) return { label: 'Needs you', tone: 'warning' };
+  if (isArchived(proposal)) return { label: 'Archived item', tone: 'warning' };
+  if (isLikely(proposal)) return { label: 'Check', tone: 'warning' };
+  if (proposal.productId) return { label: 'Known item', tone: 'primary' };
+  if (!proposal.countIsCertain && !proposal.editedFields.includes('quantity')) return { label: 'Check count', tone: 'primary' };
+  if (proposal.labelText) return { label: 'Label read', tone: 'primary' };
+  return null;
+}
+
+/** What it was matched to and why; else the most useful thing known about it. */
+export function lineOf(proposal: Proposal): string {
+  if (proposal.labelReading === 'reading') return 'Reading the label';
+  if (needsYou(proposal)) return proposal.question?.text ?? 'Tap to answer';
+  const { product, match } = proposal;
+  if (product?.archived) return `${product.name} is archived. Restore it, or say it is different`;
+  if (product && isLikely(proposal)) return `Check: matches ${product.name}${match?.reason ? `. ${match.reason}` : ''}`;
+  if (product) {
+    const same = product.name === proposal.name;
+    const first = same ? (product.held > 0 ? `You have ${product.held} already` : 'Matches what you have') : `Matches ${product.name}`;
+    return match?.reason ? `${first}. ${match.reason}` : first;
+  }
+  const maybe = match && match.outcome !== 'none' ? match.candidates[0] : undefined;
+  if (maybe) return `Might be ${maybe.name}`;
+  if (proposal.expiresOn) return `Best by ${dateLabel(proposal.expiresOn)}`;
+  if (!proposal.countIsCertain) return 'Count from photo';
+  const made = [proposal.brand, proposal.model].filter(Boolean).join(' ');
+  return made || CATEGORIES.find((category) => category.id === proposal.categoryId)?.label || 'No category';
+}
+
+export const countLabel = (proposal: Proposal) => (proposal.productId ? `+${proposal.quantity}` : `${proposal.quantity}`);
+
+/** What an added proposal is now called: the item it went into, when it was a known one. */
+export const savedName = (proposal: Proposal) => proposal.product?.name ?? proposal.name;
+
+/**
+ * Whether the label says `value`: one of its words, or the whole of it however
+ * it is spaced ("9 W" for "9W"). Shown as read only then.
+ */
+export function onLabel(value: string, labelText: string | null): boolean {
+  if (!labelText) return false;
+  const label = labelText.toLowerCase();
+  const words = value.toLowerCase().split(/\s+/);
+  if (words.some((word) => word.length > 1 && label.includes(word))) return true;
+  const letters = [...words.join('')].map((letter) => letter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  // Not inside a longer word or number: "9 W" is not read from "19W".
+  return letters.length > 1 && new RegExp(`(?<![\\p{L}\\p{N}.,])${letters.join('\\s*')}(?![\\p{L}\\p{N}])`, 'u').test(label);
+}
+
+/** Where it will go: its own place, else the capture's. */
+export const placeOf = (proposal: Proposal, capture: Capture) => proposal.place ?? capture.place;
+
+const NO_MODEL = 'No AI model you can use can look at photos. Add a key under Settings > AI Keys, or ask the administrator.';
+
+const FAILURES: Record<string, string> = {
+  AI_DISABLED: 'AI is off, so the photos were not looked at.',
+  AI_KEY_REQUIRED: 'An AI key is needed before photos can be looked at. Add one under Settings > AI Keys, or ask the administrator.',
+  AI_MODEL_NOT_ENABLED: NO_MODEL,
+  AI_MODEL_NOT_REACHABLE: NO_MODEL,
+  AI_CAPABILITY_UNSUPPORTED: NO_MODEL,
+  UNREADABLE_RESULT: 'The answer could not be read.',
+  IDENTIFY_NOT_AVAILABLE: 'Looking at photos is not available yet.',
+};
+
+export function failureText(code: string | null): string {
+  if (code && FAILURES[code]) return FAILURES[code];
+  if (code && /LIMIT|BUDGET|QUOTA/.test(code)) return 'The AI limit has been reached. Try again later.';
+  return 'Something went wrong while looking at the photos.';
+}

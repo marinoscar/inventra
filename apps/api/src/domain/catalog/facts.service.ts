@@ -11,7 +11,13 @@ export interface FactWrite {
   changed: boolean;
   /** The field has no value now: there is nothing left to know about it. */
   cleared?: boolean;
+  /** Overrides the source of the whole call, for this field. */
+  source?: FactSource;
 }
+
+/** The writes, with the fields named only a suggestion (`inferred`): nobody looked at them. */
+export const suggesting = (writes: readonly FactWrite[], suggested?: ReadonlySet<string>): FactWrite[] =>
+  writes.map((write) => (suggested?.has(write.field) ? { ...write, source: 'inferred' as const } : write));
 
 const SELECT = {
   productId: true,
@@ -49,7 +55,7 @@ export class FactsService {
         if (fact) await tx.fact.delete({ where: { id: fact.id } });
         continue;
       }
-      const next = nextSource(fact?.source as FactSource | undefined, source, write.changed);
+      const next = nextSource(fact?.source as FactSource | undefined, write.source ?? source, write.changed);
       if (!next) continue;
       const data = { source: next, recordedByUserId: by.userId, recordedAt: new Date() };
       if (fact) await tx.fact.update({ where: { id: fact.id }, data });

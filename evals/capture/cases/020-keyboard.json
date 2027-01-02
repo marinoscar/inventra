@@ -1,0 +1,19 @@
+{
+  "id": "020-keyboard",
+  "image": "images/020-keyboard.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "keyboard",
+        "computer keyboard"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "083-dated-sealant-can",
+  "image": "images/083-dated-sealant-can.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "paint",
+        "paint can",
+        "can of paint",
+        "sealer",
+        "sealant",
+        "can of sealer"
+      ],
+      "category": "supplies",
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2027-02-28",
+      "shouldAsk": false
+    }
+  ]
+}
