@@ -30,8 +30,9 @@ import {
   type ProposalPatch,
 } from './api';
 import { Tag } from './Chip';
-import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, isReading, needsYou, photoNumber, placeOf, onLabel, savedName } from './display';
+import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, isReading, needsYou, photoNumber, placeOf, onLabel, savedName, unassigned } from './display';
 import { draftOf, hasChanges, patchOf, type Draft } from './draft';
+import { AddPhotoTile } from './AddPhotoTile';
 import { ItemCard } from './ItemCard';
 import { MovePhotoDialog } from './MovePhotoDialog';
 import { PhotoButton } from './PhotoButton';
@@ -48,6 +49,8 @@ const card = { p: { xs: 2, sm: 3 }, borderRadius: 3 } as const;
 /** How long a typed place rests before it is saved. */
 const PLACE_SAVE_MS = 500;
 const POLL_MS = [1500, 2000, 3000, 5000];
+/** The tile that adds a photo to an item goes once it has this many. */
+const MAX_ITEM_PHOTOS = 10;
 
 /** What the person typed for one row and has not saved. */
 interface Edits {
@@ -185,7 +188,7 @@ function Review({ id }: { id: string }) {
   /** A refused change: what is wrong, and the capture as it is now. */
   const refused = async (e: unknown, proposalIds: string[] = []) => {
     const code = isPlatformApiError(e) ? e.code : undefined;
-    if (code === 'PROPOSAL_STATE' || code === 'CAPTURE_STATE' || code === 'PRODUCT_ARCHIVED') {
+    if (code === 'PROPOSAL_STATE' || code === 'CAPTURE_STATE' || code === 'PRODUCT_ARCHIVED' || code === 'PHOTOS_BEING_READ') {
       const now = await getCapture(api, id).catch(() => null);
       if (now) show(now);
       const decided = proposalIds.filter((each) => now?.proposals.some((found) => found.id === each && !isOpen(found)));
@@ -495,14 +498,17 @@ function Review({ id }: { id: string }) {
     </Box>
   );
 
-  const photoAlt = (index: number) => (capture.photos.length > 1 ? `Photo ${index} of ${capture.photos.length}` : 'Your photo');
+  // A photo keeps its number when another leaves, so "of N" is said only while they still run from 1 to N.
+  const inOrder = capture.photos.every((each, index) => each.position === index + 1);
+  const photoAlt = ({ position }: { position: number }) =>
+    capture.photos.length > 1 ? `Photo ${position}${inOrder ? ` of ${capture.photos.length}` : ''}` : 'Your photo';
   const strip = capture.photos.length > 1 && (
     <Box role="group" aria-label="Photos" sx={{ display: 'flex', gap: 1, overflowX: 'auto', py: 1.5, px: 0.5 }}>
-      {capture.photos.map((each, index) => (
+      {capture.photos.map((each) => (
         <ButtonBase
           key={each.id}
           focusRipple
-          aria-label={photoAlt(index + 1)}
+          aria-label={photoAlt(each)}
           aria-pressed={each.id === photo?.id}
           onClick={() => setPhotoId(each.id)}
           sx={{ borderRadius: '14px', p: '2px', border: 2, borderColor: each.id === photo?.id ? 'primary.main' : 'transparent', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}
@@ -529,7 +535,7 @@ function Review({ id }: { id: string }) {
         proposals={capture.purpose === 'place' ? [] : open.filter((each) => each.photoId === photo.id)}
         selectedId={selected}
         onSelect={choose}
-        alt={photoAlt(capture.photos.indexOf(photo) + 1)}
+        alt={photoAlt(photo)}
       />
       {strip}
     </Box>
@@ -788,6 +794,23 @@ function Review({ id }: { id: string }) {
     />
   );
 
+  const loose = unassigned(capture);
+  const leftOver = loose.length > 0 && (
+    <Paper component="section" variant="outlined" aria-labelledby="loose-photos" sx={{ ...card, my: 2 }}>
+      <Typography id="loose-photos" component="h2" sx={{ fontWeight: 700 }}>
+        {count(loose.length, 'photo', 'photos')} with no item
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 1 }}>
+        {loose.length === 1 ? 'Tap it to say what it shows. It is not added otherwise.' : 'Tap one to say what it shows. They are not added otherwise.'}
+      </Typography>
+      <Box role="group" aria-label="Photos with no item" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        {loose.map((each) => (
+          <PhotoButton key={each.id} photo={each} box={null} label={`Photo ${each.position}, with no item. Move this photo`} onClick={() => setMoving(each.id)} />
+        ))}
+      </Box>
+    </Paper>
+  );
+
   // ---------------------------------------------------------- One thing
 
   if (one) {
@@ -813,7 +836,10 @@ function Review({ id }: { id: string }) {
       return found ? [{ photo: found, box }] : [];
     });
     const shownPhoto = (mine.find((each) => each.photo.id === photoId) ?? mine[0])?.photo;
-    const photos = several && (
+    // Several photos, or "One thing": its photos in a row, with a tile to add one.
+    const gallery = several || capture.subject === 'one';
+    const adding = labelOf(one).state === 'sending' || labelOf(one).state === 'reading';
+    const photos = gallery && (
       <Box>
         {shownPhoto && <Picture picture={shownPhoto.picture} alt={`Photo ${photoNumber(capture, shownPhoto.id)}`} use="card" sx={{ borderRadius: '16px' }} />}
         {mine.length > 0 && (
@@ -837,12 +863,13 @@ function Review({ id }: { id: string }) {
                 </Box>
               </ButtonBase>
             ))}
+            {canAdd && mine.length < MAX_ITEM_PHOTOS && <AddPhotoTile disabled={busy || adding} onFile={(file) => sendLabel(one, file)} />}
           </Box>
         )}
         <Typography color="text.secondary" sx={{ mt: 1 }}>
           {count(mine.length, 'photo', 'photos')}, 1 item.{mine.length > 1 ? ' All stay with it.' : ''}
         </Typography>
-        {shownPhoto && (
+        {shownPhoto && several && (
           <Button variant="text" color="inherit" onClick={() => setMoving(shownPhoto.id)} sx={{ ...action, textDecoration: 'underline', px: 0 }}>
             Move this photo
           </Button>
@@ -890,7 +917,7 @@ function Review({ id }: { id: string }) {
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             {photos || picture}
             {question(one)}
-            {!one.question && <LabelStatus label={labelOf(one)} />}
+            {!one.question && <LabelStatus label={labelOf(one)} asked={false} />}
           </Stack>
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             {one.productId === null && (
@@ -946,6 +973,7 @@ function Review({ id }: { id: string }) {
             {several && where}
           </Stack>
         </Box>
+        {leftOver}
         {bottomBar}
         {mover}
       </Shell>
@@ -1029,6 +1057,7 @@ function Review({ id }: { id: string }) {
             );
           })}
         </Box>
+        {leftOver}
         <Box sx={{ mt: 3 }}>{putThem}</Box>
         {bottomBar}
         {mover}

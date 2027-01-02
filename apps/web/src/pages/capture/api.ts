@@ -114,7 +114,7 @@ export interface CapturePhoto {
   evidenceId: string;
   position: number;
   picture: PictureData | null;
-  /** A photo of one label, taken to answer a question; not one of the capture's photos. */
+  /** Added to one item after the capture began, often of its label; kept with it like the others. */
   isLabel?: boolean;
 }
 
@@ -157,8 +157,12 @@ export interface ProposalPatch {
 
 const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 
-/** Label photos answer a question; the screens never show them as the capture's photos. */
-const shown = (capture: Capture): Capture => ({ ...capture, photos: capture.photos.filter((photo) => !photo.isLabel) });
+/**
+ * A photo added to one item is one of its photos, so it is shown, numbered and
+ * moved like the others. A place has no items: one left from before is not its.
+ */
+const shown = (capture: Capture): Capture =>
+  capture.purpose === 'place' ? { ...capture, photos: capture.photos.filter((photo) => !photo.isLabel) } : capture;
 
 export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject }) =>
   api.post<Capture>('/captures', input).then(shown);
@@ -166,7 +170,7 @@ export const createCapture = (api: PlatformApiClient, input: { evidenceIds: stri
 export const listOpenCaptures = (api: PlatformApiClient) => api
   .get<{ items: Capture[] }>('/captures?status=open&pageSize=50')
   .then((page) => ({ ...page, items: page.items.map(shown) }));
-/** One photo of the label, to answer a question by; `labelReading` says how it goes. */
+/** One more photo of an item, often of its label: kept with it and read. `labelReading` says how it goes. */
 export const readLabelPhoto = (api: PlatformApiClient, id: string, evidenceId: string) =>
   api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId }).then(shown);
 export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id)).then(shown);

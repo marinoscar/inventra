@@ -6,7 +6,7 @@ import type { Proposal } from './api';
 import { Tag } from './Chip';
 import { hidden } from './hidden';
 
-/** How the photo of the label is doing: on its way, being read, or not read. */
+/** How a photo added to an item is doing: on its way, being read, or not read. */
 export interface LabelState {
   state: 'sending' | 'reading' | 'failed' | null;
   /** Why it failed, when the upload or the request said. */
@@ -99,11 +99,11 @@ export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto
   );
 }
 
-export function LabelStatus({ label }: { label: LabelState }) {
+export function LabelStatus({ label, asked = true }: { label: LabelState; asked?: boolean }) {
   if (label.state === 'failed') {
     return (
       <Alert severity="error" sx={{ mb: 2 }}>
-        {label.message ?? 'The label could not be read.'} Try another photo, or answer here.
+        {label.message ?? 'The photo could not be read.'} Try another photo{asked ? ', or answer here' : ''}.
       </Alert>
     );
   }
@@ -111,7 +111,7 @@ export function LabelStatus({ label }: { label: LabelState }) {
   return (
     <Stack direction="row" role="status" sx={{ alignItems: 'center', gap: 1.5, mb: 2 }}>
       <CircularProgress size={20} aria-label="Working" />
-      <Typography>{label.state === 'sending' ? 'Sending the photo' : 'Reading the label'}</Typography>
+      <Typography>{label.state === 'sending' ? 'Sending the photo' : 'Reading the photo'}</Typography>
     </Stack>
   );
 }

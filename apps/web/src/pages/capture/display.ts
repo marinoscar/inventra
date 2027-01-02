@@ -34,7 +34,7 @@ export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null
 
 /** What it was matched to and why; else the most useful thing known about it. */
 export function lineOf(proposal: Proposal): string {
-  if (proposal.labelReading === 'reading') return 'Reading the label';
+  if (proposal.labelReading === 'reading') return 'Reading the photo';
   if (needsYou(proposal)) return proposal.question?.text ?? 'Tap to answer';
   const { product, match } = proposal;
   if (product?.archived) return `${product.name} is archived. Restore it, or say it is different`;
@@ -93,6 +93,10 @@ export function failureText(code: string | null): string {
 }
 
 export const isReading = (proposal: Proposal) => proposal.photoReading === 'reading';
+
+/** The photos no item holds: the reading named none of them, so they are the person's to place. */
+export const unassigned = (capture: Capture) =>
+  capture.photos.length > 1 ? capture.photos.filter((photo) => !capture.proposals.some((each) => each.photos.some((mine) => mine.photoId === photo.id))) : [];
 
 /** A photo's number, as the questions and sources say it. */
 export const photoNumber = (capture: Capture, photoId: string) => capture.photos.find((each) => each.id === photoId)?.position;

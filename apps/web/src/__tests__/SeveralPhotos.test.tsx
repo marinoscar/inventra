@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
-import { createTestPlatformHost } from '@marinoscar/platform-web/testing';
+import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import type { Capture, Proposal } from '../pages/capture/api';
@@ -8,6 +8,14 @@ import { ReviewPage } from '../pages/capture/ReviewPage';
 import { capture, proposal } from './captureFixtures';
 import { picture } from './pictureFixtures';
 import { responses } from './propertiesFixtures';
+
+vi.mock('../uploads/uploadObject', () => ({
+  uploadObject: async (storage: { initUpload: (input: object) => Promise<{ objectId: string }> }) => ({ id: (await storage.initUpload({})).objectId }),
+}));
+vi.mock('../uploads/preparePhoto', async (original) => ({
+  ...(await original<typeof import('../uploads/preparePhoto')>()),
+  preparePhoto: async (file: File) => ({ blob: file, name: file.name, mimeType: 'image/jpeg' }),
+}));
 
 const WRITER = ['capture:use', 'inventory:read', 'inventory:write', 'places:read', 'places:write'];
 
@@ -206,5 +214,67 @@ describe('ReviewPage with several photos', () => {
     expect(screen.getByRole('button', { name: 'Add 0 ready' })).toBeDisabled();
     expect(await screen.findByRole('button', { name: 'Add 1 ready' }, { timeout: 4000 })).toBeEnabled();
     expect(screen.queryByText('Reading the photos again')).not.toBeInTheDocument();
+  });
+});
+
+describe('ReviewPage with a photo added to an item', () => {
+  const added = { id: 'ph6', evidenceId: 'e6', position: 6, isLabel: true, picture: picture('e6') };
+  const withAdded = capture({
+    photos: [...photos, added],
+    subject: 'one',
+    proposals: [{ ...drill, photos: of(1, 2, 3, 4, 5, 6), sources: [{ field: 'model', photoId: 'ph6' }] }],
+  });
+
+  it('keeps it among the item’s photos, numbered and movable', async () => {
+    renderPage(withAdded);
+    expect(await screen.findByText('6 photos, 1 item. All stay with it.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Photo 6' })).toBeInTheDocument();
+    expect(screen.getByText('Halden HD-18').parentElement).toHaveTextContent('Photo 6');
+  });
+
+  it('the "+" tile sends one more photo of the item to be kept and read', async () => {
+    const one = capture({ photos: photos.slice(0, 1), subject: 'one', proposals: [{ ...drill, photos: of(1), sources: [] }] });
+    let now = one;
+    const { sent } = renderPage(one, {
+      'GET /captures/c1': () => now,
+      'GET /storage/status': { configured: true },
+      'POST /storage/objects/upload/init': { objectId: 'o1', uploadId: 'u', partSize: 5_242_880, totalParts: 1, presignedUrls: [{ partNumber: 1, url: 'https://storage.example.test/o1' }], partUploadAuth: 'none' },
+      'POST /storage/objects/o1/upload/complete': { id: 'o1', status: 'ready' },
+      'GET /storage/objects/o1': { id: 'o1', status: 'ready' },
+      'POST /evidence': { id: 'e9', kind: 'photo', mimeType: 'image/jpeg' },
+      'POST /proposals/d/label-photo': () => (now = capture({ ...one, proposals: [{ ...one.proposals[0]!, labelReading: 'reading' }] })),
+    });
+    expect(await screen.findByText('1 photo, 1 item.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a photo of this item' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Choose a photo of this item'), { target: { files: [new File(['invented'], 'back.jpg', { type: 'image/jpeg' })] } });
+    expect(await screen.findByText('Reading the photo')).toBeInTheDocument();
+    expect(sent('POST').find((each) => each.path === '/proposals/d/label-photo')!.body).toEqual({ evidenceId: 'e9' });
+  });
+
+  it('shows a photo no item holds, and lets it be given one', async () => {
+    const { sent } = renderPage(grouped([{ ...drill, photos: of(1, 2) }, { ...hammer, photos: of(4, 5) }]), {
+      'PUT /captures/c1/photos/ph3/items': grouped(),
+    });
+    const loose = await screen.findByRole('region', { name: '1 photo with no item' });
+    fireEvent.click(within(loose).getByRole('button', { name: 'Photo 3, with no item. Move this photo' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Now with no item');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Halden HD-18 drill' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(sent('PUT')[0]!.body).toEqual({ proposalIds: ['d'] }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '1 photo with no item' })).not.toBeInTheDocument());
+  });
+
+  it('says the photos are still being read when the API refuses to add', async () => {
+    let reads = 0;
+    renderPage(grouped([drill]), {
+      'GET /captures/c1': () => grouped([{ ...drill, photoReading: (reads += 1) > 1 ? 'reading' : null }]),
+      'POST /captures/c1/accept': () => {
+        throw createTestApiError(409, 'The photos are still being read. Wait a moment, then add it.', 'PHOTOS_BEING_READ');
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to inventory' }));
+    expect(await screen.findByText('The photos are still being read. Wait a moment, then add it.')).toBeInTheDocument();
+    expect(await screen.findByText('Reading the photos again')).toBeInTheDocument();
   });
 });
