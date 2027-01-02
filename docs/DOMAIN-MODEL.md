@@ -22,6 +22,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Capture | One set of photos (later also documents) looked at together: up to 40 photos and 200 proposals. Its purpose is items or a place; for items, the person says the photos are of one thing or of several. It is processing, ready to review, done or failed | Three photos of the pantry shelves; four photos of one drill |
 | Capture group | Photos of an items capture that are looked at together: five, in the order taken, or all the photos of one thing. It is waiting, working, done or failed, and only a failed one is tried again | Photos 6 to 10 of a 36-photo capture |
 | To review | The open captures, one entry each, never one per item: ready for you, still working, or needing a hand | "34 things, 3 questions" |
+| Already here | A proposal whose known product is recorded in the capture's place or inside it. It is not added unless a person says so | "You have 3 here, the photos show 8." |
 | Proposal | Something a photo, document or web page may show, waiting for a person. It is ready, needs an answer, accepted or rejected | "Almond flour, 1 lb" |
 | Match | How sure the app is that a proposal is something the household already has: match, likely, possible or none, always with the reason | "Same base, power and color" |
 | Match rejection | "It is different": a product that is not offered for that thing again | This E12 bulb is not the E26 one |
