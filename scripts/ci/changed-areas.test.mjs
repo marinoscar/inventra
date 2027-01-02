@@ -15,6 +15,8 @@ test('a workspace selects its own jobs', () => {
   assert.deepEqual(selected('apps/api/src/notes/notes.service.ts'), ['api', 'api_tests']);
   assert.deepEqual(selected('apps/web/vite.config.ts'), ['web']);
   assert.deepEqual(selected('apps/cli/src/app.ts'), ['cli']);
+  assert.deepEqual(selected('evals/capture/score.mjs', 'evals/capture/cases/001-hammer.json', 'scripts/eval-capture.mjs'), ['api']);
+  assert.deepEqual(selected('evals/capture/README.md'), []);
 });
 
 test('a workspace also selects the jobs whose tests read it', () => {

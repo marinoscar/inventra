@@ -1,0 +1,20 @@
+{
+  "id": "017-remote",
+  "image": "images/017-remote.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "remote",
+        "remote control",
+        "tv remote"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

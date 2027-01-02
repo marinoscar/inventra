@@ -1,0 +1,25 @@
+{
+  "id": "081-dated-cleaner",
+  "image": "images/081-dated-cleaner.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "bottle",
+        "cleaner",
+        "cleaning liquid"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2027-11-01",
+      "shouldAsk": false
+    }
+  ]
+}

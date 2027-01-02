@@ -1,0 +1,21 @@
+{
+  "id": "028-potted-plant",
+  "image": "images/028-potted-plant.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "plant",
+        "potted plant",
+        "house plant",
+        "houseplant"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

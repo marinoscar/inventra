@@ -1,0 +1,25 @@
+{
+  "id": "078-dated-glue",
+  "image": "images/078-dated-glue.jpg",
+  "tags": [
+    "date-label"
+  ],
+  "objects": [
+    {
+      "names": [
+        "bottle",
+        "glue",
+        "bottle of glue"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2028-01-15",
+      "shouldAsk": false
+    }
+  ]
+}

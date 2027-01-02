@@ -1,0 +1,19 @@
+{
+  "id": "019-headphones",
+  "image": "images/019-headphones.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "headphones",
+        "headset"
+      ],
+      "category": "electronics",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

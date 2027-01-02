@@ -1,0 +1,21 @@
+{
+  "id": "062-dim-hammer",
+  "image": "images/062-dim-hammer.jpg",
+  "tags": [
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": null
+    }
+  ]
+}

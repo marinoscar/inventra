@@ -1,0 +1,35 @@
+{
+  "id": "058-hidden-hammer-under-towel",
+  "image": "images/058-hidden-hammer-under-towel.jpg",
+  "tags": [
+    "half-hidden"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": null
+    },
+    {
+      "names": [
+        "towel",
+        "cloth",
+        "blanket"
+      ],
+      "category": [
+        "general",
+        "supplies"
+      ],
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

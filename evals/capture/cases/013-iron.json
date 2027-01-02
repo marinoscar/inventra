@@ -1,0 +1,22 @@
+{
+  "id": "013-iron",
+  "image": "images/013-iron.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "iron",
+        "clothes iron",
+        "steam iron"
+      ],
+      "category": "appliances",
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false
+    }
+  ]
+}

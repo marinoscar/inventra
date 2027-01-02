@@ -1,0 +1,21 @@
+{
+  "id": "041-plate-stack",
+  "image": "images/041-plate-stack.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "plate",
+        "plates",
+        "stack of plates",
+        "dinner plate"
+      ],
+      "category": "kitchen",
+      "count": 6,
+      "attributes": {},
+      "shouldAsk": null
+    }
+  ]
+}

@@ -59,8 +59,9 @@ function aiModules() {
  * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`.
  *
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
- * identification from photos (#33) and matching to known products (#34) built.
- * A place from a photo (#63): built in the API, screen not yet. Documents and web lookups: E10, issue #58.
+ * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
+ * from a photo (#63) built. How good identification is, is measured by hand with
+ * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Documents and web lookups: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],

@@ -1,0 +1,21 @@
+{
+  "id": "076-dark-empty-shelves",
+  "image": "images/076-dark-empty-shelves.jpg",
+  "tags": [
+    "nothing-to-find",
+    "poor-light"
+  ],
+  "objects": [],
+  "ignore": [
+    "shelf",
+    "shelves",
+    "table",
+    "wall",
+    "floor",
+    "drawer",
+    "workbench",
+    "pegboard",
+    "tile",
+    "tiles"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "039-count-balls",
+  "image": "images/039-count-balls.jpg",
+  "tags": [
+    "counting"
+  ],
+  "objects": [
+    {
+      "names": [
+        "ball",
+        "basketball"
+      ],
+      "category": "general",
+      "count": 2,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

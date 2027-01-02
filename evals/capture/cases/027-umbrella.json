@@ -1,0 +1,18 @@
+{
+  "id": "027-umbrella",
+  "image": "images/027-umbrella.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "umbrella"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

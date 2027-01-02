@@ -1,0 +1,20 @@
+{
+  "id": "007-level",
+  "image": "images/007-level.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "level",
+        "spirit level",
+        "bubble level"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "067-dim-count-aa-batteries",
+  "image": "images/067-dim-count-aa-batteries.jpg",
+  "tags": [
+    "counting",
+    "poor-light"
+  ],
+  "objects": [
+    {
+      "names": [
+        "aa battery",
+        "battery",
+        "aa batteries",
+        "batteries"
+      ],
+      "category": "batteries",
+      "count": 3,
+      "attributes": {
+        "size": "AA"
+      },
+      "shouldAsk": null
+    }
+  ]
+}

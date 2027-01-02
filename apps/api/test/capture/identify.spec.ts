@@ -9,6 +9,7 @@ import {
   type AiRuntimeHarness,
   type AiRuntimeHarnessOptions,
 } from '@marinoscar/platform-api/ai/testing';
+import { z } from 'zod';
 import { AiError, registerAiFeature } from '@marinoscar/platform-api/ai';
 import { RateLimitError, type Job } from '@marinoscar/platform-api/jobs';
 
@@ -16,7 +17,7 @@ import { newProposalSchema, type NewProposal } from '../../src/domain/capture/ca
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import { focusByPhoto, toProposals } from '../../src/domain/capture/identify.map';
 import { IDENTIFY_INSTRUCTIONS } from '../../src/domain/capture/identify.prompt';
-import type { IdentifiedObject } from '../../src/domain/capture/identify.schema';
+import { identifyResultSchema, MAX_OBJECTS, type IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CAPTURE_IDENTIFY_FEATURE } from '../../src/platform/ai/capture-identify.feature';
 
 beforeAll(() => registerAiFeature(CAPTURE_IDENTIFY_FEATURE));
@@ -89,6 +90,20 @@ function setup(harness: AiRuntimeHarness | null, options: { watchedAt?: Date; pi
 
 const harnessWith = (...responses: Array<{ outputText: string }>) => harnessOf({ fake: { responses } });
 const saved = (results: ReturnType<typeof setup>['results']) => results.ready.mock.calls[0]![2];
+
+describe('the answer schema', () => {
+  it('has no keyword a provider refuses, and still keeps to the limit', () => {
+    expect(JSON.stringify(z.toJSONSchema(identifyResultSchema))).not.toMatch(/"(maxItems|minimum|maximum)"/);
+    const one: IdentifiedObject = {
+      photo: 1, name: 'Invented jar', description: null, brand: null, model: null, category: null,
+      attributes: [], extraDetails: [], quantity: 1, countIsCertain: true, looks: null, usedFor: null,
+      alsoCalled: [], labelText: null, expiresOn: null, box: null, confidence: 0.9,
+    };
+    const of = (length: number) => identifyResultSchema.safeParse({ showsPlace: false, objects: Array.from({ length }, () => one) }).success;
+    expect([of(MAX_OBJECTS), of(MAX_OBJECTS + 1)]).toEqual([true, false]);
+    expect(identifyResultSchema.safeParse({ showsPlace: false, objects: [{ ...one, photo: 1.5 }] }).success).toBe(false);
+  });
+});
 
 describe('capture.identify', () => {
   it('saves what the model saw, frames the photo and notifies someone who left', async () => {

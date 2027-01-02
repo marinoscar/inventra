@@ -1,0 +1,29 @@
+{
+  "id": "024-filter",
+  "image": "images/024-filter.jpg",
+  "tags": [
+    "one-object"
+  ],
+  "objects": [
+    {
+      "names": [
+        "air filter",
+        "furnace filter",
+        "filter",
+        "hvac filter"
+      ],
+      "category": "filters",
+      "count": 1,
+      "attributes": {
+        "width": 16,
+        "height": 25,
+        "depth": 1,
+        "rating": [
+          "MERV 8",
+          "MERV8"
+        ]
+      },
+      "shouldAsk": false
+    }
+  ]
+}
