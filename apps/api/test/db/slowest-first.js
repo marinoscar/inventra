@@ -4,10 +4,16 @@ const { default: Sequencer } = require('@jest/test-sequencer');
 const SLOWEST = ['stock/ledger-property.db.spec.ts', 'stock/review-fixes.db.spec.ts'];
 
 const isSlow = (test) => SLOWEST.some((file) => test.path.endsWith(file));
+const slowFirst = (tests) => [...tests.filter(isSlow), ...tests.filter((test) => !isSlow(test))];
 
 module.exports = class SlowestFirst extends Sequencer {
+  /** Deals the files out like cards, the longest first, so that no shard gets them all (Jest's own split goes by a hash of the path). */
+  shard(tests, { shardIndex, shardCount }) {
+    const byPath = [...tests].sort((a, b) => (a.path < b.path ? -1 : 1));
+    return slowFirst(byPath).filter((_, index) => index % shardCount === shardIndex - 1);
+  }
+
   sort(tests) {
-    const sorted = super.sort(tests);
-    return [...sorted.filter(isSlow), ...sorted.filter((test) => !isSlow(test))];
+    return slowFirst(super.sort(tests));
   }
 };
