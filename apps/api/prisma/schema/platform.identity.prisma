@@ -127,6 +127,7 @@ model User {
   // composed from app:capture.prisma
   captureSessions  CaptureSession[]
   proposalsDecided Proposal[]
+  matchRejections  MatchRejection[]
 
   // composed from app:catalog.prisma
   productsCreated Product[]
@@ -532,6 +533,7 @@ model Organization {
   webhookEndpoints WebhookEndpoint[]
 
   // composed from app:capture.prisma
+  matchRejections MatchRejection[]
   captureSessions CaptureSession[]
   capturePhotos   CapturePhoto[]
   proposals       Proposal[]

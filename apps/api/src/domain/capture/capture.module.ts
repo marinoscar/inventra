@@ -6,6 +6,7 @@ import { EvidenceModule } from '../evidence/evidence.module';
 import { PlacesModule } from '../places/places.module';
 import { StockModule } from '../stock/stock.module';
 import { CaptureAcceptService } from './capture-accept.service';
+import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { CaptureResults } from './capture.results';
 import { CapturesController, ProposalsController } from './captures.controller';
@@ -31,6 +32,7 @@ function aiModules() {
  * - Capture session: the photos or documents of one capture.
  * - Proposal: one thing that may have been found.
  * - Accept: what one "add" made, so the same key answers again and it can be undone.
+ * - Match rejection: "It is different", a product that is not offered for a thing again.
  *
  * Rules:
  * - A proposal is not inventory. Only an accepted one becomes an item, through the catalog and stock commands.
@@ -41,7 +43,9 @@ function aiModules() {
  * - Identification is a queue job that calls AI on the server, as the person who
  *   started the capture. Its prompt, schema and mapping (`identify.prompt.ts`,
  *   `identify.schema.ts`, `identify.map.ts`) are pure. What a photo says is data.
- * - A similarity score alone never confirms a match.
+ * - A similarity score alone never confirms a match. `matcher.ts` (pure) decides,
+ *   after identification and when a value it reads is changed; one product that
+ *   fits is proposed, several are asked about, and a person's choice stands.
  * - Every change of a proposal's state is in `proposal-state.ts`; anything else is 409 `PROPOSAL_STATE`.
  * - An accept is one transaction, all or nothing, with an `Idempotency-Key`. A
  *   value the person did not change is stored as inferred, and the photo and
@@ -55,13 +59,13 @@ function aiModules() {
  * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`.
  *
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
- * identification from photos (#33) built; matching (#34) and the screens (#35)
- * follow. A place from a photo (#63): built in the API, screen not yet. Documents and web lookups: E10, issue #58.
+ * identification from photos (#33) and matching to known products (#34) built.
+ * A place from a photo (#63): built in the API, screen not yet. Documents and web lookups: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CapturesService, CaptureAcceptService, CaptureResults, CaptureIdentifyHandler, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

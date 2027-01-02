@@ -152,8 +152,13 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   });
   await app
     .get(CaptureResults, { strict: false })
-    .ready(orgId, capture.id, [{ photoId: capture.photos[0]!.id, name: `${mark} jar`, box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }]);
-  const [proposal] = data<{ proposals: Array<{ id: string }> }>(await call(app, token, 'GET', `/captures/${capture.id}`)).proposals;
+    .ready(orgId, capture.id, [
+      { photoId: capture.photos[0]!.id, name: `${mark} jar`, box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } },
+      // Named like the product, so it is offered, and then said to be different.
+      { name: `${mark} bulb` },
+    ]);
+  const [proposal, similar] = data<{ proposals: Array<{ id: string }> }>(await call(app, token, 'GET', `/captures/${capture.id}`)).proposals;
+  expect((await call(app, token, 'PATCH', `/proposals/${similar!.id}`, { productId: null })).statusCode).toBe(200);
   const added = await app.inject({
     method: 'POST',
     url: `/api/captures/${capture.id}/accept`,

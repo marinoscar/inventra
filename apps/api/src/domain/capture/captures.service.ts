@@ -10,18 +10,24 @@ import { inHousehold, lockActiveProduct, toDate } from '../catalog/catalog.scope
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
 import { captureError, captureNotFound, proposalNotFound, transition } from './capture.errors';
+import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { lockSession, settleSession } from './capture.scope';
 import {
   EDITABLE_FIELDS,
   type CapturePurpose,
   type CreateCaptureInput,
+  type Match,
   type Question,
   type UpdateCaptureInput,
   type UpdateProposalInput,
 } from './capture.schemas';
 import type { CaptureView } from './capture.view';
 import { enqueueLook } from './place.job';
+import { isMatchQuestion } from './matcher';
+
+/** A change of one of these is matched again. */
+const MATCHED_FIELDS = ['name', 'brand', 'model', 'categoryId', 'attributes', 'extraDetails', 'labelText', 'productId'] as const;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -34,6 +40,7 @@ export class CapturesService {
     private readonly places: PlacesService,
     private readonly evidence: EvidenceService,
     private readonly reader: CaptureReader,
+    private readonly matching: CaptureMatching,
   ) {}
 
   async create(principal: Principal, { evidenceIds, placeId, purpose }: CreateCaptureInput): Promise<CaptureView> {
@@ -127,7 +134,7 @@ export class CapturesService {
 
   /** Corrects values, or answers the question. What the person changed is remembered. */
   async updateProposal(principal: Principal, proposalId: string, patch: UpdateProposalInput): Promise<CaptureView> {
-    const sessionId = await inHousehold(this.prisma, principal, async (tx) => {
+    const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       const row = await this.lockProposal(tx, proposalId);
       const { answer, ...sent } = patch;
       let values: Omit<UpdateProposalInput, 'answer'> = sent;
@@ -135,6 +142,9 @@ export class CapturesService {
         const option = (row.question as Question | null)?.options.find((candidate) => candidate.id === answer.optionId);
         if (!option) throw captureError('CAPTURE_UNKNOWN_ANSWER');
         values = { ...option.values, ...sent };
+      } else if (answer && isMatchQuestion(row.question as Question | null) && values.productId === undefined) {
+        // "Something else": none of the products offered.
+        values = { ...sent, productId: null };
       }
       const status = transition(row, answer ? 'answer' : 'edit');
       if (values.placeId) await this.places.lockUsable(tx, values.placeId);
@@ -172,7 +182,7 @@ export class CapturesService {
       }
 
       const { expiresOn, ...columns } = values;
-      await tx.proposal.update({
+      const after = await tx.proposal.update({
         where: { id: row.id },
         data: {
           ...columns,
@@ -183,6 +193,12 @@ export class CapturesService {
           editedFields: [...edited],
         },
       });
+      // "It is different": what was offered is not offered for this thing again.
+      if (values.productId === null) {
+        const offered = ((row.match as Match | null)?.candidates ?? []).map((candidate) => candidate.productId);
+        if (offered.length) await this.matching.reject(tx, orgId, principal.userId, offered, after, row);
+      }
+      if (answer || MATCHED_FIELDS.some((field) => values[field] !== undefined)) await this.matching.run(tx, { id: row.id });
       return row.sessionId;
     });
     return this.reader.get(principal, sessionId);

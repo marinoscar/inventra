@@ -216,6 +216,21 @@ export class ProductsService {
     }, outer);
   }
 
+  /** Every product that is not archived, for another context to match a thing against. */
+  async matchCandidates(tx: Prisma.TransactionClient) {
+    const rows = await tx.product.findMany({ where: { archivedAt: null }, select: SELECT, orderBy: { id: 'asc' } });
+    return rows.map(view).map(({ id, name, alsoCalled, brand, model, categoryId, attributes, codes }) => ({
+      id,
+      name,
+      alsoCalled,
+      brand,
+      model,
+      categoryId,
+      attributes: attributes as Attributes,
+      codes: codes.map(({ code }) => code),
+    }));
+  }
+
   /** Id, name and archive state of these products, for another context's screens. */
   brief(tx: Prisma.TransactionClient, ids: readonly string[]) {
     return tx.product.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, archivedAt: true } });

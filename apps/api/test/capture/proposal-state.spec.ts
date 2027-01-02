@@ -5,6 +5,7 @@ const ALLOWED: Record<ProposalAction, Partial<Record<ProposalStatus, ProposalSta
   edit: { ready: 'ready', needs_answer: 'needs_answer' },
   answer: { needs_answer: 'ready' },
   ask: { ready: 'needs_answer', needs_answer: 'needs_answer' },
+  withdraw: { needs_answer: 'ready' },
   accept: { ready: 'accepted' },
   reject: { ready: 'rejected', needs_answer: 'rejected' },
   undo: { accepted: 'ready' },
