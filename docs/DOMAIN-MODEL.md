@@ -11,6 +11,7 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Category | The kind of product. It names the typed attributes a product has, how it is usually tracked and whether it expires | Lighting: base, power, color |
 | Asset | One physical thing tracked on its own | The drill in the garage |
 | Stock lot | An amount of one product in one place, with its own dates | 4 bulbs on shelf B, bought Dec 12 |
+| Stock alert | A lot that expires or a product below what you keep, told once and open until it no longer applies | Almond flour expires Jan 9 |
 | Movement | One recorded change to lots or assets: receive, use, move, adjust or dispose, with a line for each one it changed. Screens call it history | Used 2 |
 | Purchase | Where things came from: seller, date, price, order and invoice number, return date | The order with the drill and the gloves |
 | Evidence | A stored photo or document that supports a fact | The receipt |

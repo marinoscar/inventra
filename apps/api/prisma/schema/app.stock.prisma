@@ -25,6 +25,7 @@ model StockLot {
   facts   Fact[]
   lines   MovementLine[]
   evidenceLinks EvidenceLink[]
+  alerts  StockAlert[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])

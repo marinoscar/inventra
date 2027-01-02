@@ -8,6 +8,7 @@ export const DOMAIN_DEPENDENCIES = {
   catalog: [],
   stock: ['places', 'catalog'],
   evidence: [],
+  alerts: ['places', 'catalog', 'stock'],
   capture: ['places', 'catalog', 'stock', 'evidence'],
   search: ['places', 'catalog', 'stock', 'evidence'],
   ask: ['places', 'catalog', 'stock', 'evidence', 'capture', 'search'],

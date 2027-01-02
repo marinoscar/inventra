@@ -29,5 +29,5 @@ const scope = self as unknown as WorkerScope;
 scope.addEventListener('install', () => void scope.skipWaiting());
 scope.addEventListener('activate', (event: NotificationsExtendableEvent) => event.waitUntil(scope.clients.claim()));
 
-// The favicon doubles as the badge: put PNGs under public/icons for crisper OS toasts.
-registerNotificationServiceWorkerHandlers(scope, { icon: '/favicon.svg', badge: '/favicon.svg' });
+// A PNG icon: phones do not draw an SVG notification icon reliably.
+registerNotificationServiceWorkerHandlers(scope, { icon: '/icons/icon-192.png', badge: '/favicon.svg' });

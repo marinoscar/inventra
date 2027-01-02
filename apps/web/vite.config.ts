@@ -24,6 +24,12 @@ export function readIdentity(path = IDENTITY_PATH): WebIdentity {
   return JSON.parse(readFileSync(path, 'utf8')) as WebIdentity;
 }
 
+/**
+ * The installed app's status bar and splash screen: the dark background (`BRAND.dark.background`
+ * in src/theme.ts, docs/branding), whatever the light colours in identity.json are (ADR 0007).
+ */
+export const SHELL_COLOR = '#131313';
+
 const SLICES_PATH = join(HERE, '..', '..', 'packages', 'shared', 'slices.json');
 
 /** The slice ids in `packages/shared/slices.json` `enabled` (validated at run time by `@app/shared`). */
@@ -75,22 +81,30 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
-/** `index.html` with the identity in its `<title>` and theme colour. */
+/** `index.html` with the identity in its `<title>` and the installed app's colour. */
 export function renderIndexHtml(html: string, identity: WebIdentity): string {
   const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  return html.replaceAll('%APP_NAME%', escape(identity.productName)).replaceAll('%APP_THEME_COLOR%', identity.themeColor);
+  return html.replaceAll('%APP_NAME%', escape(identity.productName)).replaceAll('%APP_THEME_COLOR%', SHELL_COLOR);
 }
 
 /** The web app manifest, from the same identity. */
 export function renderManifest(identity: WebIdentity): string {
   const manifest = {
+    id: '/',
     name: identity.productName,
     short_name: identity.productName,
     start_url: '/',
+    scope: '/',
     display: 'standalone',
-    theme_color: identity.themeColor,
-    background_color: identity.backgroundColor,
-    icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    theme_color: SHELL_COLOR,
+    background_color: SHELL_COLOR,
+    // PNGs drawn from public/icons/source.svg. A phone crops the maskable one to its own shape.
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+    ],
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
