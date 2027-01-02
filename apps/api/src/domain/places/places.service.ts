@@ -121,12 +121,23 @@ export class PlacesService implements OnModuleInit {
     return outer ? work(outer, householdOf(principal)) : this.run(principal, work);
   }
 
-  update(principal: Principal, placeId: string, patch: UpdatePlaceDto): Promise<PlaceView> {
-    return this.withPlace(principal, placeId, async (tx, place) => {
+  update(principal: Principal, placeId: string, patch: UpdatePlaceDto, outer?: Prisma.TransactionClient): Promise<PlaceView> {
+    const work = async (tx: Prisma.TransactionClient, place: PlaceRow) => {
       const { id } = place;
       if (patch.name !== undefined) await this.assertNameFree(tx, place.propertyId, place.parentId, patch.name, id);
       await tx.place.update({ where: { id }, data: patch });
       return this.view(tx, id, place.propertyId);
+    };
+    if (!outer) return this.withPlace(principal, placeId, work);
+    const id = canonical(placeId);
+    const find = () => outer.place.findUnique({ where: { id }, select: SELECT });
+    return find().then(async (before) => {
+      if (!before) throw placeNotFound();
+      await lockProperties(outer, [before.propertyId]);
+      const place = await find();
+      // Moved to another property while this waited: its lock is not held.
+      if (!place || place.propertyId !== before.propertyId) throw new ConflictException('This place is being moved. Try again.');
+      return work(outer, place);
     });
   }
 

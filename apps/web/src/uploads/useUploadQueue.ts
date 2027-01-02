@@ -291,5 +291,9 @@ export function useUploadQueue(options: UseUploadQueueOptions = {}) {
     [],
   );
 
-  return { items, add, retry, cancel, cancelAll, unsaved };
+  /** Takes a file off the list, saved or not. What was recorded stays recorded. */
+  const remove = useCallback((id: string) => drop([id]), [drop]);
+  const clear = useCallback(() => drop(itemsRef.current.map((item) => item.id)), [drop]);
+
+  return { items, add, retry, cancel, cancelAll, remove, clear, unsaved };
 }

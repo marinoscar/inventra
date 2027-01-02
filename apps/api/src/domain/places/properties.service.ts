@@ -51,14 +51,15 @@ export class PropertiesService {
     });
   }
 
-  create(principal: Principal, input: CreatePropertyDto) {
-    return this.run(principal, async (tx, orgId) => {
+  create(principal: Principal, input: CreatePropertyDto, outer?: Prisma.TransactionClient) {
+    const work = async (tx: Prisma.TransactionClient, orgId: string) => {
       const row = await tx.property.create({
         data: { orgId, createdByUserId: principal.userId, name: input.name, kind: input.kind, timeZone: input.timeZone },
         select: SELECT,
       });
       return view(row);
-    });
+    };
+    return outer ? work(outer, householdOf(principal)) : this.run(principal, work);
   }
 
   update(principal: Principal, id: string, patch: UpdatePropertyDto) {

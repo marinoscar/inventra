@@ -14,13 +14,14 @@
 // core's `maintenance` namespace is registered by `PlatformHostCoreModule.forRoot()`,
 // first in PLATFORM_MODULES, so before `SettingsModule.forRoot()` too.)
 import '../notes/notes.settings';
+import '../domain/ask/ask.settings';
 import './storage.settings';
 // Everything the enabled slices add to the registries (settings namespaces,
 // credential purposes, storage prefixes, notifications, onboarding steps...).
 // Before the first `forRoot()` below, and never from `onModuleInit`.
 import './slices/bootstrap';
 // EXAMPLE OAuth scopes and one protected resource over the notes routes; delete it with `oauthServer: {}` below.
-import './oauth-example';
+import '../domain/ask/mcp/mcp.oauth';
 
 import { APP_NAME } from '@app/shared';
 import { Global, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
@@ -119,7 +120,7 @@ export const PLATFORM_MODULES = [
   // Sign-in, sessions, tokens, users, the allowlist and organizations, plus
   // the guards and decorators every route uses (`@Auth()`, `@Public()`).
   // `oauthServer: {}` mounts the OAuth server sub-slice (off at runtime until an administrator
-  // switches it on at /admin/settings/oauth-clients). Delete the line, and ./oauth-example.ts, to drop it.
+  // switches it on at /admin/settings/oauth-clients). Connected assistants (`/api/mcp`, ../domain/ask/mcp/) need it.
   IdentityModule.forRoot({ imports: [AppHostModule], oauthServer: {}, enableTestAuth: process.env.NODE_ENV !== 'production' }),
   // `/api/system-settings`, `/api/user-settings`, `/api/org-settings`.
   SettingsModule.forRoot({ imports: [AppHostModule] }),

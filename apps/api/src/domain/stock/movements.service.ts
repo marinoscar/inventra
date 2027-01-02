@@ -179,16 +179,16 @@ export class MovementsService {
   }
 
   /** Takes an amount out of a lot. */
-  use(principal: Principal, input: UseInput, options: CommandOptions) {
+  use(principal: Principal, input: UseInput, options: CommandOptions, tx?: Prisma.TransactionClient) {
     return this.run(principal, 'use', input, options, async (scope) => {
       const lot = await this.lockLot(scope.tx, input.lotId);
       const line = await this.takeOut(scope, lot, decimal(input.quantity));
       return { note: input.note, productId: lot.productId, lines: [line] };
-    });
+    }, tx);
   }
 
   /** Puts a lot, part of one, or an asset in another place. */
-  move(principal: Principal, input: MoveInput, options: CommandOptions) {
+  move(principal: Principal, input: MoveInput, options: CommandOptions, tx?: Prisma.TransactionClient) {
     return this.run(principal, 'move', input, options, async (scope) => {
       const { tx } = scope;
       const { lotId, assetId, toPlaceId, note } = input;
@@ -211,7 +211,7 @@ export class MovementsService {
       this.assertEnough(lot, amount);
       if (lot.placeId === toPlaceId) throw stockError('ALREADY_THERE');
       return { note, productId: lot.productId, lines: await this.moveLot(scope, lot, toPlaceId, amount) };
-    });
+    }, tx);
   }
 
   /** Everything directly in one place, to another, as one movement. Places inside it stay. */
@@ -243,7 +243,7 @@ export class MovementsService {
   }
 
   /** What was counted. Writes the difference, also when it is 0: someone looked. */
-  adjust(principal: Principal, input: AdjustInput, options: CommandOptions) {
+  adjust(principal: Principal, input: AdjustInput, options: CommandOptions, tx?: Prisma.TransactionClient) {
     return this.run(principal, 'adjust', input, options, async ({ tx, by }) => {
       const seen = await tx.stockLot.findUnique({ where: { id: input.lotId }, select: { productId: true, placeId: true } });
       if (!seen) throw lotNotFound();
@@ -260,7 +260,7 @@ export class MovementsService {
       await this.facts.record(tx, by, { lotId: lot.id }, [{ field: 'quantity', changed: !delta.isZero() }], 'observed');
       const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
       return { note: input.note, productId: lot.productId, lines: [{ lotId: lot.id, delta, ...place, balanceAfter: counted }] };
-    });
+    }, tx);
   }
 
   /**
@@ -311,7 +311,7 @@ export class MovementsService {
   }
 
   /** Gone for good: thrown away, given away, broken beyond keeping. */
-  dispose(principal: Principal, input: DisposeInput, options: CommandOptions) {
+  dispose(principal: Principal, input: DisposeInput, options: CommandOptions, tx?: Prisma.TransactionClient) {
     return this.run(principal, 'dispose', input, options, async (scope) => {
       const { tx, by } = scope;
       const note = input.note ? `${input.reason}: ${input.note}` : input.reason;
@@ -324,7 +324,7 @@ export class MovementsService {
       const lot = await this.lockLot(tx, input.lotId!);
       const amount = input.quantity === undefined ? lot.quantity : decimal(input.quantity);
       return { note, productId: lot.productId, lines: [await this.takeOut(scope, lot, amount)] };
-    });
+    }, tx);
   }
 
   /**
@@ -520,6 +520,29 @@ export class MovementsService {
       select: { id: true },
     });
     return line !== null;
+  }
+
+  /**
+   * The amount and place of these lots and assets now, for a caller that worked
+   * something out from them. With `lock`, they stay so until the transaction
+   * ends: products, then places, then lots, then assets, as the commands lock.
+   * One that is gone has no entry.
+   */
+  async stateOf(tx: Prisma.TransactionClient, { lotIds, assetIds }: { lotIds: string[]; assetIds: string[] }, lock: boolean) {
+    const read = () => tx.stockLot.findMany({ where: { id: { in: lotIds } }, select: { id: true, productId: true, placeId: true, quantity: true } });
+    let lots = await read();
+    if (lock && lots.length) {
+      for (const id of [...new Set(lots.map((lot) => lot.productId))].sort()) await lockProduct(tx, id, 'share');
+      await this.places.lockExisting(tx, lots.flatMap((lot) => lot.placeId ?? []));
+      await tx.$queryRaw`SELECT id FROM stock_lots WHERE id = ANY(${lots.map((lot) => lot.id)}::uuid[]) ORDER BY id FOR UPDATE`;
+      lots = await read();
+    }
+    const assets = [];
+    for (const id of [...assetIds].sort()) {
+      const asset = lock ? await this.assets.lockForMovement(tx, id) : await this.assets.find(tx, id);
+      assets.push({ id, placeId: asset.placeId, archived: Boolean(asset.archivedAt) });
+    }
+    return { lots: lots.map(({ id, placeId, quantity }) => ({ id, placeId, quantity: quantity.toNumber() })), assets };
   }
 
   /** History, newest first. */

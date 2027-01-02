@@ -64,11 +64,31 @@ afterAll(async () => {
   await app?.close();
 });
 
+const TALK = ['Conversation', 'Message', 'MessageStep', 'ProposedChange'];
+
+describe('a personal export', () => {
+  it("holds the person's own talk with its messages and steps, and nobody else's", async () => {
+    const { datasets, text } = await exported(households.home, 'user-data');
+    for (const name of TALK) expect([name, datasets[snake(name)]?.length]).toEqual([name, 1]);
+    expect(datasets.account).toHaveLength(1);
+    expect(text).toContain(`${ours.mark} answer`);
+    expect(text).not.toContain(theirs.mark);
+    const other = await exported(households.viewer, 'user-data');
+    expect(other.text).not.toContain(`${ours.mark} answer`);
+    expect(other.datasets.message).toEqual([]);
+  });
+});
+
 describe('the organization export', () => {
   it('holds every domain table, row for row, and no other household', async () => {
     const { datasets, text } = await exported(admin, 'org-data');
     const counts = await domainRows(app, orgId);
-    for (const { name } of domainModels()) {
+    // What a person said to the assistant is theirs alone, not the administrator's.
+    for (const name of TALK) expect([name, counts[name]! > 0, datasets[snake(name)]]).toEqual([name, true, undefined]);
+    expect(text).not.toContain(`${ours.mark} question`);
+    expect(text).not.toContain(`${ours.mark} answer`);
+    for (const name of ['organization', 'members']) expect(datasets[name]?.length).toBeGreaterThan(0);
+    for (const { name } of domainModels().filter((each) => !TALK.includes(each.name))) {
       expect([name, datasets[snake(name)]?.length]).toEqual([name, counts[name]]);
       expect([name, counts[name]! > 0]).toEqual([name, true]);
     }

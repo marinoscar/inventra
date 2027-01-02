@@ -238,10 +238,10 @@ export class EvidenceService {
    * Makes one of a record's photos its main picture. In one transaction, under
    * the record's lock, so there are never two.
    */
-  async setMainPicture(principal: Principal, target: ItemTarget, evidenceId: string): Promise<void> {
+  async setMainPicture(principal: Principal, target: ItemTarget, evidenceId: string, outer?: Prisma.TransactionClient): Promise<void> {
     const household = householdOf(principal);
     const item = { key: target.key, id: target.id.toLowerCase() };
-    await this.run(household, async (tx) => {
+    const work = async (tx: Prisma.TransactionClient) => {
       const held = await tx.$queryRaw<unknown[]>`SELECT 1 FROM evidence WHERE id = ${evidenceId}::uuid FOR SHARE`;
       if (held.length === 0) throw evidenceNotFound();
       await lockItems(tx, household.orgId, [item]);
@@ -253,7 +253,8 @@ export class EvidenceService {
       if (links.some((link) => link.isMain)) return;
       await tx.evidenceLink.updateMany({ where: { [item.key]: item.id, isMain: true }, data: { isMain: false } });
       await tx.evidenceLink.update({ where: { id: links[0]!.id }, data: { isMain: true } });
-    });
+    };
+    await (outer ? work(outer) : this.run(household, work));
   }
 
   /** A link to the original that works for a few minutes. */
@@ -325,6 +326,11 @@ export class EvidenceService {
       if (prismaCode(error) === 'P2003') throw new NotFoundException(`${LINK_TARGETS[target.key]} not found`);
       throw error;
     }
+  }
+
+  /** For another context: the stored file behind each of these, those of the household only. */
+  filesOf(tx: Prisma.TransactionClient, ids: readonly string[]) {
+    return tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: { id: true, storageObjectId: true, mimeType: true } });
   }
 
   /**

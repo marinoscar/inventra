@@ -74,7 +74,7 @@ export class AssetsService {
     return inHousehold(this.prisma, principal, (tx) => this.find(tx, assetId));
   }
 
-  update(principal: Principal, assetId: string, input: UpdateAssetInput): Promise<AssetView> {
+  update(principal: Principal, assetId: string, input: UpdateAssetInput, outer?: Prisma.TransactionClient): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const before = await this.find(tx, assetId);
       const { updatedAt, acquiredOn, checked, ...columns } = input;
@@ -99,7 +99,7 @@ export class AssetsService {
         checked ? 'observed' : 'stated',
       );
       return after;
-    });
+    }, outer);
   }
 
   /**
@@ -202,7 +202,8 @@ export class AssetsService {
     return new Map(groups.map((group) => [group.placeId as string, group._count._all]));
   }
 
-  private async find(tx: Prisma.TransactionClient, id: string): Promise<AssetView> {
+  /** One asset in the caller's transaction; 404 for another household's. */
+  async find(tx: Prisma.TransactionClient, id: string): Promise<AssetView> {
     const row = await tx.asset.findUnique({ where: { id }, select: SELECT });
     if (!row) throw assetNotFound();
     const places = await this.holdings.get().places(tx, row.placeId ? [row.placeId] : []);

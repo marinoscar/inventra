@@ -173,6 +173,12 @@ describe('GET /api/inventory', () => {
     expect((await names('sort=kind')).slice(0, 2)).toEqual(['Cordless drill', 'Old drill']);
   });
 
+  it('sorts by when a thing was added', async () => {
+    const newest = await names('sort=-added');
+    expect(newest.at(-1)).toBe('AA batteries');
+    expect((await names('sort=added'))[0]).toBe('AA batteries');
+  });
+
   it('pages, and counts a page past the end', async () => {
     const pages = [await list('pageSize=4'), await list('pageSize=4&page=2')];
     expect(pages.map((each) => [each.total, each.totalPages, each.items.length])).toEqual([

@@ -86,6 +86,8 @@ jobs:
       - run: node scripts/eval-capture.mjs --provider fake --cases 001-hammer,077-dated-detergent,002-screwdriver --no-store
       # The search evaluation's scoring and set (evals/search).
       - run: node --test evals/search/*.test.mjs
+      # The ask evaluation's scoring and set (evals/ask).
+      - run: node --test evals/ask/*.test.mjs
 
   api-tests:
     name: API unit tests, conformance
@@ -154,6 +156,10 @@ jobs:
         run: |
           npm run build --workspace=api
           node scripts/eval-search.mjs --provider none --split tune --kinds name,facts,absent --require 95 --no-store
+      # Three questions of the ask evaluation with the fake provider: the script,
+      # the loop and the tools. No key, no cost. Uses the build of the step above.
+      - if: matrix.shard == 1
+        run: node scripts/eval-ask.mjs --provider fake --cases where-1,not-owned-1,change-1 --require 100 --no-store
 
   web:
     name: Web ${{ matrix.shard == 1 && 'typecheck, build, tests' || 'tests' }} (${{ matrix.shard }}/2)

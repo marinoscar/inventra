@@ -18,11 +18,11 @@ Measured on 2027-01-02 with invented items and drawings:
 
 | What | Measured | For 1,000 items |
 |---|---|---|
-| Embedding | 219 tokens for 36 short texts | about 20,000 to 70,000 tokens, once; then only what changes |
+| Embedding | 2,346 texts, 14,158 tokens | about $0.0003 at the commonly listed price, once; then only what changes |
 | Splitting a sentence (`gpt-6-luna`, low effort) | about 240 in, 100 out, 0.7 to 1.1 s | per sentence, kept 10 minutes |
 | A picture search (describe, then compare 12) | about 5,100 in, 440 out, 5 s | about $0.73 per 1,000 searches at the listed `gpt-6-luna` price |
 
-The price list has no price for `text-embedding-3-small`: the provider's price page could not be reached to check one, so its cost is shown as unknown. At the commonly listed $0.02 per million tokens, indexing 1,000 items would be well under one cent.
+The price list has no price for `text-embedding-3-small`: the provider's price page could not be reached to check one, so its cost is shown as unknown. The amounts above use the commonly listed $0.02 per million tokens.
 
 Something is listed as near from a similarity of 0.3. It is called a best match by meaning alone only from 0.6: below that it is under "Also related". How well search does, and how to measure it again, is in [evals/search](../../evals/search/README.md).
 
