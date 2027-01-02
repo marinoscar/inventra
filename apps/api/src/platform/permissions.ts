@@ -18,10 +18,9 @@ import { ASK_PERMISSIONS } from '../domain/ask/ask.permissions';
 import { CAPTURE_PERMISSIONS } from '../domain/capture/capture.permissions';
 import { CATALOG_PERMISSIONS } from '../domain/catalog/catalog.permissions';
 import { PLACES_PERMISSIONS } from '../domain/places/places.permissions';
-import { NOTES_PERMISSIONS } from '../notes/notes.permissions';
 import { enabledPermissionSlices } from './slices/manifest';
 
 export const PERMISSION_OPTIONS = {
   slices: ['identity', 'settings', 'jobs', 'nodes', 'user-data', ...enabledPermissionSlices()],
-  app: { permissions: [NOTES_PERMISSIONS, PLACES_PERMISSIONS, CATALOG_PERMISSIONS, CAPTURE_PERMISSIONS, ASK_PERMISSIONS] },
+  app: { permissions: [PLACES_PERMISSIONS, CATALOG_PERMISSIONS, CAPTURE_PERMISSIONS, ASK_PERMISSIONS] },
 } satisfies PlatformPermissionOptions;

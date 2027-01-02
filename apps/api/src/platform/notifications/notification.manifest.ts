@@ -34,9 +34,8 @@ import { contributions } from '../slices/contributions';
 import { isSliceEnabled } from '../slices/manifest';
 import { CAPTURE_NOTIFICATIONS } from './capture-ready.notification';
 import { IDENTITY_NOTIFICATIONS } from './identity.notifications';
-import { NOTES_NOTIFICATIONS } from './notes-archived.notification';
 
-/** The app's own channels (a webhook, SMS). Empty: the platform's three cover the sample. */
+/** The app's own channels (a webhook, SMS). Empty: the platform's three cover this app. */
 export const APP_NOTIFICATION_CHANNELS: readonly NotificationChannelDef[] = [];
 
 registerPlatformNotificationChannels();
@@ -49,5 +48,4 @@ registerNotifications(BROADCASTS_NOTIFICATIONS);
 registerNotifications(OPS_NOTIFICATIONS);
 registerNotifications(NODES_NOTIFICATIONS);
 registerNotifications(contributions().notifications);
-registerNotifications(NOTES_NOTIFICATIONS);
 registerNotifications(CAPTURE_NOTIFICATIONS);

@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
 
+import { FirstSearchRecorder } from '../../platform/onboarding/first-search';
 import { PictureRegistry } from '../picture-source';
 import { PhotoSearchService } from './photo-search.service';
 import { NotThisOneDto, PhotoSearchDto, SearchQueryDto } from './search.schemas';
@@ -16,12 +17,14 @@ export class SearchController {
     private readonly searches: SearchService,
     private readonly pictures: PictureRegistry,
     private readonly photos: PhotoSearchService,
+    private readonly firstSearch: FirstSearchRecorder,
   ) {}
 
   @Get()
   @Auth({ permissions: ['inventory:read'] })
   async search(@CurrentPrincipal() principal: Principal, @Query() query: SearchQueryDto) {
     const result = await this.searches.search(principal, query);
+    if (query.q) await this.firstSearch.searched(principal.userId);
     const items = await this.pictures.attach(principal, result.items, (row) => [
       ...(row.assetId ? [{ key: 'assetId' as const, id: row.assetId }] : []),
       { key: 'productId' as const, id: row.productId },

@@ -15,7 +15,7 @@ import { StockModule } from './stock/stock.module';
  * use which, is in docs/ARCHITECTURE.md; `dependencies.ts` is the same rule as
  * data and `test/domain-dependencies.spec.ts` enforces it.
  *
- * To fill a context in, copy the shape of `src/notes/` (docs/PLATFORM.md, "Add a feature").
+ * To fill a context in, copy the shape of `places/` (docs/PLATFORM.md, "Add a feature").
  */
 @Module({
   imports: [PictureSourceModule, TextMatchModule, PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule],

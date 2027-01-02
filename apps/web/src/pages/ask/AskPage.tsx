@@ -27,6 +27,7 @@ import {
   type Refusal,
 } from './api';
 import { Composer } from './Composer';
+import { FirstRun, useFirstSteps } from './FirstRun';
 import { JustAdded } from './JustAdded';
 import { Message } from './Message';
 import { NeedsAttention } from './NeedsAttention';
@@ -101,6 +102,7 @@ export function AskPage() {
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((at) => at + 1), []);
   const household = useHousehold(version);
+  const firstSteps = useFirstSteps(`${version}:${busy}`);
 
   const conversation = useRef<string | null>(null);
   const answering = useRef<{ messageId?: string; abort: AbortController } | null>(null);
@@ -258,6 +260,9 @@ export function AskPage() {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 340px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: { xs: 'calc(100dvh - 220px)', md: 'calc(100dvh - 200px)' } }}>
+          {!started && firstSteps && (
+            <FirstRun steps={firstSteps} version={version} thing={household?.recent[0]?.name} onAsk={(question) => void (canAsk && send(question))} />
+          )}
           {/* On a phone these come first, and fold away once a conversation starts. */}
           {!started && <Box sx={{ display: { xs: 'block', md: 'none' } }}>{side}</Box>}
           {started && (
@@ -267,12 +272,12 @@ export function AskPage() {
               ))}
             </Paper>
           )}
-          {!started && empty && (
+          {!started && empty && !firstSteps && (
             <Alert severity="info" action={<Button component={RouterLink} to="/properties" color="inherit">Set up</Button>}>
               Nothing is recorded yet. Add your property and its places, then your things.
             </Alert>
           )}
-          {!started && canAsk && household && (
+          {!started && !firstSteps && canAsk && household && (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
               {examples(household).map((question) => (
                 <Button key={question} variant="outlined" color="inherit" onClick={() => void send(question)} sx={{ minHeight: 44, textAlign: 'left' }}>

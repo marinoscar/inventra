@@ -21,7 +21,7 @@ export class OnboardingFeaturesAdapter implements OnboardingFeatureGate {
     switch (feature) {
       case 'ai': {
         // Loaded lazily and by token: the AI slice may not be mounted.
-        const { AiConfigService } = await import('@marinoscar/platform-api/ai');
+        const { AiConfigService } = require('@marinoscar/platform-api/ai') as typeof import('@marinoscar/platform-api/ai');
         const config = this.modules.get(AiConfigService, { strict: false });
         return config ? config.isEnabled() : false;
       }

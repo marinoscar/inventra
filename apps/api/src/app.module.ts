@@ -8,7 +8,6 @@ import { RegistryFreezeService } from '@marinoscar/platform-api/core';
 
 import configuration from './config/configuration';
 import { DomainModule } from './domain/domain.module';
-import { NotesModule } from './notes/notes.module';
 import { PLATFORM_MODULES } from './platform/platform';
 import { PrismaModule } from './prisma/prisma.service';
 
@@ -24,10 +23,8 @@ import { PrismaModule } from './prisma/prisma.service';
     EventEmitterModule.forRoot(),
     PrismaModule,
     ...PLATFORM_MODULES,
-    // Inventra's domain (src/domain/), then the starter's sample feature,
-    // kept as the pattern to copy until E02 replaces it.
+    // Inventra's domain (src/domain/).
     DomainModule,
-    NotesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
