@@ -124,4 +124,10 @@ describe('PlacePicker', () => {
 
     expect(await screen.findByText('No options')).toBeInTheDocument();
   });
+
+  it('lists a place and what is inside it first', async () => {
+    const { open, options } = renderPicker({ firstBranchId: 'garage' });
+    await open();
+    expect(options()[0]).toBe('Hillside house › Garage');
+  });
 });
