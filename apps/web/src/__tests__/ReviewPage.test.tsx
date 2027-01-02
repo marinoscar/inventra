@@ -317,6 +317,22 @@ describe('ReviewPage', () => {
     await waitFor(() => expect(sent('POST')).toHaveLength(1));
   });
 
+  it('one thing: a value the label spells without the space was read from it', async () => {
+    const lamp = proposal('p1', 1, 'Invented bulb', { categoryId: 'lighting', attributes: { power: 9 }, labelText: '9W' });
+    renderPage(capture({ proposals: [lamp] }));
+    expect(await screen.findByText('9 W')).toBeInTheDocument();
+    expect(screen.getByText('Label read')).toBeInTheDocument();
+    expect(screen.queryByText('Suggested')).not.toBeInTheDocument();
+  });
+
+  it('names what was added after the item it went into', async () => {
+    const known = { ...flour, status: 'accepted' as const, productId: 'flour', product: { id: 'flour', name: 'Invented pantry flour', held: 1, archived: false }, accepted: { acceptId: 'a1', productId: 'flour', assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } };
+    renderPage(capture({ proposals: [known], accepts: [{ id: 'a1', proposalIds: ['p1'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }] }));
+    expect(await screen.findByText('Added Invented pantry flour')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Invented pantry flour' })).toHaveAttribute('href', '/inventory/products/flour');
+    expect(screen.queryByText(/Almond flour/)).not.toBeInTheDocument();
+  });
+
   it('one thing: changing a value on the form does not open every field, and is saved before adding', async () => {
     const drill = proposal('p1', 1, 'Invented drill', { usedFor: 'Holes' });
     const { sent } = renderPage(capture({ proposals: [drill] }), {

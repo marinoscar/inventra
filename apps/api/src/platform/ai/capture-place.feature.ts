@@ -9,7 +9,7 @@ export const CAPTURE_PLACE_FEATURE: AiFeatureDefinition = {
   id: CAPTURE_PLACE_FEATURE_ID,
   label: 'Capture: record a place from a photo',
   group: 'Capture',
-  needs: ['responses'],
+  needs: ['responses', 'structured_output', 'vision_input'],
   inputModalities: ['text', 'image'],
   providers: null,
 };

@@ -241,3 +241,23 @@ describe('a place described by hand', () => {
     expect(long.statusCode).toBe(400);
   });
 });
+
+describe('the parent of a place after "record this as a place"', () => {
+  const become = async (id: string, purpose: 'items' | 'place') =>
+    data<Capture>(await call(w, w.home, 'PATCH', `/captures/${id}`, { purpose }));
+
+  it('is not where the things were going, which may be the photographed place', async () => {
+    const garage = await newPlace(await newProperty(), 'Garage');
+    const capture = await made<Capture>(w, w.home, '/captures', { evidenceIds: [photo.id], placeId: garage.id });
+    await results().ready(org(), capture.id, [{ name: 'Invented jar' }], {}, 'place');
+    expect(await become(capture.id, 'place')).toMatchObject({ purpose: 'place', placeId: null });
+  });
+
+  it('is kept by a capture that was already read as a place', async () => {
+    const garage = await newPlace(await newProperty(), 'Garage');
+    const capture = await seen({ placeId: garage.id });
+    await become(capture.id, 'items');
+    await results().ready(org(), capture.id, [{ name: 'Invented jar' }]);
+    expect(await become(capture.id, 'place')).toMatchObject({ placeId: garage.id });
+  });
+});

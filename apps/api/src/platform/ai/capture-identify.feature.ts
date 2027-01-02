@@ -9,7 +9,7 @@ export const CAPTURE_IDENTIFY_FEATURE: AiFeatureDefinition = {
   id: CAPTURE_IDENTIFY_FEATURE_ID,
   label: 'Capture: identify what is in a photo',
   group: 'Capture',
-  needs: ['responses'],
+  needs: ['responses', 'structured_output', 'vision_input'],
   inputModalities: ['text', 'image'],
   providers: null,
 };

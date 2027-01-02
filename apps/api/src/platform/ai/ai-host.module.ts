@@ -8,22 +8,26 @@
 //                     usage report, the catalogue sync's organization-less row)
 //   AI_OBJECT_STORE   object storage (`AiObjectStoreAdapter`, over the storage slice)
 //   AI_METRICS        the `app.ai.*` instruments (`AppMetricsService`)
+//   AI_TARGET_RESOLVER which model a feature runs on when none is named
+//                     (`feature-target.resolver.ts`)
 //
 // Global, because every AI sub-module injects them.
 // =============================================================================
 
 import { Global, Module } from '@nestjs/common';
-import { AI_METRICS, AI_OBJECT_STORE, AI_SYSTEM_PRISMA } from '@marinoscar/platform-api/ai';
+import { AI_METRICS, AI_OBJECT_STORE, AI_SYSTEM_PRISMA, AI_TARGET_RESOLVER } from '@marinoscar/platform-api/ai';
 import { AppMetricsService } from '@marinoscar/platform-api/host';
 import { StorageProvidersModule } from '@marinoscar/platform-api/storage';
 
 import { PrismaSystemService } from '../../prisma/prisma-system.service';
 import { AiObjectStoreAdapter } from './ai-object-store.adapter';
+import { FeatureTargetResolver } from './feature-target.resolver';
 
 const BINDINGS = [
   { provide: AI_SYSTEM_PRISMA, useExisting: PrismaSystemService },
   { provide: AI_OBJECT_STORE, useClass: AiObjectStoreAdapter },
   { provide: AI_METRICS, useExisting: AppMetricsService },
+  { provide: AI_TARGET_RESOLVER, useClass: FeatureTargetResolver },
 ];
 
 @Global()
