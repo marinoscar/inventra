@@ -10,15 +10,19 @@ Capture asks an AI model what is in a photo ([ARCHITECTURE.md](../ARCHITECTURE.m
 
 - A model is judged with the evaluation set in [`evals/capture/`](../../evals/capture/README.md), run by hand with `scripts/eval-capture.mjs`: the job's prompt, schema, mapping and matcher over drawn pictures with known contents.
 - Reports are kept in `evals/capture/results/` and compared with the last one of the same model. A measure more than 5 points worse is looked at before the change is merged.
-- No model is recommended yet.
+- `gpt-6-luna` is good enough to start with at its price. Compare another model before relying on it for hidden or poorly lit things.
 
 ## Results
 
-**There is no real-model result.** Only the fake provider has been run, which answers from the cases themselves and measures nothing. The first real run needs an owner's key and spends money; record its date, model, measures and cost a photo here.
+First run on 2027-01-02: OpenAI `gpt-6-luna`, all 99 pictures, none failed, $0.054 in total at $0.10 per million input tokens and $0.50 per million output tokens (prices from third-party listings, not checked against OpenAI's own page), 5.3 seconds a picture.
 
-| Date | Model | Found | Wrong extras | Category | Count exact | Asked when it should | Cost a photo |
+| Date | Model | Found | Wrong extras | Category | Count exact | Asked when it should | Cost a picture |
 |---|---|---|---|---|---|---|---|
-| none yet | | | | | | | |
+| 2027-01-02 | gpt-6-luna | 90.9% (140 of 154) | 7.3% | 98.6% | 99.3% | 71.4% | $0.0005 |
+
+Also: attributes right 94.3%, asked without need 2.5%, photos with the right object 100%, empty pictures left empty 100%, known again by the matcher 97.9%.
+
+Most misses are a drawing read as something close (paper towels as toilet rolls, a plant as a succulent, a dim hammer as a mallet). Half-hidden and dimly lit objects are the other group.
 
 ## Consequences
 
