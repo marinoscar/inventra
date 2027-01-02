@@ -14,9 +14,9 @@ In build order. Each issue has approved pictures, the files to write, the tests 
 | | [E02 Products, assets and stock lots](https://github.com/marinoscar/inventra/issues/3) | What you have and how many, by hand too | E01 |
 | | [E03 Counts, moves and history](https://github.com/marinoscar/inventra/issues/4) | Move, use, count and undo; the history writes itself | E02 |
 | 2. Snap to add | [E04 Evidence](https://github.com/marinoscar/inventra/issues/5) | Many photos and documents per item, one of them its main picture, all shown well | E02, E09 |
-| | [E05 Capture](https://github.com/marinoscar/inventra/issues/6) | A photo becomes an item or a place, filled in for you to approve | E03, E04 |
+| | [E05 Capture](https://github.com/marinoscar/inventra/issues/6) | Photos, up to 40 at once, become items or a place, filled in for you to approve | E03, E04 |
 | 3. Find it | [E06 Search](https://github.com/marinoscar/inventra/issues/7) | Find by words, by meaning or by picture | E05 |
-| 4. Where it came from | [E10 Purchases and complete details](https://github.com/marinoscar/inventra/issues/58) | Invoices, web details, and filling in what was missing | E05 |
+| 4. Where it came from | [E10 Purchases and complete details](https://github.com/marinoscar/inventra/issues/58) | Receipts and invoices, web details, putting things away, and filling in what was missing | E05 |
 | 5. Just say it | [E07 Ask](https://github.com/marinoscar/inventra/issues/8) | One agent that does all of it, in the app and through MCP | E06, E10 |
 | 6. Proof | [E08 MVP proof and release](https://github.com/marinoscar/inventra/issues/9) | The whole path, used for real | E07 |
 
