@@ -22,6 +22,8 @@ export const AREAS = ['api', 'api_tests', 'web', 'cli'];
 
 /** The first match wins. `areas: []` means no check reads the file. */
 const RULES = [
+  // Generated from the capability registry; job `cli` checks it.
+  { match: /^docs\/CAPABILITIES\.md$/, areas: ['cli'] },
   { match: /\.md$/, areas: [] },
   { match: /^(docs|\.claude|\.opencode)\//, areas: [] },
   { match: /^(opencode\.json|renovate\.json|\.gitignore)$/, areas: [] },

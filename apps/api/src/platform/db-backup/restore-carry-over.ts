@@ -2,7 +2,7 @@
 //
 // A restore replaces the live database with an archive, so a row written after
 // that archive was taken is gone. That is right for almost every table (the
-// sample `notes` included) and wrong for a table that records something that
+// household tables included) and wrong for a table that records something that
 // happened OUTSIDE the database: say a `release_artifacts` table, one row per
 // build uploaded to object storage, whose files are still in the bucket.
 // Declare such a table's carry once; the restore reads its rows from the live

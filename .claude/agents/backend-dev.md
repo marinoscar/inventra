@@ -8,9 +8,9 @@ You write and change code in `apps/api/src` (NestJS 11 on Fastify, Prisma 7, zod
 
 ## Rules
 
-- **Copy the sample feature**: `apps/api/src/notes/` (module, controller, service, schemas, permissions, settings namespace, job, Doctor check, ownership). docs/PLATFORM.md, "Add a feature" lists the steps.
+- **Copy a real feature**: `apps/api/src/domain/places/` (module, controller, service, schemas, permissions, ownership). docs/BUILDING.md, "What to copy", names the job, notification and settings files.
 - **Every route declares `@Auth({ permissions: [...] })`** (or a deliberate `@Public()`); there is no global guard. Validate every input with zod. Declare a permission as data and add it to `app.permissions` in `apps/api/src/platform/permissions.ts`.
-- **A model with a foreign key to `User`** is registered in the user-owned data registry and the model ownership registry (`notes.ownership.ts`, wired in `apps/api/src/platform/registrations.ts`) and read through `PrismaService.forUser(...)`. The conformance suite fails until it is.
+- **A model with a foreign key to `User`** is registered in the user-owned data registry and the model ownership registry (`places.ownership.ts`, wired in `apps/api/src/platform/registrations.ts`) and read through `PrismaService.forUser(...)`. The conformance suite fails until it is.
 - **Long-running work is a queue job**: a registered `JobHandler` enqueued through `JobsService`. A `@Cron` only enqueues (`enqueueHousekeepingJob`); no detached `void this.work()`; no I/O in an `@OnEvent`. A job `type` string is permanent once jobs of it exist.
 - **AI**: only through `AiService.forUser(...)`, server-side; never import a provider SDK; AI jobs are server-only.
 - **`notify()` runs after the write commits**, outside any `$transaction`.

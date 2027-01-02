@@ -33,13 +33,13 @@ Generated files are never hand-edited either: `apps/api/prisma/schema/` (`npm ru
 | The platform's composition (every `forRoot()`, the host-port adapters, the seeded permissions) | `apps/api/src/platform/` |
 | Which optional platform slices are mounted (storage, email, notifications, sharing, AI, backup, exports, onboarding, Android, telemetry, software update) | `packages/shared/slices.json` `enabled` (read by the API and the web app); a slice is `apps/api/src/platform/<id>/` plus `apps/web/src/slices/<id>.tsx`; docs/PLATFORM.md, "Optional slices" |
 | Inventra's domain contexts | `apps/api/src/domain/` |
-| The sample feature, kept as the pattern to copy until E02 replaces it (model, permission, settings namespace, job, Doctor check) | `apps/api/src/notes/`, `apps/api/prisma/fragments/notes.prisma` (the sharing slice's sample record: `apps/api/src/platform/sharing/documents/`, `prisma/fragments/documents.prisma`) |
+| The feature to copy (model, routes, permission, job, notification, export) | `apps/api/src/domain/places/` and `prisma/fragments/places.prisma`; docs/BUILDING.md names one file per part |
 | The routes and the two settings registries | `apps/web/src/App.tsx`, `apps/web/src/config/` (the core's cards; an optional slice's cards and routes are in `apps/web/src/slices/<id>.tsx`) |
 | The CLI composition | `apps/cli/src/app.ts` |
 | The identity (name, repository, CLI name, colours) | `packages/shared/identity.json`; rename with `scripts/rename.mjs` |
 | Each package's documentation and extension-point catalog | [platform-api](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-api/src) (one README per slice), [platform-web](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-web/src), [platform-contract](https://github.com/marinoscar/EnterpriseAppBase/tree/main/packages/platform-contract), [platform-db](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-db/README.md), [platform-cli](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-cli/README.md), [platform-infra](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-infra/README.md) |
 
-docs/PLATFORM.md, "Add a feature" is the recipe for a model, permission, settings card, job and Doctor check, copying `apps/api/src/notes/`.
+docs/PLATFORM.md, "Add a feature" is the recipe for a model, permission, settings card, job and Doctor check; docs/BUILDING.md is the same for a household table.
 
 ## Working with a small context window
 

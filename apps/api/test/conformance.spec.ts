@@ -53,12 +53,12 @@ const MANIFESTS = [join(API_ROOT, 'package.json'), join(API_ROOT, '..', 'web', '
 /** The suites of the optional slices that are on. */
 function sliceSuites() {
   return {
-    ...(isSliceEnabled('credentials') ? { credentials: { appOwners: ['notes'] } } : {}),
+    ...(isSliceEnabled('credentials') ? { credentials: { appOwners: [] } } : {}),
     ...(isSliceEnabled('storage')
       ? { storage: { requiredPrefixIds: isSliceEnabled('db-backup') ? ['database-backups'] : [] } }
       : {}),
     ...(isSliceEnabled('email')
-      ? { email: { samples: { 'org-invitation': { recipientEmail: 'guest@example.test', orgName: 'Org Kappa', roleName: 'viewer' }, 'notes-archived': { count: 2 } } } }
+      ? { email: { samples: { 'org-invitation': { recipientEmail: 'guest@example.test', orgName: 'Org Kappa', roleName: 'viewer' } } } }
       : {}),
     ...(isSliceEnabled('notifications') ? { notifications: { afterCommitAllowlist: [] } } : {}),
     ...(isSliceEnabled('sharing')
@@ -69,9 +69,9 @@ function sliceSuites() {
             rootModule: AppModule,
             isPublic: (target: object) => Reflect.getMetadata(IS_PUBLIC_KEY, target) === true,
             groupOwnedModels: {},
-            // The committed snapshot of the shareable resource types (platform/sharing/resource-types.ts: the sample `document`).
+            // The committed snapshot of the shareable resource types (platform/sharing/resource-types.ts: none today).
             // A type id is permanent once grants of it exist.
-            resourceTypeIds: ['document'],
+            resourceTypeIds: [],
           },
         }
       : {}),
@@ -99,7 +99,7 @@ function sliceSuites() {
       ? { exports: { datamodel: Prisma.dmmf.datamodel, permissions: permissionRegistry.list() } }
       : {}),
     ...(isSliceEnabled('onboarding')
-      ? { onboarding: { permissions: permissionRegistry.list(), factSamples: { 'notes.noteCount': 0 }, minSteps: 3 } }
+      ? { onboarding: { permissions: permissionRegistry.list(), factSamples: { 'home.progress': { property: null, place: null, addedByMe: false, answeredByMe: false }, 'home.storageReady': true }, minSteps: 3 } }
       : {}),
     ...(isSliceEnabled('android-app')
       ? { androidApp: { rawSqlIndexNames: RAW_SQL_INDEXES.map((index) => index.name) } }
@@ -125,7 +125,7 @@ runPlatformConformance({
       // The raw SQL of every slice's code that is in the tree, enabled or not
       // (the scan reads every file under src/), each argued (`ApiSlice.rawSql`).
       rawSqlAllowlist: [...Object.values(ALL_SLICES).flatMap((slice) => slice.rawSql ?? []), ...PLACES_RAW_SQL, ...CATALOG_RAW_SQL, ...STOCK_RAW_SQL, ...EVIDENCE_RAW_SQL, ...CAPTURE_RAW_SQL, ...SEARCH_RAW_SQL],
-      registerIn: 'src/notes/notes.ownership.ts (or your module\'s own *.ownership.ts)',
+      registerIn: 'src/domain/<context>/<context>.ownership.ts',
     },
     // Every route reachable from AppModule declares @Auth() or @Public(), and
     // every permission it names is one the seed writes.

@@ -196,8 +196,71 @@ jobs:
           workspace: cli
           deps-key: ${{ needs.changes.outputs.deps_key }}
       - run: bash -n install.sh
+      # docs/CAPABILITIES.md equals what the registry generates.
+      - run: node scripts/capabilities-table.mjs --check
+      - run: node --test scripts/trial-report.test.mjs
       # The platform's infra fragments equal what the package ships.
       - run: npx --no-install platform-infra sync --check
       - run: npm run typecheck --workspace=cli
       - run: npm run test:run --workspace=cli
       - run: npm run build --workspace=cli
+
+  # The MVP path in a browser (tests/e2e): the real API, web app, PostgreSQL and
+  # job worker, local S3, and AI answers recorded in files. Desktop and phone.
+  e2e:
+    name: End to end (camera to answer)
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start PostgreSQL and S3
+        run: |
+          nohup docker run --detach --name postgres --publish 5432:5432 --tmpfs /var/lib/postgresql/data \
+            --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD --env POSTGRES_DB \
+            postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+            > "$RUNNER_TEMP/postgres.log" 2>&1 &
+          nohup docker run --detach --name s3 --publish 4566:5000 motoserver/moto:5.2.7 \
+            > "$RUNNER_TEMP/s3.log" 2>&1 &
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+      # Two workspaces and the browser tool, so not the one-workspace setup action.
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: tests/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - run: npm run prisma:generate --workspace=api
+      - run: npm run build --workspace=api
+      - run: npm run build --workspace=web
+      - name: Create the ordinary application role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for _ in $(seq 120); do
+            if psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -c 'SELECT 1' > /dev/null 2>&1; then ready=1; break; fi
+            sleep 0.5
+          done
+          if [ -z "${ready:-}" ]; then cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
+          CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
+          SQL
+      - name: End-to-end test
+        env:
+          E2E_S3_ENDPOINT: http://127.0.0.1:4566
+        run: |
+          for _ in $(seq 120); do curl -sf -o /dev/null "$E2E_S3_ENDPOINT" && break; sleep 0.5; done
+          npm test --prefix tests/e2e
+      # The picture, the trace and the API log.
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-results
+          path: tests/e2e/test-results
+          retention-days: 7

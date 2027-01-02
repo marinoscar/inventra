@@ -137,14 +137,8 @@ model User {
   productsCreated Product[]
   factsRecorded   Fact[]
 
-  // composed from app:documents.prisma
-  documents Document[]
-
   // composed from app:evidence.prisma
   evidenceAdded Evidence[]
-
-  // composed from app:notes.prisma
-  notes Note[]
 
   // composed from app:places.prisma
   propertiesCreated Property[]
@@ -556,9 +550,6 @@ model Organization {
   productCodes ProductCode[]
   assets       Asset[]
   facts        Fact[]
-
-  // composed from app:documents.prisma
-  documents Document[]
 
   // composed from app:evidence.prisma
   evidence      Evidence[]

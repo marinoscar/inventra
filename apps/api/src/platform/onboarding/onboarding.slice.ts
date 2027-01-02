@@ -19,7 +19,8 @@ export const onboardingSlice: ApiSlice = {
   ],
   contribute: () => {
     const { ONBOARDING_USER_SETTINGS } = require('@marinoscar/platform-api/onboarding') as typeof import('@marinoscar/platform-api/onboarding');
-    return { userSettings: [ONBOARDING_USER_SETTINGS as UserSettingsNamespace] };
+    const { FIRST_RUN_USER_SETTINGS } = require('./first-search') as typeof import('./first-search');
+    return { userSettings: [ONBOARDING_USER_SETTINGS as UserSettingsNamespace, FIRST_RUN_USER_SETTINGS] };
   },
   register: (enabled) => {
     const { registerOnboardingManifest } = require('./onboarding.manifest') as typeof import('./onboarding.manifest');
