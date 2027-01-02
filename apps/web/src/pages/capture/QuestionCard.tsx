@@ -21,27 +21,39 @@ export interface QuestionCardProps {
   label: LabelState;
   /** Not given when the person may not store photos. */
   onPhoto?: (file: File) => void;
+  /** Inside an item's own card: no box of its own, and no "About 3, name". */
+  embedded?: boolean;
 }
 
 const action = { minHeight: 44 } as const;
 
 /** One question: the choices first, then "Something else", then a photo of the label. */
-export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto }: QuestionCardProps) {
+export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto, embedded = false }: QuestionCardProps) {
   const question = proposal.question!;
+  // The other kinds are about photos: their own options are all there is.
+  const choice = question.kind === 'choice';
+  const detail = question.detail ?? (embedded || !choice ? null : `About ${proposal.position}, ${proposal.name}.`);
   const heading = `question-${proposal.id}`;
   const input = useRef<HTMLInputElement>(null);
   const working = label.state === 'sending' || label.state === 'reading';
   return (
-    <Paper variant="outlined" component="section" aria-labelledby={heading} sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
+    <Paper
+      variant="outlined"
+      component="section"
+      aria-labelledby={heading}
+      sx={embedded ? { border: 0, p: 0, bgcolor: 'transparent', backgroundImage: 'none' } : { p: { xs: 2, sm: 3 }, borderRadius: 3 }}
+    >
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1, mb: 1 }}>
         <Typography id={heading} variant="h6" component="h3">
           {question.text}
         </Typography>
         <Tag tone="warning">Needs you</Tag>
       </Stack>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
-        {question.detail ?? `About ${proposal.position}, ${proposal.name}.`}
-      </Typography>
+      {detail && (
+        <Typography color="text.secondary" sx={{ mb: 2 }}>
+          {detail}
+        </Typography>
+      )}
       <LabelStatus label={label} />
       <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5 }}>
         {question.options.map((option, index) => (
@@ -56,10 +68,12 @@ export function QuestionCard({ proposal, busy, onAnswer, onOther, label, onPhoto
             {option.label}
           </Button>
         ))}
-        <Button variant="outlined" color="inherit" disabled={busy} onClick={onOther} sx={action}>
-          Something else
-        </Button>
-        {onPhoto && (
+        {choice && (
+          <Button variant="outlined" color="inherit" disabled={busy} onClick={onOther} sx={action}>
+            Something else
+          </Button>
+        )}
+        {choice && onPhoto && (
           <>
             <Button variant="outlined" color="inherit" startIcon={<PhotoCameraOutlinedIcon />} disabled={busy || working} onClick={() => input.current?.click()} sx={action}>
               Photo of the label

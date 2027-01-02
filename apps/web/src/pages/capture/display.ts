@@ -2,7 +2,7 @@
 // be added come from the API.
 import { CATEGORIES } from '@app/shared';
 
-import { dateLabel } from '../inventory/itemApi';
+import { attributeRows, dateLabel } from '../inventory/itemApi';
 import type { Capture, Proposal } from './api';
 
 export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
@@ -90,4 +90,32 @@ export function failureText(code: string | null): string {
   if (code && FAILURES[code]) return FAILURES[code];
   if (code && /LIMIT|BUDGET|QUOTA/.test(code)) return 'The AI limit has been reached. Try again later.';
   return 'Something went wrong while looking at the photos.';
+}
+
+export const isReading = (proposal: Proposal) => proposal.photoReading === 'reading';
+
+/** A photo's number, as the questions and sources say it. */
+export const photoNumber = (capture: Capture, photoId: string) => capture.photos.find((each) => each.id === photoId)?.position;
+
+/** How many details are filled in, as the one-item view lists them. */
+export function detailCount(proposal: Proposal): number {
+  const made = proposal.brand || proposal.model ? 1 : 0;
+  return made + attributeRows(proposal).length + (proposal.usedFor ? 1 : 0) + proposal.extraDetails.length + (proposal.expiresOn ? 1 : 0);
+}
+
+/** The line on a grouped card; anything to look at is said as the list says it. */
+export function cardLine(proposal: Proposal): string {
+  if (proposal.labelReading === 'reading' || isDoubtful(proposal)) return lineOf(proposal);
+  const { product, match } = proposal;
+  const category = CATEGORIES.find((each) => each.id === proposal.categoryId)?.label;
+  const maybe = !product && match && match.outcome !== 'none' ? match.candidates[0] : undefined;
+  const first = product
+    ? product.held > 0
+      ? `You have ${product.held}`
+      : 'Matches what you have'
+    : maybe
+      ? `Might be ${maybe.name}`
+      : ['New', category].filter(Boolean).join('. ');
+  const details = detailCount(proposal);
+  return details ? `${first}. ${count(details, 'detail', 'details')}` : first;
 }

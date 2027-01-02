@@ -9,7 +9,7 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
 import { Picture } from '../../pictures/Picture';
-import { attributeRows, saveErrors, type FieldErrors } from '../inventory/itemApi';
+import { attributeRows, dateLabel, saveErrors, type FieldErrors } from '../inventory/itemApi';
 import { newKey } from '../inventory/movementApi';
 import { useUploadQueue, type Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
@@ -17,6 +17,7 @@ import { propertyUrl } from '../properties/tree';
 import {
   acceptProposals,
   getCapture,
+  movePhoto,
   readLabelPhoto,
   rejectProposal,
   retryCapture,
@@ -29,8 +30,11 @@ import {
   type ProposalPatch,
 } from './api';
 import { Tag } from './Chip';
-import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, needsYou, placeOf, onLabel, savedName } from './display';
+import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, isReading, needsYou, photoNumber, placeOf, onLabel, savedName } from './display';
 import { draftOf, hasChanges, patchOf, type Draft } from './draft';
+import { ItemCard } from './ItemCard';
+import { MovePhotoDialog } from './MovePhotoDialog';
+import { PhotoButton } from './PhotoButton';
 import { PhotoWithBoxes } from './PhotoWithBoxes';
 import { PlaceReview } from './PlaceReview';
 import { CategorySelect, PlaceOverride, ProposalEditor, QuantityInput } from './ProposalEditor';
@@ -87,6 +91,9 @@ function Review({ id }: { id: string }) {
   const [marked, setMarked] = useState<Record<string, string>>({});
   const [where, setWhere] = useState<WhereValue | null>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
+  /** The photo being moved, and the ready items the person unticked. */
+  const [moving, setMoving] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const keys = useRef<{ of: string; key: string } | null>(null);
   /** The place typed and not yet sent, and the request that sends it. */
   const placeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -112,7 +119,7 @@ function Review({ id }: { id: string }) {
 
   // Looked at on the server; this screen only asks again.
   const processing = capture?.status === 'processing';
-  const polling = processing || Boolean(capture?.proposals.some((each) => isOpen(each) && each.labelReading === 'reading'));
+  const polling = processing || Boolean(capture?.proposals.some((each) => isOpen(each) && (each.labelReading === 'reading' || isReading(each))));
   useEffect(() => {
     if (!polling) return;
     let tries = 0;
@@ -270,10 +277,15 @@ function Review({ id }: { id: string }) {
   const proposals = capture?.proposals.filter((each) => each.status !== 'rejected') ?? [];
   const open = proposals.filter(isOpen);
   // The API takes nothing into an archived item, so those wait for the person too.
-  const ready = open.filter((each) => each.status === 'ready' && !isArchived(each));
+  const addable = open.filter((each) => each.status === 'ready' && !isArchived(each) && !isReading(each));
   /** One thing found: a filled-in form instead of a list. */
   const single = proposals.length === 1 && open.length === 1;
   const one = single ? open[0]! : null;
+  /** Several photos: the items are shown with theirs. One photo keeps the boxes. */
+  const several = (capture?.photos.length ?? 0) > 1;
+  const grouped = several && !one;
+  // Only the grouped cards have a tick to take an item out.
+  const ready = grouped ? addable.filter((each) => !skipped.includes(each.id)) : addable;
 
   const draftFor = (proposal: Proposal): Draft => ({ ...draftOf(proposal), ...edits[proposal.id]?.changes });
   const dirty = (proposal: Proposal) => Boolean(edits[proposal.id]) && hasChanges(proposal, draftFor(proposal));
@@ -300,8 +312,41 @@ function Review({ id }: { id: string }) {
     }
   };
 
+  /**
+   * What is still being typed is saved first, so the server keeps it when items
+   * are read again, joined or added. An answer not yet given stays on its row.
+   */
+  const saveDrafts = async (saving: (proposalId: string | null) => void) => {
+    for (const proposal of open) {
+      if (edits[proposal.id]?.other || !dirty(proposal)) continue;
+      saving(proposal.id);
+      show(await updateProposal(api, proposal.id, patchOf(proposal, draftFor(proposal))));
+      forget(proposal.id);
+    }
+    saving(null);
+  };
+
   const answer = async (proposal: Proposal, optionId: string) => {
-    if (await run(() => updateProposal(api, proposal.id, { answer: { optionId } }), [proposal.id])) setNotice(`${proposal.name} is ready to add.`);
+    const choice = proposal.question?.kind === 'choice';
+    const work = async () => {
+      // A question about photos may join or split items.
+      if (!choice) await saveDrafts(() => undefined);
+      return updateProposal(api, proposal.id, { answer: { optionId } });
+    };
+    if (await run(work, [proposal.id])) setNotice(choice ? `${proposal.name} is ready to add.` : 'Answered.');
+  };
+
+  const move = async (photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) => {
+    const work = async () => {
+      await saveDrafts(() => undefined);
+      return movePhoto(api, id, photoId, input);
+    };
+    if (await run(work, open.map((each) => each.id))) {
+      setMoving(null);
+      setSelected(null);
+      setPhotoId(null);
+      setNotice(input.proposalIds.length || input.somethingElse ? 'Photo moved.' : 'Photo removed.');
+    }
   };
 
   const different = async (proposal: Proposal) => {
@@ -327,15 +372,9 @@ function Review({ id }: { id: string }) {
         placeTimer.current = undefined;
         await savePlace(unsentPlace);
       } else await placeSending.current;
-      // What is still being typed is saved first, so nothing is added that was not seen.
-      // An answer not yet given stays on its row.
-      for (const proposal of open) {
-        if (edits[proposal.id]?.other || !dirty(proposal)) continue;
-        saving = proposal.id;
-        show(await updateProposal(api, proposal.id, patchOf(proposal, draftFor(proposal))));
-        forget(proposal.id);
-      }
-      saving = null;
+      await saveDrafts((proposalId) => {
+        saving = proposalId;
+      });
       setOpenId(null);
       const input = { proposalIds: ids, placeId: place.placeId };
       // The same change sent again keeps its key, so a lost answer adds nothing twice.
@@ -637,14 +676,18 @@ function Review({ id }: { id: string }) {
   const subtitle = path ? `${path.join(', ')}, ${property}. ${nothing}` : nothing;
 
   const saveLabel = one
-    ? path
-      ? `Save in ${path.at(-1)}`
-      : 'Save'
-    : `Add ${ready.length} ready ${ready.length === 1 ? 'item' : 'items'}`;
+    ? several
+      ? 'Add to inventory'
+      : path
+        ? `Save in ${path.at(-1)}`
+        : 'Save'
+    : grouped
+      ? `Add ${ready.length} ready`
+      : `Add ${ready.length} ready ${ready.length === 1 ? 'item' : 'items'}`;
   const addButton = canAdd && (
     <Button
       variant="contained"
-      startIcon={phone ? undefined : <CheckIcon />}
+      startIcon={phone && !several ? undefined : <CheckIcon />}
       disabled={busy || ready.length === 0 || place.unresolved}
       onClick={() => void add()}
       sx={{ ...action, ...(phone && { flex: 1, minHeight: 52, borderRadius: 3 }) }}
@@ -671,9 +714,10 @@ function Review({ id }: { id: string }) {
     </Stack>
   );
 
-  const question = (proposal: Proposal) =>
+  const question = (proposal: Proposal, embedded = false) =>
     proposal.question && (
       <QuestionCard
+        embedded={embedded}
         proposal={proposal}
         busy={busy}
         onAnswer={(optionId) => void answer(proposal, optionId)}
@@ -711,6 +755,7 @@ function Review({ id }: { id: string }) {
         mt: 2,
       }}
     >
+      {!grouped && (
       <Button
         variant="outlined"
         color="inherit"
@@ -725,8 +770,22 @@ function Review({ id }: { id: string }) {
       >
         Edit
       </Button>
+      )}
       {addButton}
     </Box>
+  );
+
+  const movingPhoto = capture.photos.find((each) => each.id === moving);
+  const mover = movingPhoto && (
+    <MovePhotoDialog
+      key={movingPhoto.id}
+      capture={capture}
+      photo={movingPhoto}
+      busy={busy}
+      failure={failure}
+      onClose={() => setMoving(null)}
+      onMove={(input) => void move(movingPhoto.id, input)}
+    />
   );
 
   // ---------------------------------------------------------- One thing
@@ -736,12 +795,72 @@ function Review({ id }: { id: string }) {
     const expanded = openId === one.id;
     const madeBy = [one.brand, one.model].filter(Boolean).join(' ');
     const rows = [
-      { label: 'Brand and model', value: madeBy, edited: one.editedFields.some((field) => field === 'brand' || field === 'model') },
-      ...attributeRows(one).map((row) => ({ label: row.label, value: row.value, edited: one.editedFields.includes(row.field) })),
-      { label: 'Good for', value: one.usedFor ?? '', edited: one.editedFields.includes('usedFor') },
-      ...one.extraDetails.map((row) => ({ label: row.label, value: row.value, edited: one.editedFields.includes('extraDetails') })),
+      { label: 'Brand and model', value: madeBy, edited: one.editedFields.some((field) => field === 'brand' || field === 'model'), fields: ['model', 'brand'] },
+      ...attributeRows(one).map((row) => ({ label: row.label, value: row.value, edited: one.editedFields.includes(row.field), fields: [row.field.replace(/^attributes\./, 'attr:')] })),
+      { label: 'Good for', value: one.usedFor ?? '', edited: one.editedFields.includes('usedFor'), fields: [] },
+      ...one.extraDetails.map((row) => ({ label: row.label, value: row.value, edited: one.editedFields.includes('extraDetails'), fields: [`extra:${row.label}`] })),
+      ...(several && one.expiresOn ? [{ label: 'Best by', value: dateLabel(one.expiresOn), edited: one.editedFields.includes('expiresOn'), fields: ['expiresOn'] }] : []),
     ].filter((row) => row.value);
     const read = (value: string) => onLabel(value, one.labelText);
+    /** The photo a value was read from, unless the person has since changed it. */
+    const from = (...fields: string[]) => {
+      const source = one.sources.find((each) => fields.includes(each.field));
+      const number = source && photoNumber(capture, source.photoId);
+      return number ? `Photo ${number}` : null;
+    };
+    const mine = one.photos.flatMap(({ photoId, box }) => {
+      const found = capture.photos.find((each) => each.id === photoId);
+      return found ? [{ photo: found, box }] : [];
+    });
+    const shownPhoto = (mine.find((each) => each.photo.id === photoId) ?? mine[0])?.photo;
+    const photos = several && (
+      <Box>
+        {shownPhoto && <Picture picture={shownPhoto.picture} alt={`Photo ${photoNumber(capture, shownPhoto.id)}`} use="card" sx={{ borderRadius: '16px' }} />}
+        {mine.length > 0 && (
+          <Box role="group" aria-label="Photos" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+            {mine.map(({ photo: each }) => (
+              // A tap shows it large; "Move this photo" below is for the one shown.
+              <ButtonBase
+                key={each.id}
+                focusRipple
+                aria-label={`Photo ${photoNumber(capture, each.id)}`}
+                aria-pressed={each.id === shownPhoto?.id}
+                onClick={() => setPhotoId(each.id)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMoving(each.id);
+                }}
+                sx={{ borderRadius: '14px', p: '2px', border: 2, borderColor: each.id === shownPhoto?.id ? 'primary.main' : 'transparent', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}
+              >
+                <Box component="span" aria-hidden sx={{ display: 'block' }}>
+                  <Picture picture={each.picture} alt="" use="list" retry={false} sx={{ width: 56 }} />
+                </Box>
+              </ButtonBase>
+            ))}
+          </Box>
+        )}
+        <Typography color="text.secondary" sx={{ mt: 1 }}>
+          {count(mine.length, 'photo', 'photos')}, 1 item.{mine.length > 1 ? ' All stay with it.' : ''}
+        </Typography>
+        {shownPhoto && (
+          <Button variant="text" color="inherit" onClick={() => setMoving(shownPhoto.id)} sx={{ ...action, textDecoration: 'underline', px: 0 }}>
+            Move this photo
+          </Button>
+        )}
+        {isReading(one) && (
+          <Typography role="status" color="text.secondary">
+            Reading the photos again
+          </Typography>
+        )}
+        {one.photoReading === 'failed' && <Typography color="warning.main">The photos could not be read again. Check the details.</Typography>}
+      </Box>
+    );
+    const where = (
+      <>
+        <WhereField label="Where does it go?" places={places} value={place} onChange={setWhere} known={capture.place} />
+        {one.placeId && <Typography color="text.secondary">Goes in {one.place?.path.join(', ')} instead. Change it under Edit.</Typography>}
+      </>
+    );
 
     return (
       <Shell>
@@ -769,7 +888,7 @@ function Review({ id }: { id: string }) {
         {addedList}
         <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            {picture}
+            {photos || picture}
             {question(one)}
             {!one.question && <LabelStatus label={labelOf(one)} />}
           </Stack>
@@ -780,13 +899,12 @@ function Review({ id }: { id: string }) {
                 value={draft.name}
                 onChange={(event) => change(one, { ...draft, name: event.target.value })}
                 error={Boolean(fieldErrors.name)}
-                helperText={fieldErrors.name}
+                helperText={fieldErrors.name ?? (!one.editedFields.includes('name') && from('name') ? `Read from ${from('name')!.toLowerCase()}` : undefined)}
                 fullWidth
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
             )}
-            <WhereField label="Where does it go?" places={places} value={place} onChange={setWhere} known={capture.place} />
-            {one.placeId && <Typography color="text.secondary">Goes in {one.place?.path.join(', ')} instead. Change it under Edit.</Typography>}
+            {!several && where}
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: one.productId ? '1fr' : '1fr 1fr' }}>
               {one.productId === null && <CategorySelect draft={draft} onChange={(next) => change(one, next)} errors={fieldErrors} />}
               <QuantityInput draft={draft} onChange={(next) => change(one, next)} errors={fieldErrors} />
@@ -819,15 +937,101 @@ function Review({ id }: { id: string }) {
                     </Typography>
                     <Box component="dd" sx={{ m: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1, textAlign: 'right' }}>
                       <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{row.value}</Typography>
-                      {!row.edited && (read(row.value) ? <Tag tone="primary">Label read</Tag> : <Tag tone="neutral">Suggested</Tag>)}
+                      {!row.edited && (from(...row.fields) ? <Tag tone="primary">{from(...row.fields)!}</Tag> : read(row.value) ? <Tag tone="primary">Label read</Tag> : <Tag tone="neutral">Suggested</Tag>)}
                     </Box>
                   </Box>
                 ))}
               </Box>
             )}
+            {several && where}
           </Stack>
         </Box>
         {bottomBar}
+        {mover}
+      </Shell>
+    );
+  }
+
+  // ------------------------------------------- Several things, several photos
+
+  if (grouped) {
+    const putThem = <WhereField label="Put them in" places={places} value={place} onChange={setWhere} known={capture.place} />;
+    return (
+      <Shell>
+        {header(
+          `${count(capture.photos.length, 'photo', 'photos')}, ${count(proposals.length, 'thing', 'things')}`,
+          phone ? undefined : subtitle,
+          !phone && (
+            <>
+              {retake}
+              {addButton}
+            </>
+          ),
+        )}
+        <Typography color="text.secondary" sx={{ mb: 2 }}>
+          Photos of the same thing are together. Wrong? Hold a photo and move it.
+        </Typography>
+        {alerts}
+        {addedList}
+        {!canAdd && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            You can check what was found, but not add it.
+          </Alert>
+        )}
+        <Box component="ul" aria-label="What I found" sx={{ m: 0, p: 0, display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
+          {open.map((proposal) => {
+            const expanded = selected === proposal.id;
+            const blocked = !addable.includes(proposal);
+            return (
+              <ItemCard
+                key={proposal.id}
+                capture={capture}
+                proposal={proposal}
+                checked={!blocked && !skipped.includes(proposal.id)}
+                blocked={blocked}
+                onCheck={(checked) => setSkipped((all) => (checked ? all.filter((each) => each !== proposal.id) : [...all, proposal.id]))}
+                expanded={expanded}
+                onExpand={() => setSelected(expanded ? null : proposal.id)}
+                onPhoto={(next) => {
+                  setFailure(null);
+                  setMoving(next);
+                }}
+                error={marked[proposal.id]}
+                unsaved={dirty(proposal) && !(openId === proposal.id && expanded)}
+              >
+                {proposal.question && openId !== proposal.id && <Box sx={{ mt: 2 }}>{question(proposal, true)}</Box>}
+                {!proposal.question && labelOf(proposal).state && (
+                  <Box sx={{ mt: 1.5 }}>
+                    <LabelStatus label={labelOf(proposal)} />
+                  </Box>
+                )}
+                {openId !== proposal.id && isDoubtful(proposal) && <Box sx={{ mt: 1.5 }}>{doubt(proposal)}</Box>}
+                {expanded && (
+                  <Box sx={{ mt: 2 }}>
+                    {openId === proposal.id ? (
+                      <>
+                        {editor(proposal)}
+                        {savers(proposal)}
+                      </>
+                    ) : (
+                      <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap' }}>
+                        <Button variant="outlined" color="inherit" startIcon={<EditOutlinedIcon />} aria-label={`Edit ${proposal.name}`} onClick={() => edit(proposal)} sx={action}>
+                          Edit
+                        </Button>
+                        <Button color="inherit" disabled={busy} aria-label={`Do not add ${proposal.name}`} onClick={() => void reject(proposal)} sx={action}>
+                          Do not add
+                        </Button>
+                      </Stack>
+                    )}
+                  </Box>
+                )}
+              </ItemCard>
+            );
+          })}
+        </Box>
+        <Box sx={{ mt: 3 }}>{putThem}</Box>
+        {bottomBar}
+        {mover}
       </Shell>
     );
   }
