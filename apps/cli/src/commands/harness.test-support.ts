@@ -37,6 +37,7 @@ const defaults: Routes = {
   [`GET /properties/${CABIN}/places`]: [place(DRAWER, ['Utility room', 'Drawer 2']), place(ROOM, ['Utility room'])],
   'GET /inventory': page([row()]),
   'GET /search': page([row()]),
+  'GET /products': page([]),
   [`GET /products/${PRODUCT}`]: { id: PRODUCT, name: 'AA batteries', unit: 'each', totalQuantity: 6, lots: [lot] },
 };
 
@@ -59,7 +60,9 @@ export async function cli(argv: string[], routes: Routes = {}, { signedIn = true
   vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit = {}) => {
     const route = `${init.method ?? 'GET'} ${new URL(url).pathname.replace(/^\/api/, '')}`;
     calls.push({ route, body: init.body ? JSON.parse(init.body as string) : undefined, key: new Headers(init.headers).get('idempotency-key') });
-    const answer = answers[route] as { status?: number; code?: string; message?: string } | undefined;
+    const archived = new URL(url).searchParams.get('archived') === 'true';
+    const q = new URL(url).searchParams.get('q');
+    const answer = (q !== null && `${route}?q=${q}` in answers ? answers[`${route}?q=${q}`] : archived ? answers[`${route}?archived=true`] ?? page([]) : answers[route]) as { status?: number; code?: string; message?: string } | undefined;
     const status = answer === undefined ? 404 : (answer.status ?? 200);
     const body = status === 200 ? { data: answer } : { statusCode: status, code: answer?.code ?? 'NOT_FOUND', message: answer?.message ?? 'Not found' };
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

@@ -44,6 +44,8 @@ export interface Product {
   unit: string;
   totalQuantity: number;
   lots: Lot[];
+  /** In the answer for one product. */
+  assets?: { id: string }[];
 }
 
 export interface Asset {

@@ -25,6 +25,35 @@ describe('add', () => {
     expect(out.calls.every((call) => call.route.startsWith('GET'))).toBe(true);
   });
 
+  const none = { items: [], total: 0 };
+  const listed = { items: [{ id: OTHER, name: 'Drill' }], total: 1 };
+  const posts = (out: Awaited<ReturnType<typeof cli>>) => out.calls.filter((call) => call.route.startsWith('POST'));
+
+  it('refuses the name of an archived product', async () => {
+    const out = await cli(['add', 'drill', '--json'], { ...receive, 'GET /inventory': none, 'GET /products?archived=true': listed, 'POST /products': { id: OTHER } });
+    expect(out.code).toBe(4);
+    expect(out.json().error.code).toBe('PRODUCT_ARCHIVED');
+    expect(posts(out)).toEqual([]);
+  });
+
+  it('makes no second product when its things have other names', async () => {
+    const out = await cli(['add', 'Drill', '--json'], {
+      ...receive,
+      'GET /inventory': none,
+      'GET /products': listed,
+      [`GET /products/${OTHER}`]: { id: OTHER, name: 'Drill', assets: [{ id: PRODUCT }] },
+      'POST /products': { id: OTHER },
+    });
+    expect(out.code).toBe(4);
+    expect(out.json().error.message).toContain(OTHER);
+    expect(posts(out)).toEqual([]);
+  });
+
+  it('adds to a product of that name that the inventory does not list', async () => {
+    const out = await cli(['add', 'Drill', '--json'], { ...receive, 'GET /inventory': none, 'GET /products': listed, [`GET /products/${OTHER}`]: { id: OTHER, assets: [] } });
+    expect(posts(out).map((call) => call.route)).toEqual(['POST /movements/receive']);
+  });
+
   it('exits 3 when not signed in', async () => {
     expect((await cli(['add', 'Fuse', '--json'], {}, { signedIn: false })).code).toBe(3);
   });

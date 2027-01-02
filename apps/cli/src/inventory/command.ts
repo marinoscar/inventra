@@ -53,7 +53,7 @@ export function inventoryCommand(program: Command, usage: string, description: s
 }
 
 export const keyOption = (command: Command): Command =>
-  command.option('--key <key>', 'Idempotency key: repeat it to retry the same change');
+  command.option('--key <key>', 'Idempotency key: repeat it to retry the same change; retry with the lot or thing id, not a name');
 
 export async function execute(name: string, options: CommonOptions, body: (context: Context) => Promise<Outcome>): Promise<void> {
   try {
