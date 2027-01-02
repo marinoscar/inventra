@@ -8,6 +8,7 @@ import { test } from 'node:test';
 
 const skip = !existsSync(new URL('../../apps/api/dist/domain/capture/matcher.js', import.meta.url)) && 'build the API first';
 const CASES = '001-hammer,077-dated-detergent';
+const SEVERAL = '090-one-drill-four-sides,094-one-drill-with-a-stray,097-several-together-and-close-up';
 
 async function run(args, env = {}, send) {
   const { main } = await import('../../scripts/eval-capture.mjs');
@@ -31,6 +32,26 @@ test('a fake run is scored, stored and compared with the last', { skip }, async 
   const report = JSON.parse(readFileSync(join(results, files[0]), 'utf8'));
   assert.deepEqual([report.provider, report.model, report.summary.cases], ['fake', 'fake', 2]);
   assert.equal(report.summary.knownAgain, 100);
+});
+
+test('a case with several photos keeps them with the right object', { skip }, async () => {
+  const sent = [];
+  const { fakeMessage } = await import('../../scripts/eval-capture.mjs');
+  const results = mkdtempSync(join(tmpdir(), 'eval-capture-'));
+  const run1 = await run(['--provider', 'fake', '--cases', SEVERAL, '--results', results]);
+  assert.equal(run1.code, 0, run1.text);
+  assert.match(run1.text, /Objects found: 100%/);
+  assert.match(run1.text, /Photos with the right object: 100%/);
+  assert.match(run1.text, /Asked when it should: 100%/);
+  rmSync(results, { recursive: true, force: true });
+  // Every photo of a case is sent, in one request.
+  const spy = async (testCase, photos) => {
+    sent.push(photos.length);
+    const raw = fakeMessage(testCase, 'fake', { output_config: { format: { schema: {} } } });
+    return { usage: raw.usage, read: () => JSON.parse(raw.content[0].text) };
+  };
+  await run(['--provider', 'fake', '--cases', '090-one-drill-four-sides', '--no-store'], {}, spy);
+  assert.deepEqual(sent, [4]);
 });
 
 test('stops at the cost limit, before and during a run', { skip }, async () => {

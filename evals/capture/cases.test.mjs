@@ -10,14 +10,26 @@ const cases = readdirSync(here('cases')).map((file) => JSON.parse(readFileSync(h
 
 test('at least 60 cases, one per picture, small in all', () => {
   assert.ok(cases.length >= 60);
-  assert.deepEqual(cases.map((one) => one.image).sort(), readdirSync(here('images')).map((file) => `images/${file}`).sort());
-  assert.ok(cases.reduce((total, one) => total + statSync(here(one.image)).size, 0) < 5_000_000);
+  const images = cases.flatMap((one) => one.images ?? [one.image]);
+  assert.deepEqual([...images].sort(), readdirSync(here('images')).map((file) => `images/${file}`).sort());
+  assert.ok(images.reduce((total, image) => total + statSync(here(image)).size, 0) < 5_000_000);
 });
 
 test('every situation the set promises is covered', () => {
   const tags = new Set(cases.flatMap((one) => one.tags));
-  for (const tag of ['one-object', 'crowded-shelf', 'counting', 'half-hidden', 'poor-light', 'nothing-to-find', 'date-label', 'instruction']) {
+  for (const tag of ['one-object', 'several-photos', 'crowded-shelf', 'counting', 'half-hidden', 'poor-light', 'nothing-to-find', 'date-label', 'instruction']) {
     assert.ok(tags.has(tag), tag);
+  }
+});
+
+test('ten cases have several photos, and say which show each object', () => {
+  const several = cases.filter((one) => one.images);
+  assert.equal(several.length, 10);
+  assert.ok(several.some((one) => one.subject === 'one') && several.some((one) => one.subject === 'several'));
+  for (const { id, subject, images, objects } of several) {
+    assert.ok(['one', 'several'].includes(subject) && images.length > 1, id);
+    if (subject === 'one') assert.equal(objects.length, 1, id);
+    for (const { photos } of objects) assert.ok(photos.length > 0 && photos.every((photo) => photo >= 1 && photo <= images.length), id);
   }
 });
 

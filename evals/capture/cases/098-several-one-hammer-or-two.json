@@ -1,0 +1,32 @@
+{
+  "id": "098-several-one-hammer-or-two",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": [
+        1,
+        2
+      ],
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": true,
+      "photos": [
+        1,
+        2
+      ]
+    }
+  ],
+  "subject": "several",
+  "images": [
+    "images/098-several-one-hammer-or-two-1.jpg",
+    "images/098-several-one-hammer-or-two-2.jpg"
+  ]
+}

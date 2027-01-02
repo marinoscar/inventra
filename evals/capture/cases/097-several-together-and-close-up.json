@@ -1,0 +1,48 @@
+{
+  "id": "097-several-together-and-close-up",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2
+      ]
+    },
+    {
+      "names": [
+        "wrench",
+        "adjustable wrench",
+        "spanner",
+        "adjustable spanner"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        3
+      ]
+    }
+  ],
+  "subject": "several",
+  "images": [
+    "images/097-several-together-and-close-up-1.jpg",
+    "images/097-several-together-and-close-up-2.jpg",
+    "images/097-several-together-and-close-up-3.jpg"
+  ]
+}

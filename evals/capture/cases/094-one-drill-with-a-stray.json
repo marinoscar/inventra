@@ -1,0 +1,32 @@
+{
+  "id": "094-one-drill-with-a-stray",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": true,
+      "photos": [
+        1,
+        2
+      ]
+    }
+  ],
+  "subject": "one",
+  "images": [
+    "images/094-one-drill-with-a-stray-1.jpg",
+    "images/094-one-drill-with-a-stray-2.jpg",
+    "images/094-one-drill-with-a-stray-3.jpg"
+  ]
+}

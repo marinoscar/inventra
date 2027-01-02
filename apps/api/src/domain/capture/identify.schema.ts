@@ -17,9 +17,12 @@ export const MAX_OBJECTS = 40;
 
 const words = z.string().nullable();
 
+const photoNumber = z.number().refine(Number.isInteger);
+const box = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable();
+
 export const identifiedObjectSchema = z.object({
-  /** Which photo `box` is on, from 1. */
-  photo: z.number().refine(Number.isInteger),
+  /** The clearest photo of it; `box` is on that one. From 1. */
+  photo: photoNumber,
   name: z.string(),
   description: words,
   brand: words,
@@ -34,14 +37,22 @@ export const identifiedObjectSchema = z.object({
   alsoCalled: z.array(z.string()),
   labelText: words,
   expiresOn: words,
-  box: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(),
+  box,
   confidence: z.number(),
+  /** Every photo that shows it, and where. */
+  photos: z.array(z.object({ photo: photoNumber, box })),
+  /** Which photo a value printed on a label, a box or the thing was read from. */
+  sources: z.array(z.object({ field: z.string(), photo: photoNumber })),
+  /** The number (from 1) of an earlier object that may be this same physical thing. */
+  maybeSameAs: photoNumber.nullable(),
 });
 
 export const identifyResultSchema = z.object({
   /** The photos are of a room or a piece of storage as a whole, not of particular things. */
   showsPlace: z.boolean(),
   objects: z.array(identifiedObjectSchema).refine((objects) => objects.length <= MAX_OBJECTS),
+  /** Only when the person says the photos are of one thing: those that show something else. */
+  strayPhotos: z.array(z.object({ photo: photoNumber, looksLike: z.string() })),
 });
 
 export type IdentifiedObject = z.infer<typeof identifiedObjectSchema>;

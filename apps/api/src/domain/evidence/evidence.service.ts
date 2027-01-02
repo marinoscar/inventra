@@ -273,6 +273,16 @@ export class EvidenceService {
     input: CreateLinkInput,
     outer?: Prisma.TransactionClient,
   ): Promise<EvidenceLinkView> {
+    return (await this.linkOnce(principal, evidenceId, input, outer)).link;
+  }
+
+  /** `addLink`, saying whether this call made the link, for a caller that may take it back. */
+  async linkOnce(
+    principal: Principal,
+    evidenceId: string,
+    input: CreateLinkInput,
+    outer?: Prisma.TransactionClient,
+  ): Promise<{ link: EvidenceLinkView; created: boolean }> {
     const household = householdOf(principal);
     const { orgId } = household;
     const target = targetOf(input);
@@ -292,9 +302,9 @@ export class EvidenceService {
             link.field === (input.field ?? null) &&
             sameRegion(link.region, input.region),
         );
-        if (same) return linkView(same);
+        if (same) return { link: linkView(same), created: false };
         const isMain = item !== null && canBeMain(evidence) && !(await hasMain(tx, item));
-        return linkView(
+        const link = linkView(
           await tx.evidenceLink.create({
             data: {
               orgId,
@@ -308,6 +318,7 @@ export class EvidenceService {
             select: LINK_SELECT,
           }),
         );
+        return { link, created: true };
       };
       return await (outer ? work(outer) : this.run(household, work));
     } catch (error) {
@@ -389,6 +400,25 @@ export class EvidenceService {
       if (count === 0) throw linkNotFound();
       if (item && link.isMain) await promoteMain(tx, item);
     });
+  }
+
+  /**
+   * For another context, in its transaction: takes back links it made. One that
+   * is already gone is nothing to do. The files stay.
+   */
+  async removeLinks(principal: Principal, linkIds: readonly string[], tx: Prisma.TransactionClient): Promise<void> {
+    if (linkIds.length === 0) return;
+    const { orgId } = householdOf(principal);
+    const find = () => tx.evidenceLink.findMany({ where: { id: { in: [...linkIds] } }, select: LINK_SELECT });
+    const items = (await find()).flatMap((link) => itemTarget(targetOf(link)) ?? []);
+    await lockItems(tx, orgId, items);
+    // Read again: one may have become the main picture while we waited.
+    const links = await find();
+    await tx.evidenceLink.deleteMany({ where: { id: { in: links.map((link) => link.id) } } });
+    for (const link of links) {
+      const item = link.isMain ? itemTarget(targetOf(link)) : null;
+      if (item) await promoteMain(tx, item);
+    }
   }
 
   /**

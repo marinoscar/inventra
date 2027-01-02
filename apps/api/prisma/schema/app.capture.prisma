@@ -13,6 +13,8 @@ model CaptureSession {
   userId      String?   @map("user_id") @db.Uuid
   /// `items` or `place` (a place from a photo, #63).
   purpose     String    @default("items") @db.VarChar(5)
+  /// What the photos of an items capture are of: `one` thing or `several`.
+  subject     String    @default("several") @db.VarChar(7)
   placeId     String?   @map("place_id") @db.Uuid
   /// What the photos looked like they are for (`items` or `place`), when AI looked.
   suggestedPurpose String? @map("suggested_purpose") @db.VarChar(5)
@@ -53,10 +55,11 @@ model CapturePhoto {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  org       Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  session   CaptureSession @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
-  evidence  Evidence       @relation(fields: [orgId, evidenceId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session   CaptureSession  @relation(fields: [orgId, sessionId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  evidence  Evidence        @relation(fields: [orgId, evidenceId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   proposals Proposal[]
+  shownIn   ProposalPhoto[]
 
   @@unique([orgId, id])
   @@unique([orgId, sessionId, position])
@@ -69,6 +72,8 @@ model Proposal {
   id                String    @id @default(uuid()) @db.Uuid
   orgId             String    @map("org_id") @db.Uuid
   sessionId         String    @map("session_id") @db.Uuid
+  /// The main photo; every photo of it is in `proposal_photos`. A trigger moves
+  /// it to another one when this photo is deleted.
   photoId           String?   @map("photo_id") @db.Uuid
   /// The number shown on the photo and in the list, from 1.
   position          Int
@@ -105,6 +110,10 @@ model Proposal {
   labelPhotoId      String?   @map("label_photo_id") @db.Uuid
   /// `reading` while `capture.label` is queued or running, `failed`, or null.
   labelReading      String?   @map("label_reading") @db.VarChar(10)
+  /// Values read from a label: `{ field, photoId }`.
+  sources           Json      @default("[]") @db.JsonB
+  /// `reading` while it is read again after its photos changed, `failed`, or null.
+  photoReading      String?   @map("photo_reading") @db.VarChar(10)
   /// The fields a person changed: stored as stated, the rest as inferred.
   editedFields      String[]  @default([]) @map("edited_fields")
   /// What accepting made.
@@ -125,12 +134,34 @@ model Proposal {
   photo     CapturePhoto?  @relation(fields: [orgId, photoId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   product   Product?       @relation(fields: [orgId, productId], references: [orgId, id], onDelete: NoAction, onUpdate: NoAction)
   decidedBy User?          @relation(fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  photos    ProposalPhoto[]
 
   @@unique([orgId, id])
   @@unique([orgId, sessionId, position])
   @@index([orgId, photoId])
   @@index([orgId, productId])
   @@map("proposals")
+}
+
+// A photo that shows a proposal. One photo of a shelf may show many.
+model ProposalPhoto {
+  id         String   @id @default(uuid()) @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  proposalId String   @map("proposal_id") @db.Uuid
+  photoId    String   @map("photo_id") @db.Uuid
+  position   Int
+  /// `{ x, y, w, h }` from 0 to 1, on the photo.
+  box        Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  proposal Proposal     @relation(fields: [orgId, proposalId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  photo    CapturePhoto @relation(fields: [orgId, photoId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([orgId, proposalId, photoId])
+  @@index([orgId, photoId])
+  @@map("proposal_photos")
 }
 
 // One `accept` call: what makes the same Idempotency-Key answer the same, and

@@ -3,13 +3,16 @@ import type { Prisma } from '@prisma/client';
 
 import type { PlaceRef } from '../catalog/holdings';
 import type { Picture, Region } from '../picture-source';
-import type { Match, Question } from './capture.schemas';
+import type { CaptureSubject, Match, Question } from './capture.schemas';
 import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
 import type { ProposalStatus } from './proposal-state';
 
 const PERSON = { select: { id: true, displayName: true, providerDisplayName: true } } as const;
 
-export const PROPOSAL_INCLUDE = { decidedBy: PERSON } satisfies Prisma.ProposalInclude;
+export const PROPOSAL_INCLUDE = {
+  decidedBy: PERSON,
+  photos: { orderBy: [{ position: 'asc' }, { photoId: 'asc' }] },
+} satisfies Prisma.ProposalInclude;
 export type ProposalRow = Prisma.ProposalGetPayload<{ include: typeof PROPOSAL_INCLUDE }>;
 
 export const SESSION_INCLUDE = {
@@ -56,6 +59,26 @@ export function trackAsOf(
 const person = (user: { id: string; displayName: string | null; providerDisplayName: string | null } | null) =>
   user && { id: user.id, name: user.displayName ?? user.providerDisplayName };
 
+/** The photos of a proposal, the main one first. */
+export function photosOf(row: Pick<ProposalRow, 'photoId' | 'photos'>) {
+  const main = (photo: { photoId: string }) => Number(photo.photoId === row.photoId);
+  return [...row.photos].sort((a, b) => main(b) - main(a)).map(({ photoId, box }) => ({ photoId, box: box as Region | null }));
+}
+
+/** Only what is still true: a value a person typed, or a photo that left, is no source. */
+function sourcesOf(row: ProposalRow) {
+  const photos = new Set(row.photos.map((photo) => photo.photoId));
+  const edited = (field: string) =>
+    row.editedFields.includes(field.startsWith('attr:') ? `attributes.${field.slice(5)}` : field.startsWith('extra:') ? 'extraDetails' : field);
+  return (row.sources as Array<{ field: string; photoId: string }>).filter((source) => photos.has(source.photoId) && !edited(source.field));
+}
+
+function questionView(question: Question | null) {
+  if (!question) return null;
+  const { kind, photoId, text, detail, options } = question;
+  return { kind: kind ?? 'choice', text, detail, options, ...(photoId ? { photoId } : {}) };
+}
+
 function proposalView(row: ProposalRow, { places, products }: Lookups) {
   const open = row.status === 'ready' || row.status === 'needs_answer';
   const product = row.productId ? products.get(row.productId) : undefined;
@@ -64,6 +87,9 @@ function proposalView(row: ProposalRow, { places, products }: Lookups) {
     sessionId: row.sessionId,
     photoId: row.photoId,
     box: row.box as Region | null,
+    photos: photosOf(row),
+    sources: sourcesOf(row),
+    photoReading: (open ? row.photoReading : null) as 'reading' | 'failed' | null,
     position: row.position,
     status: row.status as ProposalStatus,
     name: row.name,
@@ -88,7 +114,7 @@ function proposalView(row: ProposalRow, { places, products }: Lookups) {
     productId: row.productId,
     product: product ? { id: product.id, name: product.name, held: product.held, archived: product.archived } : null,
     labelReading: (open ? row.labelReading : null) as 'reading' | 'failed' | null,
-    question: open ? (row.question as Question | null) : null,
+    question: open ? questionView(row.question as Question | null) : null,
     editedFields: row.editedFields,
     accepted:
       row.status === 'accepted' && row.acceptId && row.acceptedProductId
@@ -109,6 +135,7 @@ export function captureView(row: SessionRow, lookups: Lookups) {
   return {
     id: row.id,
     purpose: row.purpose as 'items' | 'place',
+    subject: row.subject as CaptureSubject,
     suggestedPurpose: row.suggestedPurpose as 'items' | 'place' | null,
     placeSuggestion:
       row.purpose === 'place' && row.status === 'ready' && row.placeResult

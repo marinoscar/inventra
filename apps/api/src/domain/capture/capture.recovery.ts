@@ -43,21 +43,37 @@ export class CaptureRecovery {
     return count > 0;
   }
 
+  /**
+   * An item read again after its photos changed. The caller holds the capture's
+   * lock. `besides`: the job that is giving up, which does not count.
+   */
+  async failAbandonedPhotoReading(tx: Prisma.TransactionClient, proposalId: string, besides?: string): Promise<boolean> {
+    if (await this.hasJob(tx, [CAPTURE_IDENTIFY_JOB], proposalId, besides)) return false;
+    const { count } = await tx.proposal.updateMany({
+      where: { id: proposalId, photoReading: 'reading' },
+      data: { photoReading: 'failed' },
+    });
+    return count > 0;
+  }
+
   @OnEvent(JOB_SETTLED_EVENT)
   async onJobSettled({ type, succeeded, subjectId, job }: JobSettledEvent): Promise<void> {
     const label = type === CAPTURE_LABEL_JOB;
     if (succeeded || !subjectId || !job.orgId || (!label && !LOOK_JOBS.includes(type))) return;
+    const rereading = type === CAPTURE_IDENTIFY_JOB && job.subjectType === 'proposal';
     try {
-      await this.prisma.runInOrg(job.orgId, (tx) =>
-        label ? this.failAbandonedLabel(tx, subjectId) : this.failAbandonedCapture(tx, subjectId),
-      );
+      await this.prisma.runInOrg(job.orgId, (tx) => {
+        if (label) return this.failAbandonedLabel(tx, subjectId);
+        return rereading ? this.failAbandonedPhotoReading(tx, subjectId) : this.failAbandonedCapture(tx, subjectId);
+      });
     } catch (error) {
       // The next read does it.
       this.logger.warn(`job ${job.id}: recovery failed (${error instanceof Error ? error.name : 'unknown'})`);
     }
   }
 
-  private async hasJob(tx: Prisma.TransactionClient, types: string[], subjectId: string): Promise<boolean> {
-    return (await tx.job.count({ where: { type: { in: types }, subjectId, status: ACTIVE } })) > 0;
+  private async hasJob(tx: Prisma.TransactionClient, types: string[], subjectId: string, besides?: string): Promise<boolean> {
+    const id = besides ? { not: besides } : undefined;
+    return (await tx.job.count({ where: { id, type: { in: types }, subjectId, status: ACTIVE } })) > 0;
   }
 }

@@ -73,8 +73,17 @@ for (const dir of ['images', 'cases']) {
 }
 for (const [index, scene] of SCENES.entries()) {
   const id = `${String(index + 1).padStart(3, '0')}-${scene.slug}`;
-  writeFileSync(join(root, 'images', `${id}.jpg`), await render(scene, index + 11));
+  if (scene.views) {
+    for (const [view, one] of scene.views.entries()) {
+      writeFileSync(join(root, 'images', `${id}-${view + 1}.jpg`), await render(one, 1000 + index * 10 + view));
+    }
+  } else writeFileSync(join(root, 'images', `${id}.jpg`), await render(scene, index + 11));
   const record = { id, image: `images/${id}.jpg`, tags: scene.tags, objects: scene.expect };
+  if (scene.views) {
+    delete record.image;
+    record.subject = scene.subject;
+    record.images = scene.views.map((_, view) => `images/${id}-${view + 1}.jpg`);
+  }
   if (scene.ignore) record.ignore = scene.ignore;
   writeFileSync(join(root, 'cases', `${id}.json`), `${JSON.stringify(record, null, 2)}\n`);
 }
