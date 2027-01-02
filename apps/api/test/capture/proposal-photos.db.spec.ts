@@ -371,6 +371,86 @@ describe('a deleted photo', () => {
   });
 });
 
+describe('one more photo of an item', () => {
+  it('is kept with it, and a value it only shows again is not said to come from it', async () => {
+    const view = await capture(1, { objects: [object('Invented drill', [1])] }, 'one');
+    const extra = await keep(w, w.home, await picture(701, 480));
+    answer = { objects: [object('Invented drill', [1], { brand: 'Invented Co' })] };
+    await send('POST', `/proposals/${view.proposals[0]!.id}/label-photo`, { evidenceId: extra.id });
+    const after = await until(
+      () => read(view.id),
+      (found) => (found.proposals[0] as Proposal & { labelReading: string | null }).labelReading === null,
+    );
+    const [drill] = after.proposals;
+    expect(drill!.photos).toHaveLength(2);
+    expect(drill!.sources).toEqual([{ field: 'brand', photoId: after.photos[1]!.id }]);
+  });
+});
+
+describe('while photos are being read', () => {
+  const two = () => ({ objects: [object('Invented drill', [1, 2]), object('Invented saw', [3])] });
+
+  it('refuses to add the item, and adds nothing', async () => {
+    const view = await capture(3, two());
+    const held = hold(CaptureIdentifyHandler);
+    try {
+      await move(view.id, view.photos[1]!.id, [view.proposals[1]!.id]);
+      const before = await inventory();
+      const res = await w.app.inject({
+        method: 'POST',
+        url: `/api/captures/${view.id}/accept`,
+        headers: { authorization: `Bearer ${w.home}`, 'idempotency-key': randomUUID() },
+        payload: { proposalIds: [view.proposals[0]!.id] },
+      });
+      expect([res.statusCode, res.json().code]).toEqual([409, 'PHOTOS_BEING_READ']);
+      expect(await inventory()).toEqual(before);
+    } finally {
+      held.mockRestore();
+    }
+  });
+
+  it('reads all of them again when one is added meanwhile', async () => {
+    const view = await capture(3, two());
+    const [drill, saw] = view.proposals;
+    const extra = await keep(w, w.home, await picture(700, 480));
+    const held = hold(CaptureIdentifyHandler);
+    try {
+      await move(view.id, view.photos[1]!.id, [saw!.id]);
+      await send('POST', `/proposals/${drill!.id}/label-photo`, { evidenceId: extra.id });
+      answer = { objects: [object('Read again', [1])] };
+    } finally {
+      held.mockRestore();
+    }
+    // The first reading of the drill was sent one photo; the one queued with the new photo finishes it.
+    await system(w).runAsSystem('migration-tooling', (tx) => tx.job.updateMany({ where: { status: 'pending' }, data: { scheduledFor: new Date() } }));
+    const after = await settled(view.id);
+    const again = after.proposals.find((proposal) => proposal.id === drill!.id)!;
+    expect(again).toMatchObject({ name: 'Read again', photoReading: null });
+    expect(again.photos).toHaveLength(2);
+  });
+});
+
+describe('undo', () => {
+  it('keeps a photo another standing accept relies on, and removes it with the last one', async () => {
+    // Something counted: each accept puts the photo on the product itself.
+    const found = { objects: [object('Invented bulb', [1], { category: 'supplies' })] };
+    const first = await capture(1, found);
+    const one = await accept(first.id, [first.proposals[0]!.id]);
+    const { productId } = one.items[0]!;
+    // The same photo, added to the same product by a second capture.
+    const second = await capture(1, found);
+    await send('PATCH', `/proposals/${second.proposals[0]!.id}`, { productId });
+    const two = await accept(second.id, [second.proposals[0]!.id]);
+    expect(two.items[0]!.productId).toBe(productId);
+    expect(two.items[0]).not.toHaveProperty('usedLinkIds');
+
+    await send('POST', `/captures/${first.id}/accepts/${one.id}/undo`);
+    expect(await linksOf(productId)).toContain(photos[0]!.id);
+    await send('POST', `/captures/${second.id}/accepts/${two.id}/undo`);
+    expect(await linksOf(productId)).toEqual([]);
+  });
+});
+
 describe('isolation', () => {
   it('answers 404 to another household and 403 to a viewer, and changes nothing', async () => {
     const view = await capture(2, { objects: [object('Invented drill', [1]), object('Invented saw', [2])] });

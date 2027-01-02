@@ -16,7 +16,7 @@ import { CaptureRecovery } from './capture.recovery';
 import { newProposalSchema, type NewProposal, type Question } from './capture.schemas';
 import { LIMITS, lockSession } from './capture.scope';
 import { questionFor, toProposals } from './identify.map';
-import { identifyInput, identifyInstructions } from './identify.prompt';
+import { calledInput, identifyInput, identifyInstructions } from './identify.prompt';
 import { IDENTIFY_SCHEMA_NAME, identifyResultSchema } from './identify.schema';
 import { mergeReread } from './label.map';
 import { isMatchQuestion } from './matcher';
@@ -103,12 +103,7 @@ export class CapturePhotoReread {
         schema: identifyResultSchema,
         schemaName: IDENTIFY_SCHEMA_NAME,
         instructions,
-        input: found.shared
-          ? input.map((message) => ({
-              ...message,
-              content: [{ type: 'text' as const, text: `The thing is called ${JSON.stringify(found.name)}.` }, ...message.content],
-            }))
-          : input,
+        input: found.shared ? calledInput(input, found.name) : input,
       }),
     );
     const [read] = toProposals(response.parsed, photoIds, { subject: 'one' });

@@ -39,7 +39,7 @@ function renderPage({ ai = true, answers = {} as Record<string, unknown>, path =
 }
 
 const choose = (...names: string[]) => fireEvent.change(screen.getByTestId('file-input'), { target: { files: names.map((name) => invented(name)) } });
-const find = () => screen.getByRole('button', { name: 'Find what is in them' });
+const find = () => screen.getByRole('button', { name: 'Find details' });
 
 beforeEach(() => localStorage.clear());
 
@@ -48,20 +48,33 @@ describe('CapturePage', () => {
     const { posted } = renderPage();
     await screen.findByRole('button', { name: 'Choose photos' });
     choose('shelf.jpg');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Where does it go?' }), { target: { value: 'garage' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Where do they go? (optional)' }), { target: { value: 'garage' } });
     await screen.findByText('Hillside house, Garage');
     await waitFor(() => expect(find()).toBeEnabled());
     fireEvent.click(find());
 
     await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/capture/new'));
-    expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], placeId: 'garage' }]);
+    expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], placeId: 'garage', subject: 'several' }]);
     expect(localStorage.getItem('inventra.capture.lastPlace')).toBe('garage');
+  });
+
+  it('asks what is in the photos, and sends "one thing"', async () => {
+    const { posted } = renderPage();
+    await screen.findByRole('button', { name: 'Choose photos' });
+    expect(screen.getByRole('radio', { name: 'Several things' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'One thing' }));
+    choose('front.jpg');
+    expect(await screen.findByRole('heading', { name: '1 photo' })).toBeInTheDocument();
+    expect(screen.getByText('Up to 10')).toBeInTheDocument();
+    await waitFor(() => expect(find()).toBeEnabled());
+    fireEvent.click(find());
+    await waitFor(() => expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], subject: 'one' }]));
   });
 
   it('starts with the last place used', async () => {
     localStorage.setItem('inventra.capture.lastPlace', 'pantry');
     renderPage();
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Where does it go?' })).toHaveValue('Hillside house, Pantry'));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Where do they go? (optional)' })).toHaveValue('Hillside house, Pantry'));
   });
 
   it('takes at most ten photos', async () => {
@@ -93,14 +106,14 @@ describe('CapturePage', () => {
   it('offers adding by hand while AI is off', async () => {
     renderPage({ ai: false });
     expect(screen.getByRole('link', { name: 'Add by hand' })).toHaveAttribute('href', '/inventory/new');
-    expect(screen.queryByRole('button', { name: 'Find what is in them' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Find details' })).not.toBeInTheDocument();
   });
 
   it('sends photos of a place with its purpose, and not the place last used', async () => {
     localStorage.setItem('inventra.capture.lastPlace', 'pantry');
     const { posted } = renderPage();
     await screen.findByRole('button', { name: 'Choose photos' });
-    fireEvent.click(screen.getByRole('button', { name: 'A place' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'A place' }));
     expect(screen.getByRole('textbox', { name: 'What is it in? (optional)' })).toHaveValue('');
     choose('room.jpg');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Read this place' })).toBeEnabled());

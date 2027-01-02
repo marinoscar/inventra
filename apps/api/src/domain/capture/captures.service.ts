@@ -28,6 +28,7 @@ import type { CaptureView } from './capture.view';
 import { ProposalPhotosService } from './proposal-photos.service';
 import { followUpQuestion } from './identify.map';
 import { enqueueLabel } from './label.job';
+import { enqueueReread } from './photo-reread';
 import { enqueueLook } from './place.job';
 import { isMatchQuestion } from './matcher';
 
@@ -257,8 +258,8 @@ export class CapturesService {
   }
 
   /**
-   * A photo of the label of one proposal: kept on the capture and read by a job,
-   * which corrects what the person has not.
+   * One more photo of one proposal, often of its label: kept with the item and
+   * read by a job, which corrects what the person has not.
    */
   async readLabel(principal: Principal, proposalId: string, { evidenceId }: LabelPhotoInput): Promise<CaptureView> {
     const file = (await this.evidence.describe(principal, [evidenceId])).get(evidenceId);
@@ -279,6 +280,8 @@ export class CapturesService {
       await this.photos.attach(tx, orgId, row.id, photo.id);
       await tx.proposal.update({ where: { id: row.id }, data: { labelPhotoId: photo.id, labelReading: 'reading' } });
       await enqueueLabel(this.jobs, tx, { orgId, sessionId, proposalId: row.id, photoId: photo.id, userId: principal.userId });
+      // A reading on its way was sent the photos as they were, and will be dropped: read them all again.
+      if (row.photoReading === 'reading') await enqueueReread(this.jobs, tx, { orgId, sessionId, proposalId: row.id, userId: principal.userId });
       return sessionId;
     });
     return this.reader.get(principal, sessionId);

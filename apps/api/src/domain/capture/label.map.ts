@@ -21,13 +21,15 @@ export interface LabelTarget {
   editedFields: readonly string[];
 }
 
+const typedAttributes = (edited: ReadonlySet<string>) => [...edited].some((field) => field.startsWith('attributes.'));
+
 /** The values to write: `read` is the one object the model saw on the label. */
 export function mergeLabel(target: LabelTarget, read: NewProposal): Omit<LabelTarget, 'editedFields'> {
   const edited = new Set(target.editedFields);
   const pick = <K extends 'name' | 'brand' | 'model' | 'categoryId' | 'labelText' | 'expiresOn'>(field: K): LabelTarget[K] =>
     (edited.has(field) ? target[field] : ((read[field] as LabelTarget[K] | undefined) ?? target[field]));
 
-  const categoryId = pick('categoryId');
+  const categoryId = typedAttributes(edited) ? (target.categoryId ?? pick('categoryId')) : pick('categoryId');
   const category = CATEGORIES.find((candidate) => candidate.id === categoryId);
   const merged: Attributes = { ...target.attributes, ...(read.attributes as Attributes | undefined) };
   for (const field of edited) {
@@ -80,7 +82,9 @@ export function mergeReread(target: RereadTarget, read: NewProposal): Omit<Rerea
   const edited = new Set(target.editedFields);
   type Plain = 'name' | 'description' | 'looks' | 'usedFor' | 'alsoCalled' | 'labelText' | 'brand' | 'model' | 'expiresOn';
   const pick = <K extends Plain>(field: K): RereadTarget[K] => (edited.has(field) ? target[field] : ((read[field] ?? (field === 'alsoCalled' ? [] : null)) as RereadTarget[K]));
-  const categoryId = edited.has('categoryId') ? target.categoryId : (read.categoryId ?? target.categoryId);
+  // A typed attribute belongs to the category it was typed under: another reading does not move it.
+  const kept = edited.has('categoryId') || (typedAttributes(edited) && target.categoryId !== null);
+  const categoryId = kept ? target.categoryId : (read.categoryId ?? target.categoryId);
   const category = CATEGORIES.find((candidate) => candidate.id === categoryId);
   const merged: Attributes = { ...(read.attributes as Attributes | undefined) };
   for (const field of edited) {

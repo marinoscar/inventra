@@ -17,7 +17,7 @@ import { CaptureMatching } from './capture.matching';
 import { newProposalSchema, type NewProposal, type Question } from './capture.schemas';
 import { LIMITS, lockSession } from './capture.scope';
 import { questionFor, toProposals } from './identify.map';
-import { IDENTIFY_INSTRUCTIONS, identifyInput } from './identify.prompt';
+import { IDENTIFY_INSTRUCTIONS, calledInput, identifyInput } from './identify.prompt';
 import { IDENTIFY_SCHEMA_NAME, identifyResultSchema } from './identify.schema';
 import { mergeLabel } from './label.map';
 import { isMatchQuestion } from './matcher';
@@ -37,7 +37,8 @@ type Payload = z.infer<typeof payloadSchema>;
 
 const LABEL_INSTRUCTIONS = `${IDENTIFY_INSTRUCTIONS}
 
-This time the photo is a close photo of the label of one thing. Answer with exactly that one object.`;
+This time it is one more photo of one thing, often a close photo of its label. Answer with exactly that one object.
+What the thing is called so far comes before the photo. Keep that name unless this photo shows what it is more exactly.`;
 
 /** Queued in the transaction that marks the proposal `reading`. */
 export function enqueueLabel(jobs: JobsService, tx: Prisma.TransactionClient, payload: Payload) {
@@ -100,12 +101,14 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
 
   private async look(job: Job, payload: Payload): Promise<void> {
     const { orgId, proposalId, photoId, userId } = payload;
-    const photo = await this.prisma.runInOrg(orgId, async (tx) => {
+    const found = await this.prisma.runInOrg(orgId, async (tx) => {
       // Decided, read already, or another photo was sent since: nothing to ask.
-      const waiting = await tx.proposal.count({ where: { id: proposalId, labelPhotoId: photoId, labelReading: 'reading' } });
-      return waiting ? tx.capturePhoto.findUnique({ where: { id: photoId }, select: { evidenceId: true } }) : null;
+      const waiting = await tx.proposal.findFirst({ where: { id: proposalId, labelPhotoId: photoId, labelReading: 'reading' }, select: { name: true } });
+      const photo = waiting && (await tx.capturePhoto.findUnique({ where: { id: photoId }, select: { evidenceId: true } }));
+      return photo ? { name: waiting.name, photo } : null;
     });
-    if (!photo) return;
+    if (!found) return;
+    const { name, photo } = found;
     const pictures = this.ai ? await this.evidence.forModel(orgId, [photo.evidenceId]) : [];
     if (!this.ai || pictures.length === 0) return this.apply(payload, null);
 
@@ -115,7 +118,7 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
         schema: identifyResultSchema,
         schemaName: IDENTIFY_SCHEMA_NAME,
         instructions: LABEL_INSTRUCTIONS,
-        input: identifyInput(pictures.map(({ mimeType, bytes }) => ({ mimeType, base64: bytes.toString('base64') }))),
+        input: calledInput(identifyInput(pictures.map(({ mimeType, bytes }) => ({ mimeType, base64: bytes.toString('base64') }))), name),
       }),
     );
     const [read] = toProposals(response.parsed, [photoId]);
@@ -159,11 +162,14 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
         });
         if (!question) status = transition(row, 'withdraw');
       }
-      // What the label gave says so; what identification read elsewhere keeps its photo.
+      // What the photo gave says so; what identification read elsewhere keeps its photo.
       const given = new Map((row.sources as Array<{ field: string; photoId: string }>).map((source) => [source.field, source.photoId]));
       const plain = ['name', 'brand', 'model', 'expiresOn'] as const;
+      const before = { name: row.name, brand: row.brand, model: row.model, expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null };
+      const printed = new Set((read.sources ?? []).map((source) => source.field));
       for (const field of plain) {
-        if (!row.editedFields.includes(field) && read[field]) given.set(field, photoId);
+        // The same value seen again was not learnt here, unless this photo has it printed.
+        if (!row.editedFields.includes(field) && read[field] && (printed.has(field) || read[field] !== before[field])) given.set(field, photoId);
       }
       for (const key of Object.keys((read.attributes ?? {}) as Attributes)) {
         if (!row.editedFields.includes(`attributes.${key}`) && key in values.attributes) given.set(`attr:${key}`, photoId);
