@@ -1,23 +1,40 @@
-// What was added from this capture, each press of Add with its own Undo.
+// What was added from this capture, each press of Add with its own Undo. An
+// answer to "already here" is kept by the server the same way, and said here.
 import { useState } from 'react';
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { propertyUrl } from '../../properties/tree';
-import type { Capture, Proposal } from '../api';
-import { count, placeOf, savedName } from '../display';
+import type { Capture, HereAction, Proposal } from '../api';
+import { count, isOpen, placeOf, savedName } from '../display';
 import { action } from './Shell';
 import type { ReviewState } from './useReview';
 
 /** More names than this are folded away. */
 const SHOWN = 10;
 
+/** "Another" is worth taking back while it waits, "Leave it" while it is set aside. */
+const stillStands = (action: HereAction | null, proposal: Proposal) =>
+  (action === 'another' && isOpen(proposal)) || (action === 'leave' && proposal.status === 'rejected');
+
+/** One line for an answer to "already here". */
+const ANSWERED: Record<HereAction, (proposal: Proposal) => string> = {
+  keep_photos: (p) => `Kept the new photos with ${savedName(p)}`,
+  set_count: (p) => `Set the count of ${savedName(p)} to ${p.quantity}`,
+  add_more: (p) => `Added ${p.quantity} more of ${savedName(p)}`,
+  leave: (p) => `Left ${savedName(p)} as it is`,
+  another: (p) => `${savedName(p)} is another one`,
+};
+
 export function addedOf(capture: Capture, viewerId: string | null | undefined) {
   return capture.accepts
     .filter((accept) => !accept.undoneAt)
     .map((accept) => {
-      const items = capture.proposals.filter((each) => accept.proposalIds.includes(each.id) && each.accepted?.acceptId === accept.id);
+      // "It is another" and "Leave it" add nothing, so their things say no accept.
+      const items = capture.proposals.filter(
+        (each) => accept.proposalIds.includes(each.id) && (each.accepted?.acceptId === accept.id || stillStands(accept.action, each)),
+      );
       const where = items.map((each) => placeOf(each, capture)).find(Boolean);
       const by = items[0]?.decidedBy;
       return { accept, items, where, by: by && by.id !== viewerId ? (by.name ?? 'someone else') : null };
@@ -32,18 +49,24 @@ export function AddedList({ r }: { r: ReviewState }) {
       {addedOf(r.capture, viewer.userId).map(({ accept, items, where, by }) => (
         <Alert key={accept.id} severity="success" sx={{ mb: 2, '& .MuiAlert-message': { minWidth: 0, flex: 1 } }}>
           <Typography sx={{ fontWeight: 700 }}>
-            {by ? `${by} added ` : 'Added '}
-            {items.length === 1 ? savedName(items[0]!) : count(items.length, 'item', 'items')}
+            {accept.action ? (
+              ANSWERED[accept.action](items[0]!)
+            ) : (
+              <>
+                {by ? `${by} added ` : 'Added '}
+                {items.length === 1 ? savedName(items[0]!) : count(items.length, 'item', 'items')}
+              </>
+            )}
           </Typography>
-          <Names items={items} />
+          {!accept.action && <Names items={items} />}
           <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', mt: 1 }}>
-            {where && (
+            {where && !accept.action && (
               <Button color="inherit" variant="outlined" component={RouterLink} to={propertyUrl(where.propertyId, where.id)} sx={action}>
                 Open {where.path.at(-1)}
               </Button>
             )}
             {r.canAdd && (
-              <Button color="inherit" variant="outlined" disabled={r.busy} onClick={() => void r.undo(accept.id)} sx={action}>
+              <Button color="inherit" variant="outlined" disabled={r.busy} aria-label={accept.action ? `Undo: ${ANSWERED[accept.action](items[0]!)}` : undefined} onClick={() => void r.undo(accept.id)} sx={action}>
                 Undo
               </Button>
             )}

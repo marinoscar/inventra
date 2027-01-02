@@ -14,6 +14,8 @@ export interface ManyRowProps {
   photo: CapturePhoto | undefined;
   /** Where it will go; not given on a phone. */
   place?: string;
+  /** A place of its own, said under the line (phone). */
+  own?: string;
   checked: boolean;
   /** It cannot be ticked: a question, an archived item or photos being read. */
   blocked: boolean;
@@ -29,7 +31,7 @@ export interface ManyRowProps {
 /** The columns the list and its heading share. */
 export const columns = { display: 'grid', alignItems: 'center', columnGap: 1.5, gridTemplateColumns: { xs: '44px minmax(0, 1fr)', md: '44px minmax(0, 1fr) minmax(0, 160px) 90px' } } as const;
 
-function Row({ proposal, photo, place, checked, blocked, current, error, unsaved, onCheck, onOpen, children }: ManyRowProps) {
+function Row({ proposal, photo, place, own, checked, blocked, current, error, unsaved, onCheck, onOpen, children }: ManyRowProps) {
   const warn = needsYou(proposal) || isDoubtful(proposal);
   const line = isReading(proposal) ? 'Reading the photos again' : needsYou(proposal) ? lineOf(proposal) : cardLine(proposal, { category: true });
   return (
@@ -58,6 +60,11 @@ function Row({ proposal, photo, place, checked, blocked, current, error, unsaved
             <Typography component="span" variant="body2" sx={{ display: 'block', color: warn ? 'warning.main' : 'text.secondary' }}>
               {line}
             </Typography>
+            {own && (
+              <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary' }}>
+                In {own}
+              </Typography>
+            )}
             {needsYou(proposal) && <Tag tone="warning">Needs you</Tag>}
             {error && (
               <Typography component="span" variant="body2" sx={{ display: 'block', color: 'error.main', fontWeight: 700 }}>

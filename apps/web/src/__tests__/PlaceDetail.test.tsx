@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
-import { createTestPlatformHost } from '@marinoscar/platform-web/testing';
+import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { leaveAdded, type Added } from '../pages/inventory/added';
 import { PropertiesPage } from '../pages/properties/PropertiesPage';
+import { batch, toReview } from './reviewFixtures';
 import { house, housePlaces, pageOf, place, responses } from './propertiesFixtures';
 
 // "Add things" on a place and on a property.
@@ -192,51 +193,71 @@ describe('Add things on a property', () => {
 });
 
 describe('Back on the place after adding', () => {
-  const added: Added = {
-    productId: 'p1',
-    lotId: 'l1',
-    assetId: null,
-    name: 'Invented glue',
-    placeName: 'Garage',
-    pageId: 'garage',
-    newItem: true,
-  };
-  const received = { id: 'm1', kind: 'receive', undoesId: null, undoneById: null, lines: [{ lotId: 'l1' }] };
-  const answers = {
-    'GET /movements?productId=p1&page=1&pageSize=10': pageOf([received]),
-    'POST /movements/m1/undo': { movement: {}, lots: [], total: 0 },
-    'GET /products/p1': { id: 'p1', totalQuantity: 0, assets: [] },
-    'POST /products/p1/archive': {},
-  };
-  const posts = (host: ReturnType<typeof renderAt>) => host.requests.filter((r) => r.method === 'POST').map((r) => r.path);
+  const added = (undo: Added['undo']): Added => ({ pageId: 'garage', title: 'Added Invented glue', detail: 'In Garage.', undone: 'Invented glue was taken out again.', undo });
 
-  it('says what was added, and Undo takes back the entry and the new empty item', async () => {
-    leaveAdded(added);
-    const host = renderAt(GARAGE, { answers });
+  it('says what was added, and Undo asks the server to take it back', async () => {
+    const undo = vi.fn(() => Promise.resolve());
+    leaveAdded(added(undo));
+    renderAt(GARAGE);
 
     expect(await screen.findByText('Added Invented glue')).toBeInTheDocument();
     expect(screen.getByText('In Garage.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     expect(await screen.findByText('Undone.')).toBeInTheDocument();
-    expect(posts(host)).toEqual(['/movements/m1/undo', '/products/p1/archive']);
+    expect(screen.getByText('Invented glue was taken out again.')).toBeInTheDocument();
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps an item that was already here, or that holds something else by now', async () => {
-    leaveAdded({ ...added, newItem: false });
-    const host = renderAt(GARAGE, { answers });
+  it('says why when the server will not undo it', async () => {
+    leaveAdded(added(() => Promise.reject(createTestApiError(409, 'Something changed since.', 'UNDO_NOT_POSSIBLE'))));
+    renderAt(GARAGE);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
 
-    await screen.findByText('Undone.');
-    expect(posts(host)).toEqual(['/movements/m1/undo']);
+    expect(await screen.findByText('Something changed since.')).toBeInTheDocument();
+  });
+});
+
+describe('What waits for a place', () => {
+  const batches = (...open: number[]) =>
+    toReview(open.map((n, i) => batch(`b${i}`, { counts: { total: n, open: n, ready: n, questions: 0, accepted: 0, alreadyHere: 0 } })));
+  const asking = 'GET /captures/to-review?page=1&pageSize=100&placeId=garage';
+
+  it('says how many things wait and opens the one batch', async () => {
+    renderAt(GARAGE, { answers: { [asking]: batches(12) } });
+
+    expect(await screen.findByRole('link', { name: '12 to review' })).toHaveAttribute('href', '/capture/b0');
   });
 
-  it('archives one thing you track, which has no entry to undo', async () => {
-    leaveAdded({ ...added, lotId: null, assetId: 'a1' });
-    const host = renderAt(GARAGE, { answers: { ...answers, 'POST /assets/a1/archive': {} } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  it('opens the list for this place when several batches wait', async () => {
+    renderAt(GARAGE, { answers: { [asking]: batches(5, 7) } });
 
-    await screen.findByText('Undone.');
-    expect(posts(host)).toEqual(['/assets/a1/archive', '/products/p1/archive']);
+    expect(await screen.findByRole('link', { name: '12 to review' })).toHaveAttribute('href', '/review?placeId=garage');
+  });
+
+  it('says nothing when nothing waits', async () => {
+    renderAt(GARAGE, { answers: { [asking]: batches() } });
+
+    await screen.findByRole('region', { name: 'Garage' });
+    expect(screen.queryByRole('link', { name: /to review/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('A place on a phone', () => {
+  it('shows its things before what can be done to it', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+    renderAt(GARAGE);
+
+    const things = await screen.findByRole('region', { name: 'Things here' });
+    const actions = screen.getByRole('group', { name: 'Place actions' });
+    expect(things.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });

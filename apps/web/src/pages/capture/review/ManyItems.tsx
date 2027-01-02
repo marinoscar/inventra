@@ -1,5 +1,7 @@
 // Many things at once (phone-review-many.png, review-many.png): filter, tick,
 // change together, add. Ready ones start ticked; one with a question never is.
+// With a place to go in (phone-place-review.png), what is already there is set
+// apart and never part of "Add N".
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, ButtonBase, Checkbox, Paper, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -8,15 +10,18 @@ import { Picture } from '../../../pictures/Picture';
 import type { Proposal } from '../api';
 import { count, dayLabel, needsYou, placeOf } from '../display';
 import { AddedList } from './AddedList';
+import { AlreadyHere } from './AlreadyHere';
 import { BulkActions } from './BulkActions';
 import { ItemDetail } from './ItemDetail';
 import { columns, ManyRow } from './ManyRow';
 import { BatchNotices, Notices } from './Notices';
 import { AddButton, LoosePhotos, Mover } from './parts';
+import { ReviewPlace } from './ReviewPlace';
 import { action, big, BottomBar, card, PageHeader, Shell, useIsPhone } from './Shell';
+import { placeSummary } from './summary';
 import type { ReviewState } from './useReview';
 
-type Filter = 'all' | 'ready' | 'questions';
+type Filter = 'all' | 'ready' | 'questions' | 'here';
 
 /** Rows drawn before "N more". A phone keeps the actions below within reach. */
 const FIRST = { phone: 5, wide: 50 };
@@ -29,11 +34,15 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
   const theme = useTheme();
   /** The list and the opened item side by side. */
   const wide = useMediaQuery(theme.breakpoints.up('md'));
-  const [filter, setFilter] = useState<Filter>('all');
+  const [chosen, setFilter] = useState<Filter>('all');
+  // The last of those already here was decided: their filter goes with them.
+  const filter = chosen === 'here' && r.here.length === 0 ? 'all' : chosen;
   const [all, setAll] = useState(false);
 
   const questions = r.open.filter(needsYou);
-  const listed = filter === 'ready' ? r.addable : filter === 'questions' ? questions : r.open;
+  const listed = filter === 'ready' ? r.addable : filter === 'questions' ? questions : filter === 'here' ? [] : r.open;
+  /** Where they all go, named; without it the screen speaks of no place. */
+  const target = placeSummary(r).name;
   const first = phone ? FIRST.phone : FIRST.wide;
   // What the server refused is never folded away.
   const everything = all || listed.length <= first + SLACK || listed.some((each) => r.marked[each.id]);
@@ -62,22 +71,32 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
     if (refused) setFilter('all');
   }, [refused]);
 
-  const things = count(r.open.length, 'thing', 'things');
+  const things = count(r.open.length + r.here.length, 'thing', 'things');
   const photos = count(capture.photos.length, 'photo', 'photos');
   const cover = capture.photos[0];
   const where = capture.place?.path.join(', ') ?? 'No place yet';
-  const addButton = (label: string, sx?: object) => <AddButton r={r} ids={ids} label={label} sx={sx} />;
+  const title = target ? `${things} for ${target}` : null;
+  /** Nothing left to add: only what is already here is asked about. */
+  const onlyHere = r.open.length === 0;
+  const alreadyHere = (filter === 'all' || filter === 'here') && <AlreadyHere r={r} place={target ?? 'this place'} />;
+  const addButton = (label: string, sx?: object) =>
+    r.open.length > 0 && <AddButton r={r} ids={ids} label={target ? `Add ${ids.length} to ${target}` : label} sx={sx} />;
   const oneByOne = (sx?: object) => (
     <Button variant="outlined" color="inherit" onClick={onOneByOne} sx={{ ...action, ...sx }}>
       One by one
     </Button>
   );
 
+  // With a place, pressing the chosen filter again shows everything.
+  const pill = (value: Filter, label: string, tone: 'text' | 'primary' | 'warning') => (
+    <FilterPill label={label} tone={tone} selected={filter === value} onClick={() => setFilter(target && filter === value ? 'all' : value)} />
+  );
   const filters = (
     <Box role="group" aria-label="Filter" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-      <FilterPill label={`All ${r.open.length}`} tone="text" selected={filter === 'all'} onClick={() => setFilter('all')} />
-      <FilterPill label={`Ready ${r.addable.length}`} tone="primary" selected={filter === 'ready'} onClick={() => setFilter('ready')} />
-      <FilterPill label={`Questions ${questions.length}`} tone="warning" selected={filter === 'questions'} onClick={() => setFilter('questions')} />
+      {!target && pill('all', `All ${r.open.length}`, 'text')}
+      {pill('ready', `${target ? 'New' : 'Ready'} ${r.addable.length}`, 'primary')}
+      {pill('questions', `Questions ${questions.length}`, 'warning')}
+      {r.here.length > 0 && pill('here', `Already here ${r.here.length}`, 'text')}
     </Box>
   );
 
@@ -97,11 +116,13 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       {selectionBox(`Tick all ${r.addable.length} that are ready`)}
       <Typography role="status" sx={{ flex: 1, fontWeight: 700 }}>
-        {ids.length} of {r.addable.length} selected
+        {target && allTicked ? `All ${ids.length} new things selected` : `${ids.length} of ${r.addable.length} selected`}
       </Typography>
-      <Button disabled={r.addable.length === 0} onClick={r.tickAll} sx={action}>
-        Select all
-      </Button>
+      {!target && (
+        <Button disabled={r.addable.length === 0} onClick={r.tickAll} sx={action}>
+          Select all
+        </Button>
+      )}
     </Box>
   ) : (
     <Box sx={{ ...columns, color: 'text.secondary', py: 0.5 }}>
@@ -128,6 +149,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
               proposal={proposal}
               photo={capture.photos.find((each) => each.id === proposal.photoId)}
               place={wide ? (placeOf(proposal, capture)?.path.at(-1) ?? 'No place yet') : undefined}
+              own={!wide && proposal.placeId && proposal.placeId !== r.place.placeId ? proposal.place?.path.join(', ') : undefined}
               checked={ids.includes(proposal.id)}
               blocked={blocked}
               current={current?.id === proposal.id}
@@ -141,7 +163,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
           );
         })}
       </Box>
-      {listed.length === 0 && (
+      {listed.length === 0 && filter !== 'here' && (
         <Typography color="text.secondary" sx={{ py: 3, textAlign: 'center', borderTop: 1, borderColor: 'divider' }}>
           {filter === 'questions' ? 'No questions.' : 'Nothing is ready yet.'}
         </Typography>
@@ -160,7 +182,8 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
     <Shell>
       {phone ? (
         <>
-          <PageHeader title={things} />
+          <PageHeader title={title ?? things} />
+          {!target && (
           <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mb: 2 }}>
             <Box aria-hidden>
               <Picture picture={cover?.picture} alt="" use="list" retry={false} />
@@ -172,11 +195,12 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
               </Typography>
             </Box>
           </Box>
+          )}
         </>
       ) : (
         <PageHeader
-          title={`${things} from ${photos}`}
-          subtitle={`${dayLabel(capture.createdAt)}. ${where}. Nothing is in your inventory until you add it.`}
+          title={title ?? `${things} from ${photos}`}
+          subtitle={`${dayLabel(capture.createdAt)}. ${target ? photos : where}. Nothing is in your inventory until you add it.`}
           actions={
             <>
               {oneByOne()}
@@ -185,6 +209,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
           }
         />
       )}
+      <ReviewPlace r={r} />
       <Notices r={r} />
       <BatchNotices r={r} />
       <AddedList r={r} />
@@ -202,7 +227,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
       )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, justifyContent: 'space-between', alignItems: 'center', mb: phone ? 1 : 2.5 }}>
         {filters}
-        {!phone && (
+        {!phone && !onlyHere && (
           <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             <Typography role="status" variant="body2" color="text.secondary">
               {ids.length} selected
@@ -211,12 +236,18 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
           </Stack>
         )}
       </Box>
-      {phone ? (
-        list
+      {onlyHere ? (
+        <AlreadyHere r={r} place={target ?? 'this place'} />
+      ) : phone ? (
+        <>
+          {filter !== 'here' && list}
+          {alreadyHere}
+        </>
       ) : (
         <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 7fr) minmax(0, 3fr)' } }}>
           <Paper variant="outlined" sx={{ ...card, minWidth: 0 }}>
-            {list}
+            {filter !== 'here' && list}
+            {alreadyHere}
           </Paper>
           {wide && current && (
             <Paper
@@ -235,6 +266,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
       )}
       {phone && (
         <>
+          {!onlyHere && (
           <Box component="section" aria-labelledby="bulk" sx={{ bgcolor: 'action.hover', borderRadius: 3, p: 2, mt: 2 }}>
             <Typography id="bulk" component="h2" sx={{ fontWeight: 700, mb: 1.5 }}>
               For the {ids.length} selected
@@ -243,6 +275,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
               <BulkActions r={r} ids={ids} />
             </Stack>
           </Box>
+          )}
           <LoosePhotos r={r} />
           <BottomBar>
             {oneByOne({ ...big, px: 3, flexShrink: 0 })}

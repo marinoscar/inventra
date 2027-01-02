@@ -33,6 +33,8 @@ export const proposal = (id: string, position: number, name: string, over: Parti
   match: null,
   productId: null,
   product: null,
+  alreadyHere: null,
+  heldElsewhere: 0,
   question: null,
   labelReading: null,
   editedFields: [],

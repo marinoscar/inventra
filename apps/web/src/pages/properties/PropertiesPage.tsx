@@ -28,10 +28,10 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { errorMessage } from './errors';
 import { MovePlaceDialog } from './MovePlaceDialog';
 import { PlaceContents } from './PlaceContents';
-import { PlaceDetail, type PlaceActions } from './PlaceDetail';
+import { PlaceDetail, PlaceTools, type PlaceActions } from './PlaceDetail';
 import { PlaceEvidence } from './PlaceEvidence';
 import { PlaceDialog } from './PlaceDialog';
-import { PlaceList } from './PlaceList';
+import { PlaceChips, PlaceList } from './PlaceList';
 import { PlaceTree } from './PlaceTree';
 import { PropertyDialog } from './PropertyDialog';
 import { childrenOf, isArchived, labelsUrl, lineage, placeIndex, placesLabel, propertyUrl } from './tree';
@@ -374,17 +374,15 @@ export function PropertiesPage() {
   const adds = ways.any && topPlaces.length > 0;
   // One yellow action on the screen: "Add things", the property's or the open place's.
   const addsHere = ways.any && place !== undefined && !propertyArchived && !archivedIds.has(place.id);
+  const tools = (of: Place) => ({
+    place: of,
+    archived: propertyArchived || archivedIds.has(of.id),
+    canWrite,
+    canPhotograph,
+    actions: placeActions,
+  });
   const detail = place && (
-    <PlaceDetail
-      property={property}
-      place={place}
-      ancestors={lineage(index, place.id).slice(0, -1)}
-      archived={propertyArchived || archivedIds.has(place.id)}
-      canWrite={canWrite}
-      canPhotograph={canPhotograph}
-      actions={placeActions}
-      headingLevel={isPhone ? 1 : 2}
-    />
+    <PlaceDetail {...tools(place)} property={property} ancestors={lineage(index, place.id).slice(0, -1)} headingLevel={isPhone ? 1 : 2} />
   );
   const contents = place && viewer.hasPermission('inventory:read') && (
     <>
@@ -516,17 +514,26 @@ export function PropertiesPage() {
     body =
       placeId && !place ? (
         <Missing what="place" to={propertyUrl(property.id)} />
-      ) : (
+      ) : place ? (
+        // A place's own things come first; what can be done to the place follows them.
         <>
           {detail}
-          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-            <Typography variant="h6" component="h2" gutterBottom>
-              {place ? 'Places inside' : 'Places'}
-            </Typography>
-            <PlaceList label={place ? 'Places inside' : 'Places'} places={children} archivedIds={archivedIds} />
-          </Paper>
+          {children.length > 0 && <PlaceChips label="Places inside" places={children} archivedIds={archivedIds} />}
           {contents}
+          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+            <Button variant="outlined" component={RouterLink} to={labelsUrl(property.id, place.id)} sx={action}>
+              Print labels
+            </Button>
+          </Stack>
+          <PlaceTools {...tools(place)} />
         </>
+      ) : (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+          <Typography variant="h6" component="h2" gutterBottom>
+            Places
+          </Typography>
+          <PlaceList label="Places" places={children} archivedIds={archivedIds} />
+        </Paper>
       );
   } else {
     body = (

@@ -23,6 +23,12 @@ export function ReviewListPage() {
   const { api } = usePlatformHost();
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
+  /** Opened from a place: only the batches for it. */
+  const placeId = params.get('placeId') ?? undefined;
+  const toPage = useCallback(
+    (next: number) => setParams({ ...(placeId ? { placeId } : {}), ...(next > 1 ? { page: String(next) } : {}) }),
+    [placeId, setParams],
+  );
   const [data, setData] = useState<ReviewPageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -32,7 +38,7 @@ export function ReviewListPage() {
   const asked = useRef(0);
   const load = useCallback(() => {
     const mine = (asked.current += 1);
-    return listToReview(api, page).then(
+    return listToReview(api, page, 20, placeId).then(
       (next) => {
         if (mine !== asked.current) return;
         setData(next);
@@ -42,7 +48,7 @@ export function ReviewListPage() {
         if (mine === asked.current) setError(errorMessage(e));
       },
     );
-  }, [api, page]);
+  }, [api, page, placeId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -57,8 +63,8 @@ export function ReviewListPage() {
 
   // The last batch of the last page left: step back.
   useEffect(() => {
-    if (data && data.items.length === 0 && page > 1) setParams(page > 2 ? { page: String(page - 1) } : {}, { replace: true });
-  }, [data, page, setParams]);
+    if (data && data.items.length === 0 && page > 1) setParams({ ...(placeId ? { placeId } : {}), ...(page > 2 ? { page: String(page - 1) } : {}) }, { replace: true });
+  }, [data, page, placeId, setParams]);
 
   const act = async (work: (batch: ReviewBatch) => Promise<unknown>, batch: ReviewBatch) => {
     setBusy(true);
@@ -78,6 +84,19 @@ export function ReviewListPage() {
       <Typography color="text.secondary" sx={{ mb: 2 }}>
         What Inventra found. Nothing is in your inventory until you add it.
       </Typography>
+      {placeId && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" component={RouterLink} to="/review" sx={{ minHeight: 44 }}>
+              Show all
+            </Button>
+          }
+        >
+          Only what goes in {data?.items[0]?.place?.path.at(-1) ?? 'this place'}.
+        </Alert>
+      )}
       {failure && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {failure}
@@ -103,7 +122,7 @@ export function ReviewListPage() {
       )}
       {data && data.total === 0 && (
         <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 6 }}>
-          <Typography>Nothing to review. Take photos, and what Inventra finds waits here.</Typography>
+          <Typography>{placeId ? 'Nothing to review for this place.' : 'Nothing to review. Take photos, and what Inventra finds waits here.'}</Typography>
           <Button variant="contained" component={RouterLink} to="/capture" startIcon={<PhotoCameraOutlinedIcon />} sx={{ minHeight: 44 }}>
             Capture
           </Button>
@@ -136,7 +155,7 @@ export function ReviewListPage() {
         <Pagination
           page={page}
           count={data.totalPages}
-          onChange={(_, next) => setParams(next > 1 ? { page: String(next) } : {})}
+          onChange={(_, next) => toPage(next)}
           sx={{ display: 'flex', justifyContent: 'center', '& .MuiPaginationItem-root': { minWidth: 44, height: 44 } }}
         />
       )}

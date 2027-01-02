@@ -70,6 +70,8 @@ function Loaded({ capture, show }: { capture: Capture; show: (capture: Capture) 
 
   // Once reviewing, "Try again" on a few photos does not take the list away.
   const reviewing = useRef(false);
+  // Once many or some already here, deciding them does not swap the screen.
+  const listing = useRef(false);
 
   if (capture.purpose === 'place') {
     if (capture.status === 'processing') return <LookingAtPlace r={r} />;
@@ -84,11 +86,13 @@ function Loaded({ capture, show }: { capture: Capture; show: (capture: Capture) 
   if (capture.status === 'failed') return <Failed r={r} />;
   const wanted = params.has('review') || reviewing.current;
   reviewing.current = !processing || wanted;
-  if (processing && (!wanted || r.open.length === 0)) return <Working r={r} onReview={() => go('review', '1')} />;
+  const undecided = r.open.length + r.here.length;
+  if (processing && (!wanted || undecided === 0)) return <Working r={r} onReview={() => go('review', '1')} />;
   if (capture.proposals.length === 0) return <NothingFound r={r} />;
-  if (r.open.length === 0) return <NothingLeft r={r} />;
+  if (undecided === 0) return <NothingLeft r={r} />;
 
-  if (isLarge(capture)) {
+  listing.current ||= isLarge(capture) || r.here.length > 0;
+  if (listing.current) {
     return params.get('view') === 'one' ? <OneByOne r={r} onBack={() => go('view', null)} /> : <ManyItems r={r} onOneByOne={() => go('view', 'one')} />;
   }
   // One thing found: a filled-in form instead of a list.
