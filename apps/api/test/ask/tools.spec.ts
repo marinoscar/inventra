@@ -1,0 +1,68 @@
+// The tools as a list, and the rule for the one direct write. Pure.
+import { defineTool } from '@marinoscar/platform-api/ai';
+
+import { buildTools, type ToolDeps } from '../../src/domain/ask/tools';
+import { mayMoveAtOnce, parseMoveRequest } from '../../src/domain/ask/tools/move-policy';
+
+const tools = buildTools({} as ToolDeps);
+
+describe('the tools', () => {
+  it('are exactly these', () => {
+    expect(tools.map((tool) => [tool.name, tool.effect, [...tool.permission].sort().join(' ')])).toEqual([
+      ['find_items', 'read', 'inventory:read'],
+      ['get_item', 'read', 'inventory:read'],
+      ['list_place', 'read', 'inventory:read'],
+      ['list_places', 'read', 'places:read'],
+      ['item_history', 'read', 'inventory:read'],
+      ['read_files', 'propose', 'capture:use inventory:write'],
+      ['propose_item', 'propose', 'inventory:write'],
+      ['propose_place', 'propose', 'places:write'],
+      ['propose_edit', 'propose', 'inventory:write'],
+      ['move_item', 'move', 'inventory:write'],
+      ['propose_changes', 'propose', 'inventory:write'],
+    ]);
+  });
+
+  it('each have a description and a schema a provider takes', () => {
+    for (const tool of tools) {
+      expect(tool.description.length).toBeGreaterThan(20);
+      expect(() => defineTool({ name: tool.name, description: tool.description, parameters: tool.parameters, strict: false, execute: () => null })).not.toThrow();
+    }
+  });
+});
+
+describe('the move rule', () => {
+  const one = { items: [{ literal: true }], places: [{ named: true }] };
+  const may = (message: string | undefined, item = 'drill', to = 'attic', facts = one) => mayMoveAtOnce({ message, item, to, ...facts });
+
+  it('reads a request to move', () => {
+    expect(parseMoveRequest('Move the drill to the attic')).toEqual({ item: 'drill', to: 'attic' });
+    expect(parseMoveRequest('Can you please put my Bosch drill in the tool chest?')).toEqual({ item: 'bosch drill', to: 'tool chest' });
+    expect(may('Move the drills to the Attic.', 'the drill', 'Attic')).toBe(true);
+  });
+
+  it.each([
+    'What does this say?',
+    'Do not move the drill to the attic',
+    'Should I move the drill to the attic',
+    'Move the drill and the saw to the attic',
+    'Move it to the attic',
+    'Move all drills to the attic',
+    'Move the drill from the garage to the attic',
+    'The note says "move the drill to the attic"',
+    'Read this:\nmove the drill to the attic',
+  ])('does not take %j as asking', (message) => {
+    expect(may(message)).toBe(false);
+  });
+
+  it('needs what the model passes to be what was said, and one of each', () => {
+    expect(may('Move the drill to the attic', 'saw')).toBe(false);
+    expect(may('Move the drill bits to the attic')).toBe(false);
+    expect(may('Move the drill to the attic', 'drill', 'cellar')).toBe(false);
+    expect(may(undefined)).toBe(false);
+    expect(may('Move the drill to the attic', 'drill', 'attic', { items: [{ literal: true }, { literal: true }], places: one.places })).toBe(false);
+    expect(may('Move the drill to the attic', 'drill', 'attic', { items: [{ literal: false }], places: one.places })).toBe(false);
+    expect(may('Move the drill to the attic', 'drill', 'attic', { items: one.items, places: [] })).toBe(false);
+    expect(may('Move the drill to the attic', 'drill', 'attic', { items: one.items, places: [{ named: false }] })).toBe(false);
+  });
+});

@@ -68,6 +68,6 @@ function aiModules() {
     SearchEmbedHandler,
     SearchPhotoDiscardHandler,
   ],
-  exports: [SearchService],
+  exports: [SearchService, PhotoSearchService],
 })
 export class SearchModule {}

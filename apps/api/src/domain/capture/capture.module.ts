@@ -140,6 +140,6 @@ function aiModules() {
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
   providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
-  exports: enabled ? [CaptureReader, CaptureResults] : [],
+  exports: enabled ? [CaptureReader, CaptureResults, CapturesService] : [],
 })
 export class CaptureModule {}
