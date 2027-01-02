@@ -6,6 +6,7 @@ const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
 const tick = (on = true) => `<span class="tick${on ? '' : ' off'}">${on ? icon('check', 16) : ''}</span>`;
 const count = (t) => `<span class="btn small">${t}</span>`;
 const bar = (n) => `<div style="height:8px;border-radius:9px;background:#3d3d3d;overflow:hidden"><div style="width:${n}%;height:100%;background:#ffd02e"></div></div>`;
+const choice = (i, t, d, on) => `<div class="card in2" style="display:flex;gap:14px;align-items:center;${on ? 'box-shadow:inset 0 0 0 2px #ffd02e' : ''}">${tile(i, on ? 'y' : '')}<div class="grow"><b>${t}</b><div class="dim">${d}</div></div></div>`;
 const num = (n) => `<span class="num">${n}</span>`;
 const src = (t) => `<span class="src">${icon('link', 13)}${t}</span>`;
 const moved = row(tile('check', 'y'), 'Moved the cordless drill', 'Garage, wall rack to Attic', b('Undo', { ic: 'undo', small: true }));
@@ -184,6 +185,35 @@ export const SCREENS = {
     <div class="cols" style="grid-template-columns:1fr 360px">${card('', `<div style="display:flex;gap:14px;align-items:center;padding-bottom:12px" class="dim">${tick(false)}<span class="grow">Select all 31 that are ready</span><span style="width:110px">Place</span><span style="width:70px">Price</span><span style="width:76px;text-align:right">How many</span></div>
     ${[['bits', 'Halden drill bit set, 21 pieces', 'New. Tools. 9 details', '24.50', '1 set', 1], ['hammer', 'Claw hammer, 16 oz', 'New. Tools. 6 details', '19.00', '1', 1], ['gloves', 'Leather work gloves, large', 'New. Supplies. 4 details', '21.00', '3 pairs', 0], ['finder', 'Stud finder', 'New. Tools. 7 details', '32.00', '1', 1], ['drill', 'Halden HD-18 cordless drill', 'New. Tools. 11 details', '129.00', '1', 1], ['bits', 'Screwdriver bit set, 32 pieces', 'New. Tools. 8 details', '16.00', '1 set', 1], ['bulb', 'LED bulb, E12, soft white', 'You have 4. Lighting. 6 details', '12.00', '6', 1]].map(([i, n, d, p, q, on]) => `<div class="item"${i === 'hammer' ? ' style="background:#292929;margin:0 -12px;padding:12px;border-radius:12px"' : ''}>${tick(!!on)}${art(i, 44)}<div class="grow"><b>${n}</b><div class="dim">${d}</div></div><span class="dim" style="width:110px">No place yet</span><span style="width:70px">$${p}</span><b style="width:76px;text-align:right">${q}</b></div>`).join('')}<div class="dim" style="padding-top:14px;border-top:1px solid #3d3d3d;text-align:center">24 more ready</div>`)}
     ${card('Claw hammer, 16 oz', `<div style="display:flex;justify-content:center;padding:6px 0 14px">${art('hammer', 130, 'border-radius:24px')}</div>${kv('On the invoice', 'HMR CLAW 16OZ')}${kv('How many', '1')}${kv('Head', `Steel, 16 oz ${chip('Invoice', 'y')}`)}${kv('Handle', `Hickory ${chip('Web')}`)}${kv('Length', `13 in ${chip('Web')}`)}${gap(8)}${src('halden.example')}<div class="btns">${b('Edit', { ic: 'pencil', small: true })}${b('Do not add', { small: true })}</div>`)}</div>`),
+
+  // Several photos: of one thing, or of several things.
+  'phone-capture-choose': phone('Add from photos',
+    `<b>What is in the photos?</b>${gap(10)}<div style="display:grid;gap:10px">
+    ${choice('box', 'One thing', 'Every photo is the same item: front, back, label, box', true)}${choice('copy', 'Several things', 'Different items. Some can have more than one photo')}${choice('home', 'A place', 'A room, shelf or cabinet')}</div>${gap(20)}
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>4 photos</b><span class="dim">Up to 40</span></div>${gap(10)}<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${['drill', 'drillbox', 'label', 'drillback'].map((n) => frame(shot(n), '100%', '82px')).join('')}</div><div class="btns">${b('Take a photo', { ic: 'camera', small: true })}${b('Choose photos', { ic: 'plus', small: true })}</div>${gap(18)}
+    ${field('Where does it go? (optional)', '<span class="dim" style="font-size:16px">No place yet</span>')}${gap(16)}
+    ${row(tile('search', 'y'), 'Look up details on the web', 'Uses only the name, brand, model and codes', '<span class="chip y">On</span>')}`,
+    b('Find details', { main: true, grow: true })),
+
+  'phone-one-thing': phone('Cordless drill',
+    `<div class="photo" style="height:170px">${bench}</div><div style="display:flex;gap:8px;margin:10px 0 6px">${frame(shot('drill'), '56px', '56px', { extra: 'outline:2px solid #ffd02e;' })}${['drillbox', 'label', 'drillback'].map((n) => frame(shot(n), '56px', '56px')).join('')}<span class="thumb" style="width:56px;height:56px;border:1px dashed #6b6b67;background:none">${icon('plus')}</span></div><div class="dim" style="margin-bottom:14px">4 photos, 1 item. All stay with it.</div>
+    <div class="fields">${field('Name', 'Halden HD-18 cordless drill')}<div class="two">${field('Category', 'Tools')}${field('How many', '1')}</div></div>${gap(8)}
+    ${kv('Brand and model', `Halden HD-18 ${chip('Photo 3', 'y')}`)}${kv('Serial number', `HX-0000-EXAMPLE ${chip('Photo 3', 'y')}`)}${kv('In the box', `Charger, case ${chip('Photo 2', 'y')}`)}${gap(14)}
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>5 found on the web</b>${src('halden.example')}</div>${gap(8)}${row(tick(), 'Battery', '18 V, 2.0 Ah')}${row(tick(), 'Chuck', '1/2 in')}${row(tick(), 'Speed', 'Up to 1,500 rpm')}${row(tick(), 'Weight', '3.4 lb')}${row(tick(), 'Warranty', '3 years from purchase')}`,
+    b('Edit', { ic: 'pencil' }) + b('Add to inventory', { main: true, grow: true, ic: 'check' })),
+
+  'phone-photo-groups': phone('7 photos, 3 things',
+    `<div class="dim" style="margin-bottom:12px">Photos of the same thing are together. Wrong? Hold a photo and move it.</div>
+    ${card('', `${row(tick() + art('drill', 44), 'Halden HD-18 cordless drill', `New. Tools<br>${src('11 details, 5 from the web')}`, '<b>1</b>')}<div style="display:flex;gap:8px">${['drill', 'drillbox', 'label'].map((n) => frame(shot(n), '64px', '64px')).join('')}</div>`, '', 'in2')}${gap(12)}
+    ${card('', `${row(tick() + art('bulb', 44), 'LED bulb, E26, warm white', `You have 10<br>${src('7 details, 4 from the web')}`, '<b>8</b>')}<div style="display:flex;gap:8px">${frame(shot('bulbs'), '64px', '64px')}${frame(shot('bulb'), '64px', '64px')}</div>`, '', 'in2')}${gap(12)}
+    ${card('', `${row(tick(false) + art('hammer', 44), 'Claw hammer', 'New. Tools. 4 details', '<b>1</b>')}<div style="display:flex;gap:8px;margin-bottom:14px">${frame(shot('hammer'), '64px', '64px')}${frame(shot('hammer', { at: 'xMinYMin' }), '64px', '64px')}</div><div style="display:flex;justify-content:space-between;align-items:center"><b>One hammer or two?</b>${chip('Needs you', 'o')}</div><div class="btns" style="margin-top:10px">${b('The same one', { small: true, main: true })}${b('Two hammers', { small: true })}</div>`, '', 'in2')}`,
+    b('One by one') + b('Add 2 ready', { main: true, grow: true, ic: 'check' })),
+
+  'phone-move-photo': phone('Move this photo',
+    `<div class="photo" style="height:200px">${shot('label')}</div><div class="dim" style="margin:10px 0 18px">Now with: Halden HD-18 cordless drill</div><b>It shows</b>${gap(8)}
+    ${row(art('drill', 48), 'Halden HD-18 cordless drill', '3 photos', tick())}${row(art('bulb', 48), 'LED bulb, E26, warm white', '2 photos', tick(false))}${row(art('hammer', 48), 'Claw hammer', '2 photos', tick(false))}${row(tile('plus', 'y'), 'Something else', 'Make it its own item', tick(false))}${gap(14)}
+    <div class="dim">Both items are read again with the right photos. What you typed is kept.</div>`,
+    b('Remove photo') + b('Done', { main: true, grow: true })),
 
   'item-story': desktop('Inventory', `<div style="display:flex;gap:24px;align-items:center;margin-bottom:24px">${art('drill', 148, 'border-radius:28px')}<div class="grow"><h1>Halden HD-18 cordless drill</h1><div class="dim" style="margin:4px 0 12px;font-size:15px">Makes holes in wood, metal and walls, and drives screws. Tools.</div><div style="display:flex;gap:10px">${b('Move', { main: true, ic: 'right' })}${b('Add photo or document', { ic: 'plus' })}${b('Find out more', { ic: 'search' })}${b('Edit', { ic: 'pencil' })}</div></div><div><div class="dim">It is in</div><div style="font-size:26px;font-weight:800">Attic</div><div class="dim">Hillside house, since today</div></div></div>
     <div class="cols" style="grid-template-columns:1fr 390px"><div class="stack">

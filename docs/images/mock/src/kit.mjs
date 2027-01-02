@@ -45,7 +45,7 @@ export const drawing = (name, x, y, s) => `<g transform="translate(${x} ${y}) sc
 const SHOTS = {
   drill: [400, 300, 'bench', 'drill', 95, 42, 1.85], finder: [300, 420, 'wall', 'finder', 70, 150, 1.35], bulb: [480, 270, 'shelf', 'bulb', 250, 96, 1.05],
   hammer: [420, 300, 'dark', 'hammer', 110, 50, 1.7], bits: [360, 360, 'white', 'bits', 48, 48, 2.2], gloves: [300, 400, 'bench', 'gloves', 45, 90, 1.75],
-  bulbs: [480, 270, 'dark'], label: [420, 260, 'label'], receipt: [300, 560, 'receipt'],
+  bulbs: [480, 270, 'dark'], label: [420, 260, 'label'], drillbox: [360, 300, 'box'], drillback: [300, 300, 'wall', 'drill', 60, 90, 1.6], receipt: [300, 560, 'receipt'],
 };
 const BACK = {
   bench: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#5a5954"/><path d="M0 0h${w}L0 ${h * 0.5}z" fill="#6a6962"/><path d="M0 ${h * 0.78}h${w}v${h}H0z" fill="#c89a63"/><path d="M0 ${h * 0.93}h${w}v${h}H0z" fill="#9a7444"/>`,
@@ -53,6 +53,7 @@ const BACK = {
   shelf: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#4f5b5d"/><path d="M0 ${h * 0.84}h${w}v${h}H0z" fill="#c89a63"/><path d="M26 120h80v107H26z" fill="#c8553d"/><path d="M120 150h70v77h-70z" fill="#dcc79f"/><path d="M400 90h60v137h-60z" fill="#a9b7b5"/>`,
   dark: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#232321"/><path d="M0 ${h * 0.8}h${w}v${h}H0z" fill="#332a1f"/>`,
   white: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#fafaf8"/>`,
+  box: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#4f5b5d"/><path d="M0 ${h * 0.84}h${w}v${h}H0z" fill="#c89a63"/><path d="M60 70h240v182H60z" fill="#26241f"/><path d="M60 70h240v46H60z" fill="#ffd02e"/><text x="80" y="104" font-size="30" font-weight="800" fill="#26241f">HALDEN</text>${drawing('drill', 110, 122, 1.15)}`,
   label: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#3d5054"/><rect x="30" y="34" width="360" height="192" rx="12" fill="#f2e7cf"/><text x="54" y="86" font-size="34" font-weight="800" fill="#26241f">HALDEN</text><text x="54" y="126" font-size="24" fill="#26241f">HD-18  18 V</text><text x="54" y="160" font-size="18" fill="#5f5b51">SN HX-0000-EXAMPLE</text><path d="M54 178h6v32h-6zM66 178h12v32H66zM84 178h4v32h-4zM96 178h14v32H96zM118 178h6v32h-6zM132 178h12v32h-12zM152 178h5v32h-5zM166 178h14v32h-14z" fill="#26241f"/>`,
   receipt: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#f6f3ea"/><text x="30" y="60" font-size="26" font-weight="800" fill="#26241f">Northgate</text><text x="30" y="90" font-size="18" fill="#5f5b51">Order NG-20418</text>${[130, 165, 200, 235, 300, 335, 370, 435, 470].map((y, i) => `<path d="M30 ${y}h${120 + (i % 3) * 24}M220 ${y}h50" stroke="#8a8576" stroke-width="7"/>`).join('')}<path d="M30 268h240M30 402h240" stroke="#cfc9b8" stroke-width="2"/>`,
 };
