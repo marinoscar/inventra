@@ -82,6 +82,21 @@ describe('Picture', () => {
     expect(host.requests).toHaveLength(1);
   });
 
+  it('keeps what is drawn when an answer brings new links to the same sizes', () => {
+    const host = createTestPlatformHost({ permissions: [], responses: {} });
+    const signed = (n: number) => picture('drill', { urls: { '320': `https://files.example/sig-${n}`, '960': null, '1920': null } });
+    const at = (n: number) => (
+      <PlatformHostProvider host={host}>
+        <Picture picture={signed(n)} alt="Invented drill" use="list" />
+      </PlatformHostProvider>
+    );
+    const view = render(at(1));
+    const drawn = image();
+    view.rerender(at(2));
+    expect(image()).toBe(drawn);
+    expect(image()).toHaveAttribute('src', 'https://files.example/sig-1');
+  });
+
   it('says it could not load, and tries again when asked', async () => {
     let up = false;
     const { state } = draw(

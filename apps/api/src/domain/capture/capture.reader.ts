@@ -12,22 +12,9 @@ import { CaptureProducts } from './capture.products';
 import { CaptureRecovery } from './capture.recovery';
 import type { ListCapturesQuery } from './capture.schemas';
 import { LIMITS, lockSession } from './capture.scope';
+import { OPEN } from './capture.sections';
 import { SESSION_INCLUDE, captureView, type CaptureView, type SessionRow } from './capture.view';
 import { OPEN_STATUSES } from './proposal-state';
-
-/**
- * Waiting for the system or for a person. A `ready` capture where nothing was
- * found (no open proposal, no place seen) has nothing to come back to, and
- * neither has one whose photos were all deleted.
- */
-const OPEN: Prisma.CaptureSessionWhereInput = {
-  photos: { some: {} },
-  OR: [
-    { status: { in: ['processing', 'failed'] } },
-    { status: 'ready', purpose: 'items', proposals: { some: { status: { in: [...OPEN_STATUSES] } } } },
-    { status: 'ready', purpose: 'place', placeResult: { not: Prisma.DbNull } },
-  ],
-};
 
 /** Captures as the screens read them: place and product names, stock held, and pictures. */
 @Injectable()
@@ -100,15 +87,16 @@ export class CaptureReader {
   private async repair(tx: Prisma.TransactionClient, rows: readonly SessionRow[]): Promise<boolean> {
     const isOpen = (proposal: SessionRow['proposals'][number]) => (OPEN_STATUSES as readonly string[]).includes(proposal.status);
     const archived = await this.matching.staleSessions(tx, rows.flatMap((row) => row.proposals.filter(isOpen)));
+    const abandoned = await this.recovery.abandoned(tx, rows.filter((row) => row.status === 'processing').map((row) => row.id));
     let changed = false;
     // Locked in one order, so two readers never wait on each other.
     for (const row of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
       const reading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.labelReading === 'reading');
       const rereading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.photoReading === 'reading');
-      const processing = row.status === 'processing';
-      if (!processing && !reading.length && !rereading.length && !archived.has(row.id)) continue;
+      const lost = abandoned.has(row.id);
+      if (!lost && !reading.length && !rereading.length && !archived.has(row.id)) continue;
       await lockSession(tx, row.id);
-      if (processing) changed = (await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
+      if (lost) changed = Boolean(await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
       for (const proposal of reading) changed = (await this.recovery.failAbandonedLabel(tx, proposal.id)) || changed;
       for (const proposal of rereading) changed = (await this.recovery.failAbandonedPhotoReading(tx, proposal.id)) || changed;
       if (archived.has(row.id)) changed = (await this.matching.rematchArchived(tx, { sessionId: row.id })) || changed;

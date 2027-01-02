@@ -12,6 +12,7 @@ import { CaptureRecovery } from './capture.recovery';
 import type { MovePhotoInput, ProposalPhotosInput, Question } from './capture.schemas';
 import { LIMITS, lockSession, settleSession } from './capture.scope';
 import type { CaptureView } from './capture.view';
+import { PENDING_GROUP_STATUSES, PERSON_POSITION } from './group-state';
 import { noPhotosQuestion, questionFor, strayQuestion } from './identify.map';
 import { enqueueReread } from './photo-reread';
 import { OPEN_STATUSES } from './proposal-state';
@@ -72,7 +73,7 @@ export class ProposalPhotosService {
       async (tx, orgId) => {
         const context = { tx, orgId, userId: principal.userId, sessionId };
         await this.lockItems(context);
-        if (!(await tx.capturePhoto.findFirst({ where: { id: photoId, sessionId }, select: { id: true } }))) throw photoNotFound();
+        await this.readPhotos(context, [photoId]);
         const rows = await this.openRows(context, proposalIds);
         const wanted = new Set(proposalIds);
         const changes = new Map<Row, string[]>();
@@ -103,10 +104,9 @@ export class ProposalPhotosService {
         const context = { tx, orgId, userId: principal.userId, sessionId: seen.sessionId };
         await this.lockItems(context);
         const rows = await this.openRows(context, [proposalId]);
-        const known = await tx.capturePhoto.count({ where: { id: { in: photoIds }, sessionId: seen.sessionId } });
-        if (known !== photoIds.length) throw photoNotFound();
         const target = rows.find((row) => row.id === proposalId)!;
         const had = new Set(target.photos.map((each) => each.photoId));
+        await this.readPhotos(context, photoIds);
         const added = new Set(photoIds.filter((id) => !had.has(id)));
         const changes = new Map<Row, string[]>();
         if (added.size || had.size !== photoIds.length) changes.set(target, photoIds);
@@ -167,12 +167,28 @@ export class ProposalPhotosService {
     await tx.proposal.updateMany({ where: { id: proposalId, photoId: null }, data: { photoId } });
   }
 
-  /** The capture locked, and found to be one whose photos can be moved. */
+  /**
+   * The capture locked, and found to be one whose photos can be moved: while it
+   * is still being looked at too, as the lock keeps a finishing group out.
+   */
   private async lockItems({ tx, sessionId }: Context): Promise<void> {
     await lockSession(tx, sessionId);
     await this.recovery.failAbandonedCapture(tx, sessionId);
     const { purpose, status } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true, status: true } });
-    if (purpose !== 'items' || (status !== 'ready' && status !== 'done')) throw captureError('CAPTURE_STATE');
+    if (purpose !== 'items' || status === 'failed') throw captureError('CAPTURE_STATE');
+  }
+
+  /**
+   * These photos are the capture's, and none is still to be read: its group
+   * would make items of it again, whatever was arranged before.
+   */
+  private async readPhotos({ tx, sessionId }: Context, photoIds: readonly string[]): Promise<void> {
+    const photos = await tx.capturePhoto.findMany({ where: { id: { in: [...photoIds] }, sessionId }, select: { groupId: true } });
+    if (photos.length !== photoIds.length) throw photoNotFound();
+    const groupIds = photos.flatMap((photo) => photo.groupId ?? []);
+    if (await tx.captureGroup.count({ where: { id: { in: groupIds }, status: { in: PENDING_GROUP_STATUSES } } })) {
+      throw captureError('PHOTOS_BEING_READ');
+    }
   }
 
   /** The open items of the capture; each of `named` must be one of them. */
@@ -254,7 +270,7 @@ export class ProposalPhotosService {
         ...values,
         orgId,
         sessionId,
-        position: (_max.position ?? 0) + 1,
+        position: Math.max(_max.position ?? 0, PERSON_POSITION) + 1,
         photoId: photos[0]!.photoId,
         box: photos[0]!.box ?? Prisma.DbNull,
         photoReading: 'reading',
@@ -275,7 +291,10 @@ export class ProposalPhotosService {
     const kept = row.photos.map((each) => each.photoId).filter((id) => !gone.has(id));
     // The values the two shared; what a person typed stays with the first only.
     const { name, description, looks, usedFor, alsoCalled, labelText, brand, model, categoryId, trackAs, placeId, expiresOn, confidence } = row;
-    await this.apply(context, new Map([[row, kept]]));
+    // The first one counts what it counted alone, unless a person has set it since.
+    const own = second.kept && !row.editedFields.includes('quantity') ? second.kept : undefined;
+    if (own) await context.tx.proposal.update({ where: { id: row.id }, data: own });
+    await this.apply(context, new Map([[own ? { ...row, quantity: new Prisma.Decimal(own.quantity), countIsCertain: own.countIsCertain } : row, kept]]));
     await this.create(context, name, other, {
       description,
       looks,

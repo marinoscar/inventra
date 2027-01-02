@@ -10,8 +10,12 @@ import {
   type AiRuntimeHarness,
 } from '@marinoscar/platform-api/ai/testing';
 
+import { GROUP_SIZE } from '@app/shared';
+
+import { CaptureResults } from '../../src/domain/capture/capture.results';
 import { captureViewSchema } from '../../src/domain/capture/capture.schemas';
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
+import { toProposals } from '../../src/domain/capture/identify.map';
 import type { IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CaptureLabelHandler } from '../../src/domain/capture/label.job';
 import { CapturePhotoReread } from '../../src/domain/capture/photo-reread';
@@ -70,6 +74,7 @@ interface Capture {
   status: string;
   photos: Array<{ id: string; evidenceId: string }>;
   proposals: Proposal[];
+  groups: Array<{ id: string }>;
 }
 
 beforeAll(async () => {
@@ -100,15 +105,32 @@ const settled = (id: string) =>
     (capture) => capture.status !== 'processing' && capture.proposals.every((proposal) => proposal.photoReading !== 'reading'),
   );
 
-/** A capture of the first `count` photos, identified as `objects`. */
+/**
+ * A capture of the first `count` photos, identified as `objects`. Over one
+ * group's worth, they are handed over as one group saw them all (the fake model
+ * cannot tell which group it is asked about; `groups.db.spec.ts` covers groups).
+ */
 async function capture(count: number, found: typeof answer, subject: 'one' | 'several' = 'several'): Promise<Capture> {
   answer = found;
-  const { id } = await made<Capture>(w, w.home, '/captures', {
-    evidenceIds: photos.slice(0, count).map((photo) => photo.id),
-    placeId: shelf,
-    subject,
-  });
-  return settled(id);
+  const held = count > GROUP_SIZE && subject === 'several' ? hold(CaptureIdentifyHandler) : null;
+  try {
+    const { id } = await made<Capture>(w, w.home, '/captures', {
+      evidenceIds: photos.slice(0, count).map((photo) => photo.id),
+      placeId: shelf,
+      subject,
+    });
+    if (held) {
+      const view = await read(id);
+      const proposals = toProposals({ objects: found.objects }, view.photos.map((photo) => photo.id));
+      const [first, ...others] = view.groups;
+      const results = w.app.get(CaptureResults, { strict: false });
+      await results.ready(org(), id, proposals, {}, null, first!.id);
+      for (const group of others) await results.ready(org(), id, [], {}, null, group.id);
+    }
+    return await settled(id);
+  } finally {
+    held?.mockRestore();
+  }
 }
 
 const send = async (method: 'PATCH' | 'PUT' | 'POST', url: string, body?: object): Promise<Capture> => {

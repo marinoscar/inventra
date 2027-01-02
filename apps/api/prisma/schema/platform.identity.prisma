@@ -535,6 +535,7 @@ model Organization {
   // composed from app:capture.prisma
   matchRejections MatchRejection[]
   captureSessions CaptureSession[]
+  captureGroups   CaptureGroup[]
   capturePhotos   CapturePhoto[]
   proposals       Proposal[]
   proposalPhotos  ProposalPhoto[]

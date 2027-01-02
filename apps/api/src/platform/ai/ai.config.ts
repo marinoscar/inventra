@@ -7,5 +7,6 @@
 import { AiModule as PlatformAiModule } from '@marinoscar/platform-api/ai';
 
 import { AiHostModule } from './ai-host.module';
+import { AiPriceList } from './ai-pricing';
 
-export const AiModule = PlatformAiModule.forRoot({ imports: [AiHostModule] });
+export const AiModule = PlatformAiModule.forRoot({ imports: [AiHostModule], pricing: { useClass: AiPriceList } });

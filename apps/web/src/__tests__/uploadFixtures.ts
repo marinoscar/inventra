@@ -24,7 +24,7 @@ export function uploadHost(responses: Record<string, unknown> = {}, permissions 
     'POST /evidence': { id: 'e1', kind: 'photo', mimeType: 'image/jpeg', duplicate: false },
     'POST /evidence/e1/links': {},
   };
-  for (let n = 1; n <= 12; n += 1) {
+  for (let n = 1; n <= 42; n += 1) {
     routes[`POST /storage/objects/o${n}/upload/complete`] = ready(`o${n}`);
     routes[`GET /storage/objects/o${n}`] = ready(`o${n}`);
     routes[`DELETE /storage/objects/o${n}/upload/abort`] = undefined;

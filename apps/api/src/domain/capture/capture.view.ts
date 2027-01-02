@@ -5,6 +5,7 @@ import type { PlaceRef } from '../catalog/holdings';
 import type { Picture, Region } from '../picture-source';
 import type { CaptureSubject, Match, Question } from './capture.schemas';
 import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
+import { progressOf, type GroupStatus } from './group-state';
 import type { ProposalStatus } from './proposal-state';
 
 const PERSON = { select: { id: true, displayName: true, providerDisplayName: true } } as const;
@@ -19,6 +20,7 @@ export const SESSION_INCLUDE = {
   user: PERSON,
   photos: { orderBy: { position: 'asc' } },
   proposals: { include: PROPOSAL_INCLUDE, orderBy: { position: 'asc' } },
+  groups: { orderBy: { position: 'asc' } },
   accepts: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.CaptureSessionInclude;
 export type SessionRow = Prisma.CaptureSessionGetPayload<{ include: typeof SESSION_INCLUDE }>;
@@ -79,7 +81,19 @@ function questionView(question: Question | null) {
   return { kind: kind ?? 'choice', text, detail, options, ...(photoId ? { photoId } : {}) };
 }
 
-function proposalView(row: ProposalRow, { places, products }: Lookups) {
+/** The groups of an items capture, with the photos of each. */
+function groupViews(row: SessionRow) {
+  if (row.purpose !== 'items') return [];
+  return row.groups.map(({ id, position, status, failureCode }) => ({
+    id,
+    position,
+    status: status as GroupStatus,
+    failureCode,
+    photoIds: row.photos.filter((photo) => photo.groupId === id).map((photo) => photo.id),
+  }));
+}
+
+function proposalView(row: ProposalRow, position: number, { places, products }: Lookups) {
   const open = row.status === 'ready' || row.status === 'needs_answer';
   const product = row.productId ? products.get(row.productId) : undefined;
   return {
@@ -90,7 +104,7 @@ function proposalView(row: ProposalRow, { places, products }: Lookups) {
     photos: photosOf(row),
     sources: sourcesOf(row),
     photoReading: (open ? row.photoReading : null) as 'reading' | 'failed' | null,
-    position: row.position,
+    position,
     status: row.status as ProposalStatus,
     name: row.name,
     description: row.description,
@@ -132,6 +146,7 @@ function proposalView(row: ProposalRow, { places, products }: Lookups) {
 }
 
 export function captureView(row: SessionRow, lookups: Lookups) {
+  const groups = groupViews(row);
   return {
     id: row.id,
     purpose: row.purpose as 'items' | 'place',
@@ -157,7 +172,11 @@ export function captureView(row: SessionRow, lookups: Lookups) {
       isLabel,
       picture: lookups.pictures.get(evidenceId)?.picture ?? null,
     })),
-    proposals: row.proposals.map((proposal) => proposalView(proposal, lookups)),
+    // Numbered by rank: the gaps between the groups' numbers are not shown.
+    proposals: row.proposals.map((proposal, index) => proposalView(proposal, index + 1, lookups)),
+    groups,
+    progress: progressOf(groups.map(({ status, photoIds }) => ({ status, photos: photoIds.length })), row.proposals.length),
+    notShown: row.purpose === 'items' ? row.groups.reduce((sum, group) => sum + group.dropped, 0) : 0,
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
       proposalIds: Array.isArray(accept.result) ? (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId) : [],

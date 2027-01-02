@@ -65,5 +65,8 @@ export const capture = (over: Partial<Capture> = {}): Capture => ({
   photos: [{ id: 'ph1', evidenceId: 'e1', position: 1, picture: picture('e1') }],
   proposals: [flour, batteries, bulb],
   accepts: [],
+  groups: [{ id: 'g1', position: 1, status: 'done', failureCode: null, photoIds: ['ph1'] }],
+  progress: { donePhotos: 1, totalPhotos: 1, found: 3 },
+  notShown: 0,
   ...over,
 });

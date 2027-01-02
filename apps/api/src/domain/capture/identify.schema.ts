@@ -1,5 +1,5 @@
 /**
- * What the model is asked to answer. Pure (zod only), so a script outside Nest
+ * What the model is asked to answer. Pure (zod and the shared limits only), so a script outside Nest
  * asks for exactly what the job asks for.
  *
  * Every key is required and "unknown" is `null`, as strict structured output
@@ -10,10 +10,12 @@
  * a provider refuses `maxItems`, `minimum` and `maximum` (Anthropic answers
  * 400), which `.max()` and `.int()` would send.
  */
+import { MAX_GROUP_PROPOSALS } from '@app/shared';
 import { z } from 'zod';
 
 export const IDENTIFY_SCHEMA_NAME = 'capture_identify';
-export const MAX_OBJECTS = 40;
+/** One request is one group of photos. */
+export const MAX_OBJECTS = MAX_GROUP_PROPOSALS;
 
 const words = z.string().nullable();
 

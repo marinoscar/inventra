@@ -18,6 +18,7 @@ import { listProperties, type Property } from '../properties/api';
 import { errorMessage } from '../properties/errors';
 import { listInventory, type InventoryList, type InventoryRow } from './api';
 import { CaptureButton } from './CaptureButton';
+import { ToReviewLink } from '../review/ToReviewLink';
 
 const PAGE_SIZES = [20, 50, 100];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -497,6 +498,7 @@ export function InventoryPage() {
                   </Button>
                 ))}
               </Box>
+              <ToReviewLink />
               {addByHand}
               <CaptureButton />
             </Box>
@@ -508,6 +510,7 @@ export function InventoryPage() {
             <Stack spacing={2} sx={{ alignItems: 'center' }}>
               <Typography>Nothing here yet. Add your first item.</Typography>
               <CaptureButton inline />
+              <ToReviewLink />
               {addByHand}
               {hasArchived && (
                 <Button onClick={() => change({ archived: 'true' })} sx={{ minHeight: 44 }}>

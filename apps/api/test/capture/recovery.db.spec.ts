@@ -110,7 +110,7 @@ async function ready(found: NewProposal[]): Promise<Capture> {
   const capture = await start();
   const photoId = capture.photos[0]!.id;
   const saved = await w.app.get(CaptureResults, { strict: false }).ready(org(), capture.id, found.map((each) => ({ photoId, ...each })));
-  expect(saved).toBe(true);
+  expect(saved).toBeTruthy();
   return read(capture.id);
 }
 
@@ -135,10 +135,12 @@ const product = (body: object) => made<{ id: string }>(w, w.home, '/products', b
 const archive = async (id: string) =>
   expect((await call(w, w.home, 'POST', `/products/${id}/archive?keepStock=true`)).statusCode).toBeLessThan(300);
 
-const jobsOf = (subjectId: string) =>
-  system(w).runAsSystem('migration-tooling', (tx) => tx.job.findMany({ where: { subjectId }, orderBy: { createdAt: 'asc' } }));
+/** The jobs of a capture (each group has its own) or of a proposal. */
+const about = (id: string) => ({ OR: [{ subjectId: id }, { payload: { path: ['sessionId'], equals: id }, subjectType: 'capture_group' }] });
+const jobsOf = (id: string) =>
+  system(w).runAsSystem('migration-tooling', (tx) => tx.job.findMany({ where: about(id), orderBy: { createdAt: 'asc' } }));
 /** As an administrator deleting the queued job does: nothing settles. */
-const dropJobs = (subjectId: string) => system(w).runAsSystem('migration-tooling', (tx) => tx.job.deleteMany({ where: { subjectId } }));
+const dropJobs = (id: string) => system(w).runAsSystem('migration-tooling', (tx) => tx.job.deleteMany({ where: about(id) }));
 
 describe('a capture whose job is gone', () => {
   it('is failed when read, and can be retried', async () => {

@@ -118,6 +118,24 @@ export interface CapturePhoto {
   isLabel?: boolean;
 }
 
+export type GroupStatus = 'waiting' | 'working' | 'done' | 'failed';
+
+/** A few photos read together. A failed one never loses what the others found. */
+export interface CaptureGroup {
+  id: string;
+  position: number;
+  status: GroupStatus;
+  failureCode: string | null;
+  photoIds: string[];
+}
+
+/** How far the reading of the photos is. */
+export interface CaptureProgress {
+  donePhotos: number;
+  totalPhotos: number;
+  found: number;
+}
+
 export interface Capture {
   id: string;
   purpose: CapturePurpose;
@@ -132,7 +150,44 @@ export interface Capture {
   photos: CapturePhoto[];
   proposals: Proposal[];
   accepts: Array<{ id: string; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
+  groups: CaptureGroup[];
+  progress: CaptureProgress;
+  /** Things seen beyond what one capture holds. */
+  notShown: number;
 }
+
+export type ReviewSection = 'ready' | 'working' | 'needs_hand';
+
+/** One batch on "To review". */
+export interface ReviewBatch {
+  id: string;
+  section: ReviewSection;
+  purpose: CapturePurpose;
+  subject: CaptureSubject;
+  createdAt: string;
+  place: PlaceRef | null;
+  photoCount: number;
+  cover: PictureData | null;
+  /** The first thing's name. */
+  title: string | null;
+  counts: { total: number; open: number; ready: number; questions: number; accepted: number };
+  progress: CaptureProgress;
+  failed: { photos: number; code: string | null } | null;
+  /** No group of it has been started. */
+  waiting: boolean;
+}
+
+export interface ReviewPageData {
+  items: ReviewBatch[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  readyCount: number;
+}
+
+/** The same change to many proposals at once. All or nothing. */
+export type BulkChange = { placeId: string | null } | { categoryId: string | null } | { reject: true };
 
 /** What `PATCH /proposals/:id` takes: any value, and the answer to its question. */
 export interface ProposalPatch {
@@ -166,10 +221,9 @@ const shown = (capture: Capture): Capture =>
 
 export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject }) =>
   api.post<Capture>('/captures', input).then(shown);
-/** What still waits for the person; the API decides which those are. */
-export const listOpenCaptures = (api: PlatformApiClient) => api
-  .get<{ items: Capture[] }>('/captures?status=open&pageSize=50')
-  .then((page) => ({ ...page, items: page.items.map(shown) }));
+/** What still waits for the person, one entry per batch; the API decides which those are. */
+export const listToReview = (api: PlatformApiClient, page = 1, pageSize = 20) =>
+  api.get<ReviewPageData>(`/captures/to-review?page=${page}&pageSize=${pageSize}`);
 /** One more photo of an item, often of its label: kept with it and read. `labelReading` says how it goes. */
 export const readLabelPhoto = (api: PlatformApiClient, id: string, evidenceId: string) =>
   api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId }).then(shown);
@@ -181,6 +235,10 @@ export const acceptPlace = (api: PlatformApiClient, id: string, input: AcceptPla
     .post<{ accept: AcceptedPlace & { id: string }; capture: Capture }>(`${path(id)}/accept-place`, input, { headers: { 'Idempotency-Key': key } })
     .then((answer) => ({ ...answer, capture: shown(answer.capture) }));
 export const retryCapture = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/retry`).then(shown);
+/** Sets aside the photos that could not be read. */
+export const dismissFailed = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/dismiss-failed`).then(shown);
+export const changeProposals = (api: PlatformApiClient, id: string, proposalIds: string[], change: BulkChange) =>
+  api.post<Capture>(`${path(id)}/bulk`, { proposalIds, change }).then(shown);
 export const acceptProposals = (api: PlatformApiClient, id: string, input: { proposalIds: string[]; placeId?: string | null }, key: string) =>
   api
     .post<{ accept: { id: string; items: Array<{ proposalId: string }> }; capture: Capture }>(`${path(id)}/accept`, input, {
