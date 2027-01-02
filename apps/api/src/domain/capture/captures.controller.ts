@@ -11,6 +11,7 @@ import {
   AcceptDto,
   AcceptPlaceDto,
   AlreadyHereDto,
+  BoughtBeforeDto,
   BulkDto,
   CreateCaptureDto,
   LabelPhotoDto,
@@ -177,6 +178,20 @@ export class ProposalsController {
     @Body() body: AlreadyHereDto,
   ) {
     return this.accepts.alreadyHere(principal, uuid(id), body, requiredKey(key));
+  }
+
+  @Post(':id/bought-before')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use', 'inventory:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: 'Say whether these are the ones bought that have no place yet' })
+  boughtBefore(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: BoughtBeforeDto,
+  ) {
+    return this.accepts.boughtBefore(principal, uuid(id), body, requiredKey(key));
   }
 
   @Put(':id/web')

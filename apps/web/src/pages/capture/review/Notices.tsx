@@ -1,4 +1,5 @@
 // What was just done or refused, and what the person should know about the batch.
+import { BoughtSection } from './BoughtBefore';
 import { Alert, Box, Button, Stack } from '@mui/material';
 
 import { count, failureText, isLimit, isWorking } from '../display';
@@ -50,6 +51,7 @@ export function BatchNotices({ r }: { r: ReviewState }) {
   const { donePhotos, totalPhotos } = capture.progress;
   return (
     <>
+      <BoughtSection r={r} />
       {isWorking(capture) && (
         <Alert severity="info" role="status" sx={{ mb: 2 }}>
           Still looking: {donePhotos} of {totalPhotos} photos done. More may appear.

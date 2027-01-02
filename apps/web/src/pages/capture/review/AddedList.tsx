@@ -6,7 +6,7 @@ import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { propertyUrl } from '../../properties/tree';
-import type { Capture, HereAction, Proposal } from '../api';
+import type { BoughtAction, Capture, HereAction, Proposal } from '../api';
 import { count, isOpen, placeOf, savedName } from '../display';
 import { action } from './Shell';
 import type { ReviewState } from './useReview';
@@ -15,11 +15,13 @@ import type { ReviewState } from './useReview';
 const SHOWN = 10;
 
 /** "Another" is worth taking back while it waits, "Leave it" while it is set aside. */
-const stillStands = (action: HereAction | null, proposal: Proposal) =>
+const stillStands = (action: HereAction | BoughtAction | null, proposal: Proposal) =>
   (action === 'another' && isOpen(proposal)) || (action === 'leave' && proposal.status === 'rejected');
 
 /** One line for an answer to "already here". */
-const ANSWERED: Record<HereAction, (proposal: Proposal, quantity: number | null) => string> = {
+const ANSWERED: Record<HereAction | BoughtAction, (proposal: Proposal, quantity: number | null) => string> = {
+  bought_here: (p, quantity) => `Put ${quantity} ${savedName(p)} here`,
+  bought_more: (p, quantity) => `Added ${quantity} more of ${savedName(p)}`,
   keep_photos: (p) => `Kept the new photos with ${savedName(p)}`,
   set_count: (p, quantity) => `Set the count of ${savedName(p)} to ${quantity}`,
   add_more: (p, quantity) => `Added ${quantity} more of ${savedName(p)}`,

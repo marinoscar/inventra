@@ -42,6 +42,25 @@ export const moveAllSchema = z
   .strictObject({ fromPlaceId: id, toPlaceId: id, note })
   .refine((value) => value.fromPlaceId !== value.toPlaceId, { path: ['toPlaceId'], message: 'Choose another place' });
 
+/** The most things one put-away takes. */
+export const PUT_AWAY_LIMIT = 200;
+
+export const putAwaySchema = z.strictObject({
+  toPlaceId: id,
+  items: z
+    .array(z.strictObject({ ...subject, quantity: quantity.optional() }).superRefine(oneSubject))
+    .min(1)
+    .max(PUT_AWAY_LIMIT)
+    .refine((items) => new Set(items.map((item) => (item.lotId ?? item.assetId)!.toLowerCase())).size === items.length, {
+      message: 'Name each thing once',
+    }),
+});
+export const undoPutAwaySchema = z.strictObject({ movementIds: z.array(id).min(1).max(PUT_AWAY_LIMIT) });
+export const putAwayQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export const listMovementsQuerySchema = z.object({
   productId: id.optional(),
   assetId: id.optional(),
@@ -57,6 +76,9 @@ export type MoveInput = z.infer<typeof moveSchema>;
 export type AdjustInput = z.infer<typeof adjustSchema>;
 export type DisposeInput = z.infer<typeof disposeSchema>;
 export type MoveAllInput = z.infer<typeof moveAllSchema>;
+export type PutAwayInput = z.infer<typeof putAwaySchema>;
+export type UndoPutAwayInput = z.infer<typeof undoPutAwaySchema>;
+export type PutAwayQuery = z.infer<typeof putAwayQuerySchema>;
 export type ListMovementsQuery = z.infer<typeof listMovementsQuerySchema>;
 
 export class ReceiveDto extends createZodDto(receiveSchema) {}
@@ -66,3 +88,6 @@ export class AdjustDto extends createZodDto(adjustSchema) {}
 export class DisposeDto extends createZodDto(disposeSchema) {}
 export class MoveAllDto extends createZodDto(moveAllSchema) {}
 export class ListMovementsQueryDto extends createZodDto(listMovementsQuerySchema) {}
+export class PutAwayDto extends createZodDto(putAwaySchema) {}
+export class UndoPutAwayDto extends createZodDto(undoPutAwaySchema) {}
+export class PutAwayQueryDto extends createZodDto(putAwayQuerySchema) {}

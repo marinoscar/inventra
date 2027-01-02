@@ -263,6 +263,18 @@ export const bulkSchema = z.strictObject({
   ]),
 });
 
+/** The answer to "Are these the ones you bought?". */
+export const BOUGHT_ANSWERS = ['here', 'more'] as const;
+export const boughtBeforeSchema = z.strictObject({
+  answer: z.enum(BOUGHT_ANSWERS),
+  /** The number the person was shown: how many "yes" moves, or how many "no" adds. */
+  quantity: z.number().positive().max(1_000_000_000),
+  /** For "yes", with several purchases: which one to take from first (null: none names it). */
+  purchaseId: id.nullable().optional(),
+});
+export type BoughtBeforeInput = z.infer<typeof boughtBeforeSchema>;
+export class BoughtBeforeDto extends createZodDto(boughtBeforeSchema) {}
+
 export const toReviewQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -393,6 +405,15 @@ export const proposalViewSchema = z.object({
     .nullable(),
   /** The same product outside that place; 0 when none. */
   heldElsewhere: z.number(),
+  /** Some of it has no place: "are these the ones you bought?" is asked before it is added. */
+  boughtBefore: z
+    .object({
+      waiting: z.number(),
+      move: z.number(),
+      add: z.number(),
+      purchases: z.array(z.object({ purchaseId: z.uuid().nullable(), seller: z.string().nullable(), purchasedOn: z.string().nullable(), quantity: z.number() })),
+    })
+    .nullable(),
   /** A label photo being read, or that could not be. */
   labelReading: z.enum(['reading', 'failed']).nullable(),
   /** The fields a person changed; `attributes.<key>` for one attribute. */
@@ -459,8 +480,8 @@ export const captureViewSchema = z.object({
     z.object({
       id: z.uuid(),
       /** What was done with something already here; null: an add. */
-      action: z.enum(ALREADY_HERE_ACTIONS).nullable(),
-      /** The number set (`set_count`) or added (`add_more`); null otherwise. */
+      action: z.enum([...ALREADY_HERE_ACTIONS, 'bought_here', 'bought_more']).nullable(),
+      /** The number set (`set_count`), added (`add_more`, `bought_more`) or moved (`bought_here`); null otherwise. */
       quantity: z.number().nullable(),
       proposalIds: z.array(z.uuid()),
       /** Set when it saved a place. */

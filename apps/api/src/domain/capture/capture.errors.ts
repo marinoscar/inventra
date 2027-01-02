@@ -15,6 +15,9 @@ const CODES = {
   CAPTURE_NOT_COUNTED: { status: 409, message: 'This is tracked one by one, so there is no count to set.' },
   ALREADY_HERE_CHANGED: { status: 409, message: 'The number changed since you saw it, so nothing was done. Check it again.' },
   CAPTURE_STILL_LOOKING: { status: 409, message: 'Some photos are still being looked at. Set the count when they are done.' },
+  BOUGHT_BEFORE: { status: 409, message: 'Some of this has no place yet. Say whether these are the ones, then add it.' },
+  BOUGHT_BEFORE_CHANGED: { status: 409, message: 'What has no place changed since you saw it, so nothing was done. Check it again.' },
+  CAPTURE_NEEDS_PLACE: { status: 409, message: 'Say where they are first.' },
   CAPTURE_PLACE_EXISTS: { status: 409, message: 'You already have a place with this name. Add the photo to it?' },
 } as const;
 

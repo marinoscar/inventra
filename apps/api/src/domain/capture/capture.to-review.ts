@@ -70,6 +70,7 @@ export class CaptureToReview {
             ? { photos: failedGroups.reduce((sum, group) => sum + photosIn(group.id), 0), code: failedGroups[0]!.failureCode }
             : { photos: photos.length, code: session.failureCode };
       const here = read.alreadyHere.get(session.id) ?? [];
+      const bought = read.bought.get(session.id) ?? 0;
       return {
         id: session.id,
         section: session.section,
@@ -83,9 +84,9 @@ export class CaptureToReview {
         counts: {
           total,
           open: OPEN_STATUSES.reduce((sum, status) => sum + count(status), 0),
-          ready: count('ready') - here.filter((status) => status === 'ready').length,
+          ready: count('ready') - here.filter((status) => status === 'ready').length - bought,
           alreadyHere: here.length,
-          questions: count('needs_answer'),
+          questions: count('needs_answer') + bought,
           accepted: count('accepted'),
         },
         progress: progressOf(groups.map((group) => ({ status: group.status, photos: photosIn(group.id) })), total),
@@ -126,18 +127,27 @@ export class CaptureToReview {
     return { sessions, total, readyCount };
   }
 
-  /** The statuses of the open proposals that are already here, per capture. */
-  private async alreadyHere(tx: Tx, sessions: readonly Session[]): Promise<Map<string, string[]>> {
+  /**
+   * Per capture: the statuses of the open proposals that are already here, and
+   * how many ready ones ask whether they were bought before.
+   */
+  private async standings(tx: Tx, sessions: readonly Session[]) {
     const placeOf = new Map(sessions.filter((session) => session.purpose === 'items').map((session) => [session.id, session.placeId]));
     const proposals = await tx.proposal.findMany({
-      where: { sessionId: { in: [...placeOf.keys()].filter((id) => placeOf.get(id)) }, status: { in: [...OPEN_STATUSES] } },
+      where: { sessionId: { in: [...placeOf.keys()] } },
     });
     const standings = await this.presence.read(
       tx,
-      proposals.map((proposal) => ({ proposal, capturePlaceId: placeOf.get(proposal.sessionId) ?? null })),
+      proposals
+        .filter((proposal) => (OPEN_STATUSES as readonly string[]).includes(proposal.status))
+        .map((proposal) => ({ proposal, capturePlaceId: placeOf.get(proposal.sessionId) ?? null, added: proposals.filter((row) => row.sessionId === proposal.sessionId) })),
     );
     const here = proposals.filter((proposal) => standings.get(proposal.id)?.alreadyHere);
-    return new Map([...bySession(here)].map(([id, rows]) => [id, rows.map((row) => row.status)]));
+    const asked = proposals.filter((proposal) => proposal.status === 'ready' && standings.get(proposal.id)?.boughtBefore);
+    return {
+      alreadyHere: new Map([...bySession(here)].map(([id, rows]) => [id, rows.map((row) => row.status)])),
+      bought: new Map([...bySession(asked)].map(([id, rows]) => [id, rows.length])),
+    };
   }
 
   private async details(tx: Tx, sessions: readonly Session[]) {
@@ -165,7 +175,7 @@ export class CaptureToReview {
       counts,
       titles: new Map(first.map((proposal) => [proposal.sessionId, proposal.name])),
       places,
-      alreadyHere: await this.alreadyHere(tx, sessions),
+      ...(await this.standings(tx, sessions)),
     };
   }
 }

@@ -12,6 +12,7 @@ import { LotsController } from './lots.controller';
 import { LotsService } from './lots.service';
 import { MovementsController } from './movements.controller';
 import { MovementsService } from './movements.service';
+import { PutAwayService } from './put-away.service';
 import { PurchasesController } from './purchases.controller';
 import { PurchasesService } from './purchases.service';
 import { StockHoldings } from './stock.holdings';
@@ -46,6 +47,10 @@ import { StockHoldings } from './stock.holdings';
  * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` and
  *   `POST /api/movements/:id/undo`, each with an `Idempotency-Key` header, and
  *   `GET /api/movements` for the history.
+ * - `GET /api/movements/put-away` lists what has no place, by purchase
+ *   (`PutAwayService`); `POST /api/movements/put-away` puts up to 200 of them
+ *   in one place, one movement each, and `POST /api/movements/put-away/undo`
+ *   takes all of them back.
  * - Stock is not added to an archived product, and nothing archived or disposed
  *   moves. A disposed asset comes back only by undoing the disposal.
  * - An undo is a movement of the same kind with the opposite lines. It is
@@ -54,12 +59,12 @@ import { StockHoldings } from './stock.holdings';
  * Status: lots built (E02, issue #20), the inventory list (#22) and adding by
  * hand (`POST /api/inventory/items`, #23), the movement ledger (#24) and undo
  * (#25). Purchases (#59). One lot by id
- * (`GET /api/lots/:id`, #30).
+ * (`GET /api/lots/:id`, #30). Putting away (#122).
  */
 @Module({
   imports: [PlacesModule, CatalogModule, ...(isSliceEnabled('storage') ? [EvidenceModule] : [])],
   controllers: [InventoryController, ItemsController, LotsController, MovementsController, PurchasesController],
-  providers: [InventoryService, ItemsService, LotsService, MovementsService, PurchasesService, StockHoldings],
-  exports: [InventoryService, ItemsService, LotsService, MovementsService, PurchasesService],
+  providers: [PutAwayService, InventoryService, ItemsService, LotsService, MovementsService, PurchasesService, StockHoldings],
+  exports: [PutAwayService, InventoryService, ItemsService, LotsService, MovementsService, PurchasesService],
 })
 export class StockModule {}

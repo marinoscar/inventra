@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Container, Link } from '@mui/mate
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
+import { heldPutAway } from '../putaway/scanned';
 import { placeByLabel } from './api';
 import { errorMessage } from './errors';
 import { propertyUrl } from './tree';
@@ -19,7 +20,9 @@ export function LabelRedirectPage() {
       setFailure(null);
       try {
         const place = await placeByLabel(api, code);
-        if (isCurrent()) navigate(propertyUrl(place.propertyId, place.id), { replace: true });
+        // While things are being put away, the label says where.
+        const to = heldPutAway() ? `/put-away?place=${place.id}` : propertyUrl(place.propertyId, place.id);
+        if (isCurrent()) navigate(to, { replace: true });
       } catch (e) {
         if (isCurrent()) setFailure({ notFound: isPlatformApiError(e) && e.status === 404, message: errorMessage(e) });
       }
