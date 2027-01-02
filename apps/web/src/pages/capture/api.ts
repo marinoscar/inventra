@@ -102,6 +102,8 @@ export interface CapturePhoto {
   evidenceId: string;
   position: number;
   picture: PictureData | null;
+  /** A photo of one label, taken to answer a question; not one of the capture's photos. */
+  isLabel?: boolean;
 }
 
 export interface Capture {
@@ -142,25 +144,34 @@ export interface ProposalPatch {
 
 const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 
+/** Label photos answer a question; the screens never show them as the capture's photos. */
+const shown = (capture: Capture): Capture => ({ ...capture, photos: capture.photos.filter((photo) => !photo.isLabel) });
+
 export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose }) =>
-  api.post<Capture>('/captures', input);
+  api.post<Capture>('/captures', input).then(shown);
 /** What still waits for the person; the API decides which those are. */
-export const listOpenCaptures = (api: PlatformApiClient) => api.get<{ items: Capture[] }>('/captures?status=open&pageSize=50');
+export const listOpenCaptures = (api: PlatformApiClient) => api
+  .get<{ items: Capture[] }>('/captures?status=open&pageSize=50')
+  .then((page) => ({ ...page, items: page.items.map(shown) }));
 /** One photo of the label, to answer a question by; `labelReading` says how it goes. */
 export const readLabelPhoto = (api: PlatformApiClient, id: string, evidenceId: string) =>
-  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId });
-export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id));
-export const setCapturePlace = (api: PlatformApiClient, id: string, placeId: string | null) => api.patch<Capture>(path(id), { placeId });
-export const setCapturePurpose = (api: PlatformApiClient, id: string, purpose: CapturePurpose) => api.patch<Capture>(path(id), { purpose });
+  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId }).then(shown);
+export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id)).then(shown);
+export const setCapturePlace = (api: PlatformApiClient, id: string, placeId: string | null) => api.patch<Capture>(path(id), { placeId }).then(shown);
+export const setCapturePurpose = (api: PlatformApiClient, id: string, purpose: CapturePurpose) => api.patch<Capture>(path(id), { purpose }).then(shown);
 export const acceptPlace = (api: PlatformApiClient, id: string, input: AcceptPlaceInput, key: string) =>
-  api.post<{ accept: AcceptedPlace & { id: string }; capture: Capture }>(`${path(id)}/accept-place`, input, { headers: { 'Idempotency-Key': key } });
-export const retryCapture = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/retry`);
+  api
+    .post<{ accept: AcceptedPlace & { id: string }; capture: Capture }>(`${path(id)}/accept-place`, input, { headers: { 'Idempotency-Key': key } })
+    .then((answer) => ({ ...answer, capture: shown(answer.capture) }));
+export const retryCapture = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/retry`).then(shown);
 export const acceptProposals = (api: PlatformApiClient, id: string, input: { proposalIds: string[]; placeId?: string | null }, key: string) =>
-  api.post<{ accept: { id: string; items: Array<{ proposalId: string }> }; capture: Capture }>(`${path(id)}/accept`, input, {
-    headers: { 'Idempotency-Key': key },
-  });
+  api
+    .post<{ accept: { id: string; items: Array<{ proposalId: string }> }; capture: Capture }>(`${path(id)}/accept`, input, {
+      headers: { 'Idempotency-Key': key },
+    })
+    .then((answer) => ({ ...answer, capture: shown(answer.capture) }));
 export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string) =>
-  api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`);
+  api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`).then(shown);
 export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
-  api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch);
-export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`);
+  api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch).then(shown);
+export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`).then(shown);
