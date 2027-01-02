@@ -57,8 +57,8 @@ function aiModules() {
  * Status: the tools (#42) and the conversation (#43): `/api/conversations`,
  * `POST /api/messages/:id/stop`, held to 8 steps, 60 seconds and the
  * `ask.costLimitUsd` setting. Proposals are kept and confirmed, edited or
- * dismissed at `/api/proposed-changes/:id` (#44). The screen is `/` (#45). Purchases and web lookup have
- * no tool until #59 and #61.
+ * dismissed at `/api/proposed-changes/:id` (#44). The screen is `/` (#45). `get_purchase` and a purchase in
+ * `propose_item` came with #59. Web lookup has no tool until #61.
  */
 @Module({
   imports: [PlacesModule, CatalogModule, StockModule, SearchModule, EvidenceModule, CaptureModule, ...storageModules(), ...aiModules()],

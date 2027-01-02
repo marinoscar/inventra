@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { id } from '../catalog/fields';
+import { timeZone } from './purchases.schemas';
 
 export const INVENTORY_KINDS = ['asset', 'stock'] as const;
 /** `-` in front sorts the other way. Rows without a value come last either way. */
@@ -36,6 +37,11 @@ export const listInventoryQuerySchema = z.object({
   /** Stock with a lot that expires within this many days, or has already. */
   expiringWithinDays: z.coerce.number().int().min(0).max(3650).optional(),
   archived: flag,
+  /** Bought from this seller. */
+  seller: z.string().trim().min(1).max(200).optional(),
+  /** Only what can still go back, as of today in `timeZone` (UTC without one). */
+  returnable: flag,
+  timeZone: timeZone.optional(),
   /** The name contains this. */
   q: z.string().trim().max(200).optional(),
   sort: z.enum(INVENTORY_SORTS).default('name'),

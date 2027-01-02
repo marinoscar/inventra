@@ -9,12 +9,15 @@ import type { UpdateProductInput } from '../../catalog/products.schemas';
 import type { EvidenceKind, LinkTargetKey } from '../../evidence/evidence.schemas';
 import type { CreatePlaceDto, CreatePropertyDto, UpdatePlaceDto } from '../../places/places.schemas';
 import type { CreateItemInput } from '../../stock/items.schemas';
+import type { CreatePurchaseInput } from '../../stock/purchases.schemas';
 import type { AdjustInput, DisposeInput, MoveInput, ReceiveInput, UseInput } from '../../stock/movements.schemas';
 
 export type FileTarget = Partial<Record<Extract<LinkTargetKey, 'productId' | 'assetId' | 'placeId'>, string>>;
 
 export type ProposedCommand =
   | { type: 'item.create'; input: CreateItemInput }
+  /** The new item and what is known about buying it (`POST /api/purchases`, one line with `item`). */
+  | { type: 'purchase.record'; input: CreatePurchaseInput }
   | { type: 'property.create'; input: CreatePropertyDto }
   | { type: 'place.create'; input: CreatePlaceDto }
   | { type: 'product.update'; id: string; input: UpdateProductInput }

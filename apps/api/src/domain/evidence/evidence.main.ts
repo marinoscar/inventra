@@ -15,7 +15,7 @@ export interface ItemTarget {
 }
 
 export const itemTarget = (target: { key: LinkTargetKey; id: string }): ItemTarget | null =>
-  target.key === 'movementId' ? null : { key: target.key, id: target.id.toLowerCase() };
+  target.key === 'movementId' || target.key === 'purchaseId' ? null : { key: target.key, id: target.id.toLowerCase() };
 
 /** Holds the items until the transaction ends. In a fixed order, so two commands cannot wait on each other. */
 export async function lockItems(tx: Prisma.TransactionClient, orgId: string, items: readonly ItemTarget[]): Promise<void> {

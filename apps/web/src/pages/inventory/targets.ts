@@ -50,6 +50,10 @@ async function read(api: PlatformApiClient, target: Target): Promise<TargetRecor
     return bare(target, placeName(place.path), propertyUrl(place.propertyId, place.id));
   }
   if (key === 'movementId') return bare(target, 'A change in the history');
+  if (key === 'purchaseId') {
+    const { seller } = await api.get<{ seller: string | null }>(`/purchases/${encodeURIComponent(id)}`);
+    return bare(target, seller ? `Purchase from ${seller}` : 'A purchase');
+  }
   const lot = key === 'lotId' ? await api.get<Lot & { productId: string }>(`/lots/${encodeURIComponent(id)}`) : null;
   const asset = key === 'assetId' ? await getAsset(api, id) : null;
   const product = await getProduct(api, asset?.productId ?? lot?.productId ?? id);

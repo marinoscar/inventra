@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RemoveIcon from '@mui/icons-material/Remove';
 import UndoIcon from '@mui/icons-material/Undo';
@@ -10,6 +11,7 @@ import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/co
 
 import { Card } from './Card';
 import { describe, historyDate } from './history';
+import type { Purchase } from './purchaseApi';
 import { listMovements, newKey, undoMovement, undoRefusal, type HistorySubject, type Movement, type MovementKind } from './movementApi';
 
 const ICONS: Record<MovementKind, typeof AddIcon> = {
@@ -23,6 +25,8 @@ const ICONS: Record<MovementKind, typeof AddIcon> = {
 export interface HistoryCardProps {
   subject: HistorySubject;
   unit: string;
+  /** Each shows as "Purchase added", and names the order on what it added. */
+  purchases?: Purchase[] | null;
   /** Read again when this changes: the record the screen has just reloaded. */
   refresh?: unknown;
   /** Called after an entry was undone, or turned out to be undone already: reload the record. */
@@ -37,7 +41,7 @@ function show(id: string) {
 }
 
 /** What has happened to one product or one tracked thing, newest first. */
-export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardProps) {
+export function HistoryCard({ subject, unit, purchases, refresh, onChanged }: HistoryCardProps) {
   const { api, viewer } = usePlatformHost();
   const canWrite = viewer.hasPermission('inventory:write');
   const [items, setItems] = useState<Movement[] | null>(null);
@@ -96,6 +100,17 @@ export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardPr
     setUndoing(null);
   };
 
+  // A purchase takes its place among the changes; older ones wait for "Show older".
+  const oldest = items && pages.page < pages.totalPages ? items.at(-1)?.occurredAt : undefined;
+  const entries = [
+    ...(items ?? []).map((item) => ({ at: item.occurredAt, item, purchase: undefined })),
+    ...(items ? (purchases ?? []) : [])
+      .filter((purchase) => !oldest || purchase.createdAt >= oldest)
+      .map((purchase) => ({ at: purchase.createdAt, item: undefined, purchase })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const orderOf = (item: Movement) =>
+    purchases?.find((purchase) => purchase.orderNumber && purchase.lines.some((line) => line.lotId && item.lines.some((each) => each.lotId === line.lotId)))?.orderNumber;
+
   return (
     <Card title="History">
       {failure && (
@@ -116,18 +131,37 @@ export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardPr
           <CircularProgress aria-label="Loading history" />
         </Box>
       )}
-      {items?.length === 0 && (
+      {items && entries.length === 0 && (
         <Typography color="text.secondary" sx={{ pt: 2 }}>
           Nothing has happened yet. What you add, use or move shows here.
         </Typography>
       )}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-        {items?.map((item) => {
-          const entry = describe(item, subject, unit);
-          const Icon = ICONS[item.kind];
-          const added = item.kind === 'receive';
+        {entries.map(({ item, purchase }) => {
+          if (purchase) {
+            return (
+              <Stack component="li" direction="row" spacing={2} key={`purchase-${purchase.id}`} sx={{ alignItems: 'center', py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Box sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                  <DescriptionOutlinedIcon aria-hidden />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Typography sx={{ fontWeight: 600 }}>Purchase added</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {purchase.orderNumber ? `From order ${purchase.orderNumber}` : purchase.seller ? `From ${purchase.seller}` : ''}
+                  </Typography>
+                </Box>
+                <Typography variant="body2" color="text.secondary" component="time" dateTime={purchase.createdAt}>
+                  {historyDate(purchase.createdAt)}
+                </Typography>
+              </Stack>
+            );
+          }
+          const entry = describe(item!, subject, unit);
+          const order = item!.kind === 'receive' ? orderOf(item!) : undefined;
+          const Icon = ICONS[item!.kind];
+          const added = item!.kind === 'receive';
           return (
-            <Box component="li" key={item.id} id={`history-${item.id}`} tabIndex={-1} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+            <Box component="li" key={item!.id} id={`history-${item!.id}`} tabIndex={-1} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
               <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                 <Box
                   sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: added ? 'action.selected' : 'action.hover', display: 'grid', placeItems: 'center', flexShrink: 0 }}
@@ -139,33 +173,33 @@ export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardPr
                   <Box sx={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <Typography sx={{ fontWeight: 600 }}>{entry.title}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {entry.detail}
+                      {order ? `${entry.detail.replace(/\.$/, '')}. From order ${order}` : entry.detail}
                     </Typography>
                   </Box>
-                  <Typography variant="body2" color="text.secondary" component="time" dateTime={item.occurredAt}>
-                    {historyDate(item.occurredAt)}
+                  <Typography variant="body2" color="text.secondary" component="time" dateTime={item!.occurredAt}>
+                    {historyDate(item!.occurredAt)}
                   </Typography>
-                  {item.undoneById && (
+                  {item!.undoneById && (
                     <Link
-                      href={`#history-${item.undoneById}`}
+                      href={`#history-${item!.undoneById}`}
                       variant="body2"
                       onClick={(event) => {
                         event.preventDefault();
-                        show(item.undoneById!);
+                        show(item!.undoneById!);
                       }}
                       sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 }}
                     >
                       Undone
                     </Link>
                   )}
-                  {canWrite && item.undoable && !item.undoneById && (
+                  {canWrite && item!.undoable && !item!.undoneById && (
                     <Button
                       variant="outlined"
                       color="inherit"
                       startIcon={<UndoIcon />}
                       aria-label={`Undo: ${entry.title}`}
                       disabled={undoing !== null}
-                      onClick={() => void undo(item.id)}
+                      onClick={() => void undo(item!.id)}
                       sx={{ minHeight: 44 }}
                     >
                       Undo
@@ -173,7 +207,7 @@ export function HistoryCard({ subject, unit, refresh, onChanged }: HistoryCardPr
                   )}
                 </Box>
               </Stack>
-              {refused?.id === item.id && (
+              {refused?.id === item!.id && (
                 <Alert severity="warning" sx={{ mt: 1 }} onClose={() => setRefused(null)}>
                   {refused.message}
                 </Alert>

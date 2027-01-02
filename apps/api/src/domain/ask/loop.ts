@@ -69,6 +69,7 @@ export interface AskLoop {
 const LABELS: Record<string, string> = {
   find_items: 'Searched your things',
   get_item: 'Looked at an item',
+  get_purchase: 'Looked up a purchase',
   list_place: 'Looked in a place',
   list_places: 'Looked at your places',
   item_history: 'Read its history',

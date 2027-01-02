@@ -95,7 +95,7 @@ describe('read tools give what the API gives', () => {
     for (const tool of tools.available(me)) {
       expect([tool.name, (await tool.execute(nobody, {}, { via: 'ask' }) as Answer).error]).toEqual([tool.name, 'HTTP_403']);
     }
-    expect(tools.available(viewer).map((tool) => tool.effect)).toEqual(['read', 'read', 'read', 'read', 'read']);
+    expect(tools.available(viewer).map((tool) => tool.effect)).toEqual(['read', 'read', 'read', 'read', 'read', 'read']);
   });
 });
 

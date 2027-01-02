@@ -37,6 +37,8 @@ function verb(changes: Change[]): string {
     case 'item.create':
     case 'movement.receive':
       return typeof quantity === 'number' ? `Add ${quantity}` : 'Add it';
+    case 'purchase.record':
+      return 'Record it';
     case 'movement.move':
       return 'Move';
     case 'movement.use':
@@ -53,7 +55,7 @@ const needsPlace = (change: Change) =>
   PLACEABLE.includes(change.command.type) && !(input(change).placeId ?? input(change).toPlaceId);
 
 function Icon({ type }: { type: string }) {
-  const Shape = type === 'movement.use' || type === 'movement.dispose' ? RemoveIcon : type === 'movement.move' ? ArrowForwardIcon : type.endsWith('create') || type === 'movement.receive' ? AddIcon : EditOutlinedIcon;
+  const Shape = type === 'movement.use' || type === 'movement.dispose' ? RemoveIcon : type === 'movement.move' ? ArrowForwardIcon : type.endsWith('create') || type === 'movement.receive' || type === 'purchase.record' ? AddIcon : EditOutlinedIcon;
   return (
     <Box sx={{ width: 44, height: 44, borderRadius: 2, bgcolor: 'background.paper', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
       <Shape fontSize="small" aria-hidden />

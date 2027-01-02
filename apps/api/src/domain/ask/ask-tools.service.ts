@@ -14,6 +14,7 @@ import { SearchService } from '../search/search.service';
 import { InventoryService } from '../stock/inventory.service';
 import { LotsService } from '../stock/lots.service';
 import { MovementsService } from '../stock/movements.service';
+import { PurchasesService } from '../stock/purchases.service';
 import { buildTools, type AskTool, type ToolRequest } from './tools';
 
 /** The tools, for the conversation and the MCP server. Each runs as the person given. */
@@ -30,12 +31,13 @@ export class AskToolsService {
     inventory: InventoryService,
     lots: LotsService,
     movements: MovementsService,
+    purchases: PurchasesService,
     searches: SearchService,
     photos: PhotoSearchService,
     @Optional() evidence?: EvidenceService,
     @Optional() captures?: CapturesService,
   ) {
-    const deps = { prisma, places, properties, products, assets, inventory, lots, movements, searches, photos, evidence, captures };
+    const deps = { prisma, places, properties, products, assets, inventory, lots, movements, purchases, searches, photos, evidence, captures };
     this.tools = buildTools(deps).filter((tool) => tool.name !== 'read_files' || (evidence && captures));
   }
 

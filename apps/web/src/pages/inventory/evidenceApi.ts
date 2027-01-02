@@ -14,12 +14,12 @@ export interface EvidencePageData {
   totalPages: number;
 }
 
-export type TargetKey = 'productId' | 'assetId' | 'lotId' | 'placeId' | 'movementId';
+export type TargetKey = 'productId' | 'assetId' | 'lotId' | 'placeId' | 'movementId' | 'purchaseId';
 export interface Target {
   key: TargetKey;
   id: string;
 }
-const KEYS: TargetKey[] = ['productId', 'assetId', 'lotId', 'placeId', 'movementId'];
+const KEYS: TargetKey[] = ['productId', 'assetId', 'lotId', 'placeId', 'movementId', 'purchaseId'];
 
 export function targetOf(link: Partial<Record<TargetKey, string | null>>): Target | null {
   const key = KEYS.find((candidate) => link[candidate]);
