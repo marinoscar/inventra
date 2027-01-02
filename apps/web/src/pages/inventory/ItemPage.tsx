@@ -39,6 +39,7 @@ import { WebCard } from './WebCard';
 import { FindCard } from './FindCard';
 import { proofsFor } from './evidenceApi';
 import { HistoryCard } from './HistoryCard';
+import { usePurchaseCard, usePurchases } from './PurchaseCard';
 import {
   amount,
   attributeRows,
@@ -384,9 +385,13 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const navigate = useNavigate();
   const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
   const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload, onOpenFile: openFile });
+  const bought = usePurchases({ productId: product.id });
   const evidence = useEvidenceCard({
     subject: { key: 'productId', id: product.id },
-    also: heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id })),
+    also: [
+      ...heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id })),
+      ...(bought.purchases ?? []).map((purchase) => ({ key: 'purchaseId' as const, id: purchase.id })),
+    ],
     canWrite: canWrite && !product.archivedAt,
     onChanged: reload,
     // The viewer holds this record's own photos; anything else opens on its page.
@@ -394,6 +399,17 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   });
 
   const ordered = pickOrder(product.lots);
+  const purchase = usePurchaseCard({
+    subject: { productId: product.id },
+    counted: product.assets.length === 0,
+    canWrite: canWrite && !product.archivedAt,
+    targets: [
+      ...heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id, label: `${amount(lot.quantity, product.unit)}, ${lot.place ? placeName(lot.place.path) : 'no place yet'}`, quantity: lot.quantity })),
+      ...product.assets.filter((asset) => !asset.archivedAt).map((asset) => ({ key: 'assetId' as const, id: asset.id, label: asset.name ?? product.name, quantity: 1 })),
+    ],
+    files: evidence.files,
+    state: bought,
+  });
   const first = ordered[0]?.place;
   const lotAction = (label: string, type: 'use' | 'move' | 'fix', icon: ReactNode, phoneMenu = false) => ({
     label,
@@ -438,6 +454,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
         picture={pictures.main}
         onOpenPictures={() => pictures.open()}
         actions={actions}
+        more={purchase.menu}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         onRestore={() => void restore()}
@@ -481,9 +498,10 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
           )}
           {!product.archivedAt && <WebCard productId={product.id} onAdded={() => void reload()} />}
           {evidence.card}
-          <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
+          <HistoryCard subject={{ productId: product.id }} unit={product.unit} purchases={bought.purchases} refresh={product} onChanged={() => void reload()} />
         </Stack>
         <Stack spacing={3} sx={{ minWidth: 0 }}>
+          {purchase.card}
           <Details rows={productRows(product, product.facts)} files={evidence.files} />
           <FindCard product={product} canEdit={canWrite && !product.archivedAt} onSaved={() => void reload()} />
         </Stack>
@@ -491,6 +509,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
       {stock.element}
       {pictures.element}
       {evidence.element}
+      {purchase.element}
       {dialog === 'edit' && <EditItemDialog product={product} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

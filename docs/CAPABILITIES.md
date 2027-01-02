@@ -13,6 +13,8 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | See a thing and where it is | `/inventory/products/:id` | same page | `inventra find` | `get_item` | `get_item` |
 | Find out more about a thing on the web | `/inventory/products/:id` | same page | gap 4 | `look_up_item` | `look_up_item` |
 | Choose the details from the web before adding | `/capture/:id` | same page | gap 1 | gap 7 | gap 7 |
+| See where a thing came from | `/inventory/products/:id` | same page | gap 4 | `get_purchase` | `get_purchase` |
+| Record and change a purchase | `/inventory/products/:id` | same page | gap 4 | `propose_item` | `propose_item` |
 | Add a thing by hand | `/inventory/new` | same page | `inventra add` | `propose_item` | `propose_item` |
 | Edit a thing, asset or lot | `/inventory/products/:id` | same page | gap 4 | `propose_edit` | `propose_edit` |
 | Archive and restore a thing | `/inventory/products/:id` | same page | gap 4 | gap 5 | gap 5 |

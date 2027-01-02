@@ -14,6 +14,7 @@ import { createItemSchema } from '../stock/items.schemas';
 import { LotsService } from '../stock/lots.service';
 import { adjustSchema, disposeSchema, moveSchema, receiveSchema, useSchema } from '../stock/movements.schemas';
 import { MovementsService } from '../stock/movements.service';
+import { PurchasesService } from '../stock/purchases.service';
 import { proposalError, proposalNotFound } from './proposed-changes.errors';
 import type { ConfirmProposalInput, EditProposalInput } from './proposed-changes.schemas';
 import type { ToolDeps } from './tools/deps';
@@ -80,6 +81,7 @@ export class ProposedChangesService {
     private readonly lots: LotsService,
     private readonly movements: MovementsService,
     private readonly items: ItemsService,
+    private readonly purchases: PurchasesService,
     @Optional() private readonly evidence?: EvidenceService,
   ) {}
 
@@ -275,6 +277,8 @@ export class ProposedChangesService {
     switch (command.type) {
       case 'item.create':
         return (await this.items.create(principal, command.input, tx)).movementId;
+      case 'purchase.record':
+        return (await this.purchases.record(principal, command.input, tx)).created[0]?.movementId ?? null;
       case 'property.create':
         await this.properties.create(principal, command.input, tx);
         return null;

@@ -14,6 +14,7 @@ import type { SearchService } from '../../search/search.service';
 import type { InventoryService } from '../../stock/inventory.service';
 import type { LotsService } from '../../stock/lots.service';
 import type { MovementsService } from '../../stock/movements.service';
+import type { PurchasesService } from '../../stock/purchases.service';
 
 /** The services the tools call. Those of an absent slice are not given. */
 export interface ToolDeps {
@@ -25,6 +26,7 @@ export interface ToolDeps {
   inventory: InventoryService;
   lots: LotsService;
   movements: MovementsService;
+  purchases: PurchasesService;
   searches: SearchService;
   photos: PhotoSearchService;
   evidence?: EvidenceService;

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 
 import { nextSource, type FactSource } from './facts.rules';
 
-export type FactSubject = { productId: string } | { assetId: string } | { lotId: string };
+export type FactSubject = { productId: string } | { assetId: string } | { lotId: string } | { purchaseId: string };
 
 export interface FactWrite {
   field: string;

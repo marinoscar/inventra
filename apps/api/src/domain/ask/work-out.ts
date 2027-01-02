@@ -50,6 +50,20 @@ export async function workOut(deps: ToolDeps, principal: Principal, changes: rea
           problem: input.placeId && !to ? 'PLACE_NOT_FOUND' : undefined,
         });
       }
+      case 'purchase.record': {
+        const { item, unitPrice } = command.input.lines![0]!;
+        const name = item!.productId ? (await product(item!.productId)).name : item!.name!;
+        const to = path(item!.placeId);
+        const count = item!.kind === 'stock' ? `${item!.quantity} of ` : '';
+        const { seller, purchasedOn, currency } = command.input;
+        const bought = [seller && ` from ${seller}`, purchasedOn && ` on ${purchasedOn}`, unitPrice != null && ` at ${unitPrice.toFixed(2)}${currency ? ` ${currency}` : ''} each`];
+        return done({
+          subject: { name, productId: item!.productId, placeId: item!.placeId ?? undefined },
+          places: to ? { to } : undefined,
+          summary: `Add ${count}${name}${to ? ` to ${where(to)}` : ''}, bought${bought.filter(Boolean).join('')}`,
+          problem: item!.placeId && !to ? 'PLACE_NOT_FOUND' : undefined,
+        });
+      }
       case 'movement.receive': {
         const { input } = command;
         const { name, unit } = await product(input.productId);

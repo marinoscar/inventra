@@ -14,6 +14,7 @@ import { EditItemDialog } from './EditItemDialog';
 import { useEvidenceCard } from './EvidenceCard';
 import { FindCard } from './FindCard';
 import { HistoryCard } from './HistoryCard';
+import { usePurchaseCard, usePurchases } from './PurchaseCard';
 import { Details, ItemHeader, PlaceRow, RecordState, heldLots, productRows, useRecord, type DetailRow } from './ItemPage';
 import { CONDITIONS, dateLabel, getAsset, getProduct, placeName, setAssetArchived, setProductArchived, timeLabel, type Asset, type Fact, type ProductDetail } from './itemApi';
 
@@ -45,13 +46,22 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
   const navigate = useNavigate();
   const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
   const pictures = useItemPictures({ subject: { type: 'asset', id: asset.id }, picture: asset.picture, title, canWrite, onChanged: reload, onOpenFile: openFile });
+  const bought = usePurchases({ assetId: asset.id });
   const evidence = useEvidenceCard({
     subject: { key: 'assetId', id: asset.id },
-    // A manual or receipt of the product is this thing's too.
-    also: [{ key: 'productId', id: product.id }],
+    // A manual or receipt of the product is this thing's too, and so is its purchase's.
+    also: [{ key: 'productId', id: product.id }, ...(bought.purchases ?? []).map((purchase) => ({ key: 'purchaseId' as const, id: purchase.id }))],
     canWrite: canWrite && !archivedAt,
     onChanged: reload,
     onOpen: (file) => (!isDocument(file) && file.links.some((link) => link.assetId === asset.id) ? pictures.open(file.id) : openFile(file)),
+  });
+  const purchase = usePurchaseCard({
+    subject: { assetId: asset.id },
+    counted: false,
+    canWrite: canWrite && !archivedAt,
+    targets: [{ key: 'assetId', id: asset.id, label: title, quantity: 1 }],
+    files: evidence.files,
+    state: bought,
   });
   const thing = { assetId: asset.id, name: title, from: place ? { id: place.id, name: placeName(place.path) } : null };
 
@@ -90,7 +100,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
                 { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add },
               ]
         }
-        more={archivedAt ? [] : [{ label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
+        more={archivedAt ? [] : [...purchase.menu, { label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         onRestore={() => void restore()}
@@ -113,9 +123,10 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
             </Link>
           )}
           {evidence.card}
-          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} refresh={asset} onChanged={() => void reload()} />
+          <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} purchases={bought.purchases} refresh={asset} onChanged={() => void reload()} />
         </Stack>
         <Stack spacing={3} sx={{ minWidth: 0 }}>
+          {purchase.card}
           <Details rows={[...productRows(product, product.facts), ...assetRows(asset, product.facts)]} files={evidence.files} />
           <FindCard product={product} canEdit={canWrite && !archivedAt} onSaved={() => void reload()} />
         </Stack>
@@ -123,6 +134,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
       {stock.element}
       {pictures.element}
       {evidence.element}
+      {purchase.element}
       {dialog === 'edit' && <EditItemDialog product={product} asset={asset} onSaved={() => void reload()} onClose={() => setDialog(null)} />}
       {dialog === 'archive' && (
         <ConfirmDialog

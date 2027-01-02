@@ -131,13 +131,15 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   await move(`${moved.movement.id}/undo`, {});
   await move('move', { lotId, quantity: 1, toPlaceId: room.id });
 
+  const purchase = await post<{ id: string }>('/purchases', { seller: `${mark} shop`, orderNumber: `${mark}-1`, returnDays: 30, lines: [{ lotId, unitPrice: 2.5 }] });
+
   const objectId = await upload(app, token, `${mark}-photo.png`);
   const evidence = await post<{ id: string }>('/evidence', { storageObjectId: objectId, kind: 'photo', title: `${mark} photo`, takenOn: '2026-02-03' });
   await until(
     async () => data<{ previewState: string }>(await call(app, token, 'GET', `/evidence/${evidence.id}`)).previewState === 'ready',
     'the small versions',
   );
-  for (const target of [{ productId: product.id }, { assetId: asset.assetId, field: 'serialNumber' }, { lotId }, { placeId: room.id }, { movementId: received.movement.id }]) {
+  for (const target of [{ productId: product.id }, { assetId: asset.assetId, field: 'serialNumber' }, { lotId }, { placeId: room.id }, { movementId: received.movement.id }, { purchaseId: purchase.id }]) {
     await post(`/evidence/${evidence.id}/links`, target);
   }
 

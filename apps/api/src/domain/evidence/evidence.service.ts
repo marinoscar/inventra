@@ -333,6 +333,16 @@ export class EvidenceService {
     return tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: { id: true, storageObjectId: true, mimeType: true } });
   }
 
+  /** For another context, in its transaction: the files that support these purchases. */
+  async filesForPurchases(tx: Prisma.TransactionClient, purchaseIds: readonly string[]) {
+    const links = await tx.evidenceLink.findMany({
+      where: { purchaseId: { in: [...purchaseIds] } },
+      select: { purchaseId: true, evidenceId: true, evidence: { select: { kind: true, title: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return links.map(({ purchaseId, evidenceId, evidence }) => ({ purchaseId: purchaseId!, evidenceId, ...evidence }));
+  }
+
   /**
    * For another context: which of these are files of the household, with their
    * type and picture. An id that is not there has no entry.

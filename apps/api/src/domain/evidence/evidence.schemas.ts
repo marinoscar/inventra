@@ -11,6 +11,7 @@ export const LINK_TARGETS = {
   lotId: 'Lot',
   placeId: 'Place',
   movementId: 'Movement',
+  purchaseId: 'Purchase',
 } as const;
 export type LinkTargetKey = keyof typeof LINK_TARGETS;
 export const LINK_TARGET_KEYS = Object.keys(LINK_TARGETS) as LinkTargetKey[];
@@ -21,6 +22,7 @@ const target = {
   lotId: z.uuid().optional(),
   placeId: z.uuid().optional(),
   movementId: z.uuid().optional(),
+  purchaseId: z.uuid().optional(),
 };
 const targetsGiven = (value: Partial<Record<LinkTargetKey, string>>) => LINK_TARGET_KEYS.filter((key) => value[key] !== undefined).length;
 
@@ -44,7 +46,7 @@ export const createLinkSchema = z
     region: regionSchema.optional(),
     field: z.string().trim().min(1).max(80).optional(),
   })
-  .refine((value) => targetsGiven(value) === 1, { message: 'Give exactly one of productId, assetId, lotId, placeId or movementId' });
+  .refine((value) => targetsGiven(value) === 1, { message: 'Give exactly one of productId, assetId, lotId, placeId, movementId or purchaseId' });
 
 export const pdfPreviewSchema = z.strictObject({ storageObjectId: z.uuid() });
 export const focusSchema = z.strictObject({ focus: regionSchema.nullable() });

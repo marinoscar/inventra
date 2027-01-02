@@ -11,6 +11,9 @@ const CODES = {
   ALREADY_UNDONE: { status: 409, message: 'This was already undone.' },
   UNDO_IS_FINAL: { status: 409, message: 'An undo cannot be undone. Do the action again instead.' },
   UNDO_NOT_POSSIBLE: { status: 409, message: 'Something changed since, so this cannot be undone.' },
+  PURCHASE_EXISTS: { status: 409, message: 'This order from this seller is already recorded. Add to that purchase.' },
+  PURCHASE_NEEDS_IDENTITY: { status: 400, message: 'A purchase needs at least the seller, the date or a number.' },
+  RETURN_DAYS_NEED_SELLER: { status: 400, message: 'Name the seller to say how many days it allows.' },
 } as const;
 
 export type StockErrorCode = keyof typeof CODES;
@@ -29,3 +32,4 @@ export function stockError(code: StockErrorCode, details?: Record<string, unknow
 /** Another household's record answers the same as a missing one. */
 export const lotNotFound = () => new NotFoundException('Lot not found');
 export const movementNotFound = () => new NotFoundException('Movement not found');
+export const purchaseNotFound = () => new NotFoundException('Purchase not found');

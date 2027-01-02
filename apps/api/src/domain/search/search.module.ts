@@ -46,7 +46,8 @@ import { SearchService } from './search.service';
  *
  * Status: text and attribute search (#38), meaning and pictures (#40):
  * `GET /api/search[?meaning=true]`, `POST /api/search/photo`, `.../reject`,
- * `.../rebuild`. Sellers and order numbers wait for purchases (#58, #59).
+ * `.../rebuild`. Seller, purchase date, price and order and invoice numbers are found too
+ * (#59): "from Northgate", "bought in December", "order NG-20418".
  */
 /** Without the AI slice there is no `AiService`, and search says meaning is off. */
 function aiModules() {

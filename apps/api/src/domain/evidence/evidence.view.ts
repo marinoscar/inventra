@@ -11,6 +11,7 @@ export const LINK_SELECT = {
   lotId: true,
   placeId: true,
   movementId: true,
+  purchaseId: true,
   page: true,
   region: true,
   field: true,
@@ -39,6 +40,7 @@ export interface EvidenceLinkView {
   lotId: string | null;
   placeId: string | null;
   movementId: string | null;
+  purchaseId: string | null;
   page: number | null;
   region: Region | null;
   field: string | null;

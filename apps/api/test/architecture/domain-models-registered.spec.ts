@@ -62,7 +62,7 @@ describe('domain models', () => {
   });
 
   it('name the table that was added without being registered', async () => {
-    const added = modelsIn('model Purchase {\n  id String @id\n  @@map("purchases")\n}\n');
-    expect(await problems(added)).toEqual([expect.stringContaining('purchases (Purchase): no ownership entry')]);
+    const added = modelsIn('model Reservation {\n  id String @id\n  @@map("reservations")\n}\n');
+    expect(await problems(added)).toEqual([expect.stringContaining('reservations (Reservation): no ownership entry')]);
   });
 });
