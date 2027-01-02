@@ -67,3 +67,10 @@ export async function settleSession(tx: Prisma.TransactionClient, sessionId: str
   }
   return { status, ended, found: total, userId: session.userId };
 }
+
+/** Drops every group of a capture, so it can be read afresh. Its photos are let go first. */
+export async function dropGroups(tx: Prisma.TransactionClient, sessionId: string): Promise<void> {
+  await tx.capturePhoto.updateMany({ where: { sessionId }, data: { groupId: null } });
+  await tx.proposal.updateMany({ where: { sessionId }, data: { groupId: null } });
+  await tx.captureGroup.deleteMany({ where: { sessionId } });
+}

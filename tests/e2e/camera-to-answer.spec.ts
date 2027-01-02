@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { open, signIn } from './fixtures/app';
 
 const photo = join(import.meta.dirname, 'fixtures/photos/shelf.jpg');
+const receipt = join(import.meta.dirname, 'fixtures/photos/receipt.jpg');
 
 test('from the camera to the answer', async ({ page, isMobile }) => {
   await signIn(page);
@@ -70,4 +71,16 @@ test('from the camera to the answer', async ({ page, isMobile }) => {
   await drill.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cordless drill' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'History' }).getByRole('listitem')).toContainText([/Moved back to Garage/, /Moved to Attic.*Undone/]);
+
+  // A photo of a receipt is read as one, and adds the item with its purchase.
+  await open(page, '/capture');
+  await page.locator('input[type=file][multiple]').first().setInputFiles(receipt);
+  await page.getByRole('button', { name: 'Find details' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Order from Northgate Hardware' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add 1 to inventory' }).click();
+  await expect(page.getByRole('button', { name: 'Add 1 to inventory' })).toBeHidden();
+  await open(page, '/search');
+  await page.getByLabel('Search your things').fill('mallet');
+  await page.getByLabel('Search your things').press('Enter');
+  await expect(page.getByRole('region', { name: 'Best matches' }).getByRole('link', { name: /Rubber mallet/ })).toBeVisible();
 });

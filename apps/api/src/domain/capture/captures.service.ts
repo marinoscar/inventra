@@ -16,7 +16,7 @@ import type { PartPlan } from './invoice.map';
 import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
-import { LIMITS, lockSession, settleSession } from './capture.scope';
+import { LIMITS, lockSession, settleSession, dropGroups } from './capture.scope';
 import {
   EDITABLE_FIELDS,
   type BulkInput,
@@ -148,7 +148,7 @@ export class CapturesService {
     if (purpose === 'invoice' || session.purpose === 'invoice') {
       const keepPlace = (session.invoice as { keepPlace?: boolean } | null)?.keepPlace;
       await tx.proposal.deleteMany({ where: { sessionId } });
-      await tx.captureGroup.deleteMany({ where: { sessionId } });
+      await dropGroups(tx, sessionId);
       await tx.captureSession.update({
         where: { id: sessionId },
         data: { purpose, status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId, ...(purpose === 'invoice' && !keepPlace ? { placeId: null } : {}) },

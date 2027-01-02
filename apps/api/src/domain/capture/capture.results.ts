@@ -11,7 +11,7 @@ import { partsOf, storedInvoice, type PartPlan, type PartResult, type ReadLine }
 import { recordUsage, type AiUsage } from './capture.ai';
 import { CaptureMatching } from './capture.matching';
 import { ItemLookupService } from './lookup.service';
-import { LIMITS, lockSession, settleSession, type Settled } from './capture.scope';
+import { LIMITS, lockSession, settleSession, type Settled, dropGroups } from './capture.scope';
 import { newProposalSchema, type CapturePurpose, type CaptureSubject, type NewProposal, type ParsedProposal } from './capture.schemas';
 import { mergeAcrossGroups } from './group-merge';
 import { PENDING_GROUP_STATUSES, positionOf } from './group-state';
@@ -164,7 +164,7 @@ export class CaptureResults {
       if (session.purpose !== 'items') return false;
       const photos = await tx.capturePhoto.findMany({ ...PHOTOS, where: { sessionId, isLabel: false } });
       const parts = partsOf(photos.map((photo) => ({ photoId: photo.id, pages: null })));
-      await tx.captureGroup.deleteMany({ where: { sessionId } });
+      await dropGroups(tx, sessionId);
       await tx.captureSession.update({
         where: { id: sessionId },
         data: { purpose: 'invoice', status: 'processing', finishedAt: null, ...(storedInvoice(session.invoice).keepPlace ? {} : { placeId: null }) },

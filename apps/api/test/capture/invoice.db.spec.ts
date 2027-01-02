@@ -160,3 +160,13 @@ describe('each goods line is looked up on the web', () => {
     expect(await count('Invented bench vise')).toBe(1);
   });
 });
+
+it('reads photos as a document when the first look says so, and as things again when asked', async () => {
+  const photo = await keep(w, w.home, await picture(500, 400));
+  const { id } = await made<Capture>(w, w.home, '/captures', { evidenceIds: [photo.id] });
+  expect(await w.app.get(CaptureResults, { strict: false }).readAsDocument(w.households.orgIds[0], id)).toBe(true);
+  expect((await get<Capture>(w, w.home, `/captures/${id}`)).purpose).toBe('invoice');
+  await system(w).runAsSystem('migration-tooling', (tx) => tx.captureSession.update({ where: { id }, data: { status: 'failed' } }));
+  const back = await call(w, w.home, 'PATCH', `/captures/${id}`, { purpose: 'items' });
+  expect([back.statusCode, back.statusCode === 200 ? '' : back.body]).toEqual([200, '']);
+});
