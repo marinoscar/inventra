@@ -25,6 +25,8 @@ export function useSelection(all: Proposal[], open: Proposal[], addable: Proposa
   const ids = allIds.join();
   const look = useCallback(() => setSeen((now) => now ?? new Set(ids.split(',').filter(Boolean))), [ids]);
   const takeNew = () => setSeen((now) => new Set([...(now ?? []), ...allIds]));
+  /** These are not news to the person: they made them. */
+  const see = (made: readonly string[]) => setSeen((now) => now && new Set([...now, ...made]));
   const tick = useCallback((id: string, checked: boolean) => {
     setUnticked((old) => {
       const next = new Set(old);
@@ -42,7 +44,7 @@ export function useSelection(all: Proposal[], open: Proposal[], addable: Proposa
   /** Nothing: a thing with a question stays unticked once answered, too. */
   const tickNone = () => setUnticked(new Set(openIds));
 
-  return { selected, setSelected, photoId, setPhotoId, moving, setMoving, ticked, fresh, look, takeNew, tick, tickAll, tickNone };
+  return { selected, setSelected, photoId, setPhotoId, moving, setMoving, ticked, fresh, look, takeNew, see, tick, tickAll, tickNone };
 }
 
 export type Selection = ReturnType<typeof useSelection>;

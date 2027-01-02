@@ -23,7 +23,7 @@ import {
   type Proposal,
   type ProposalPatch,
 } from '../api';
-import { count, isArchived, isOpen } from '../display';
+import { count, isArchived, isOpen, isWorking } from '../display';
 import { patchOf } from '../draft';
 import { rememberPlace } from '../usePlaces';
 import type { WhereValue } from '../WhereField';
@@ -50,7 +50,7 @@ export function useCommands({
 }) {
   const { api } = usePlatformHost();
   const id = capture.id;
-  const { setSelected, setPhotoId, setMoving } = selection;
+  const { setSelected, setPhotoId, setMoving, see } = selection;
   const { draftFor, dirty, answering, drop, forget, setOpenId, startEditing } = drafts;
 
   const [failure, setFailure] = useState<string | null>(null);
@@ -184,6 +184,14 @@ export function useCommands({
     saving(null);
   };
 
+  /**
+   * What the person's own change made, such as a second item of two, is ticked
+   * like the rest. While photos are still read it may as well be news, and is offered.
+   */
+  const own = (after: Capture) => {
+    if (!isWorking(after)) see(after.proposals.filter((each) => !capture.proposals.some((before) => before.id === each.id)).map((each) => each.id));
+  };
+
   /** Answers the question. The capture after it: the same thing may ask its next one. */
   const answer = async (proposal: Proposal, optionId: string) => {
     const choice = proposal.question?.kind === 'choice';
@@ -194,6 +202,7 @@ export function useCommands({
     };
     const after = await run(work, [proposal.id]);
     if (after) {
+      own(after);
       const asks = after.proposals.some((each) => each.id === proposal.id && each.question);
       setNotice(choice && !asks ? `${proposal.name} is ready to add.` : 'Answered.');
     }
@@ -205,7 +214,9 @@ export function useCommands({
       await saveDrafts(() => undefined);
       return movePhoto(api, id, photo, input);
     };
-    if (await run(work, open.map((each) => each.id))) {
+    const after = await run(work, open.map((each) => each.id));
+    if (after) {
+      own(after);
       setMoving(null);
       setSelected(null);
       setPhotoId(null);

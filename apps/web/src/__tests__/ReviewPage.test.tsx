@@ -632,4 +632,17 @@ describe('ReviewPage with many things', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'You can leave now' })).toBeInTheDocument();
   });
+
+  it('ticks the second of two that the person made, when nothing is still read', async () => {
+    const asked = large();
+    asked.proposals[0] = { ...asked.proposals[0]!, status: 'needs_answer', question: { kind: 'same_thing', text: 'One set or two?', detail: null, options: [{ id: 'two', label: 'Two sets' }] } };
+    const split = large();
+    split.proposals = [...split.proposals, proposal('n1', 10, 'Second set')];
+    renderPage(asked, { 'PATCH /proposals/r1': split });
+    await many();
+    fireEvent.click(row(/Drill bit set/));
+    fireEvent.click(await screen.findByRole('button', { name: 'Two sets' }));
+    expect(await screen.findByRole('checkbox', { name: 'Add Second set' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /new, select them/ })).not.toBeInTheDocument();
+  });
 });
