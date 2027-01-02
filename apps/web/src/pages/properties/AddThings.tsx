@@ -22,7 +22,7 @@ import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 
-import { MAX_PHOTOS } from '../capture/CapturePage';
+import { MAX_PHOTOS } from '@app/shared';
 
 export interface AddTarget {
   id: string;
