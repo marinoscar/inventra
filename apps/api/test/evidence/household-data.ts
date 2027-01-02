@@ -146,6 +146,12 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   const capture = await post<{ id: string; photos: Array<{ id: string }> }>('/captures', { evidenceIds: [evidence.id], placeId: room.id });
   const statusOf = async () => data<{ status: string }>(await call(app, token, 'GET', `/captures/${capture.id}`)).status;
   await until(async () => (await statusOf()) !== 'processing', 'the capture');
+  // A vector, as the embedding job would have made it.
+  await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
+    const entry = await tx.searchEntry.findFirstOrThrow({ where: { productId: product.id } });
+    const vector = { part: 'what', model: 'invented-model', dimensions: 1, contentHash: 'x', vector: new Uint8Array(4) };
+    await tx.searchVector.create({ data: { orgId: entry.orgId, entryId: entry.id, ...vector } });
+  });
   const { orgId } = await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
     await tx.captureSession.update({ where: { id: capture.id }, data: { status: 'processing' } });
     await tx.captureGroup.updateMany({ where: { sessionId: capture.id }, data: { status: 'waiting' } });

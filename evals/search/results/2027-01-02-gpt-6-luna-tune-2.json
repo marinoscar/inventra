@@ -1,0 +1,1008 @@
+{
+ "provider": "openai",
+ "model": "gpt-6-luna",
+ "split": "tune",
+ "createdAt": "2027-01-02T08:58:50.116Z",
+ "costUsd": 0.014946259999999998,
+ "prices": {
+  "input": 0.1,
+  "output": 0.5,
+  "embed": 0.02
+ },
+ "summary": {
+  "kinds": {
+   "name": {
+    "n": 7,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 0.37
+   },
+   "use": {
+    "n": 14,
+    "first": 92.9,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 1.44
+   },
+   "looks": {
+    "n": 10,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 1.27
+   },
+   "alias": {
+    "n": 7,
+    "first": 85.7,
+    "top3": 85.7,
+    "violations": 0,
+    "seconds": 0.36
+   },
+   "facts": {
+    "n": 7,
+    "first": 85.7,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 1.18
+   },
+   "absent": {
+    "n": 4,
+    "first": null,
+    "top3": null,
+    "violations": 0,
+    "seconds": 0.37
+   },
+   "photo": {
+    "n": 14,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 6.53
+   },
+   "photo-other": {
+    "n": 7,
+    "first": null,
+    "top3": null,
+    "violations": 0,
+    "seconds": 5.11
+   }
+  },
+  "words": {
+   "n": 49,
+   "first": 93.3,
+   "top3": 97.8,
+   "violations": 0,
+   "seconds": 0.97
+  },
+  "pictures": {
+   "n": 21,
+   "first": 100,
+   "top3": 100,
+   "violations": 0,
+   "seconds": 6.06
+  },
+  "violations": 0
+ },
+ "cases": [
+  {
+   "id": "name-01",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hammer-claw",
+    "drill-yellow",
+    "drill-blue"
+   ],
+   "seconds": 0.44,
+   "q": "clw hammer"
+  },
+  {
+   "id": "name-02",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "stud-finder",
+    "thermometer",
+    "funnel"
+   ],
+   "seconds": 0.36,
+   "q": "stud fidner"
+  },
+  {
+   "id": "name-04",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "dehumidifier",
+    "humidifier",
+    "purifier"
+   ],
+   "seconds": 0.37,
+   "q": "dehumidifer"
+  },
+  {
+   "id": "name-05",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "colander",
+    "drill-yellow",
+    "tape-black"
+   ],
+   "seconds": 0.38,
+   "q": "colandar"
+  },
+  {
+   "id": "name-07",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "extension-cord",
+    "lightning",
+    "zip-ties"
+   ],
+   "seconds": 0.38,
+   "q": "extention cord"
+  },
+  {
+   "id": "name-08",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "binoculars",
+    "mouse",
+    "keyboard"
+   ],
+   "seconds": 0.32,
+   "q": "binoculers"
+  },
+  {
+   "id": "name-10",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-green",
+    "drill-blue",
+    "drill-yellow"
+   ],
+   "seconds": 0.36,
+   "q": "cordles drill"
+  },
+  {
+   "id": "use-01",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "nails-picture",
+    "anchors-toggle",
+    "hangers"
+   ],
+   "seconds": 1.16,
+   "q": "something to hang pictures with"
+  },
+  {
+   "id": "use-02",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "shelf-brackets",
+    "level-yellow",
+    "level-blue"
+   ],
+   "seconds": 2.02,
+   "q": "thing to fix a shelf to the wall"
+  },
+  {
+   "id": "use-04",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "steamer",
+    "iron",
+    "ironing-board"
+   ],
+   "seconds": 1.14,
+   "q": "get wrinkles out of a shirt"
+  },
+  {
+   "id": "use-05",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "flashlight",
+    "radio",
+    "extension-cord"
+   ],
+   "seconds": 1.19,
+   "q": "something for when the power goes out"
+  },
+  {
+   "id": "use-07",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tire-inflator",
+    "bike-pump",
+    "motor-oil"
+   ],
+   "seconds": 1.46,
+   "q": "pump up a flat car tyre"
+  },
+  {
+   "id": "use-08",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "caulk-gun",
+    "rope",
+    "staple-gun"
+   ],
+   "seconds": 2.62,
+   "q": "thing to seal around the bathtub"
+  },
+  {
+   "id": "use-10",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "blender",
+    "stick-blender",
+    "bowl-teal"
+   ],
+   "seconds": 0.4,
+   "q": "make smoothies"
+  },
+  {
+   "id": "use-11",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "cooler",
+    "lunch-box",
+    "thermos"
+   ],
+   "seconds": 3.12,
+   "q": "keep my lunch cold at a picnic"
+  },
+  {
+   "id": "use-13",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "masks-dust",
+    "shop-vac",
+    "goggles"
+   ],
+   "seconds": 1.75,
+   "q": "stop breathing dust when sanding"
+  },
+  {
+   "id": "use-14",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "top3",
+   "rank": 3,
+   "shown": [
+    "batt-charger",
+    "batt-c",
+    "jumper-cables"
+   ],
+   "seconds": 1.1,
+   "q": "my car battery is dead"
+  },
+  {
+   "id": "use-16",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drain-snake",
+    "lint-roller",
+    "hair-dryer"
+   ],
+   "seconds": 1.23,
+   "q": "something to get hair out of the sink drain"
+  },
+  {
+   "id": "use-17",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "ladder-extension",
+    "ladder-step",
+    "leaf-blower"
+   ],
+   "seconds": 0.37,
+   "q": "reach the gutters"
+  },
+  {
+   "id": "use-19",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "coffee-grinder",
+    "coffee-maker",
+    "kettle-steel"
+   ],
+   "seconds": 1.25,
+   "q": "grind beans for my coffee"
+  },
+  {
+   "id": "use-20",
+   "kind": "use",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "felt-pads",
+    "sandpaper",
+    "mop"
+   ],
+   "seconds": 1.28,
+   "q": "protect the wood floor from scratches"
+  },
+  {
+   "id": "looks-01",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-yellow",
+    "drill-green",
+    "glue-gun"
+   ],
+   "seconds": 1.77,
+   "q": "the yellow thing with a trigger"
+  },
+  {
+   "id": "looks-02",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "kettle-red",
+    "mug-red",
+    "coffee-maker"
+   ],
+   "seconds": 1.44,
+   "q": "red jug with a black handle"
+  },
+  {
+   "id": "looks-04",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "vacuum-robot",
+    "leaf-blower",
+    "suitcase-big"
+   ],
+   "seconds": 2.02,
+   "q": "the black disc that drives around the floor"
+  },
+  {
+   "id": "looks-05",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "grater",
+    "heater",
+    "screwdriver-yellow"
+   ],
+   "seconds": 1.87,
+   "q": "steel tower full of small holes"
+  },
+  {
+   "id": "looks-07",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "router",
+    "heater",
+    "toaster-steel"
+   ],
+   "seconds": 1.17,
+   "q": "flat black box with antennas"
+  },
+  {
+   "id": "looks-08",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "first-aid",
+    "kettle-red",
+    "headphones-white"
+   ],
+   "seconds": 1.01,
+   "q": "red bag with a white cross"
+  },
+  {
+   "id": "looks-10",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "slow-cooker",
+    "toaster-steel",
+    "mug-blue"
+   ],
+   "seconds": 1.12,
+   "q": "oval silver pot with a glass lid"
+  },
+  {
+   "id": "looks-11",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "spray-glass",
+    "spray-kitchen",
+    "spray-plant"
+   ],
+   "seconds": 0.37,
+   "q": "blue spray bottle"
+  },
+  {
+   "id": "looks-13",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "glue-gun",
+    "hair-dryer",
+    "drill-yellow"
+   ],
+   "seconds": 1.59,
+   "q": "black pistol thing with an orange nozzle"
+  },
+  {
+   "id": "looks-14",
+   "kind": "looks",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "side-table",
+    "bookshelf",
+    "coffee-table"
+   ],
+   "seconds": 0.33,
+   "q": "small wooden table"
+  },
+  {
+   "id": "alias-01",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "wrench-adjustable",
+    "hex-keys",
+    "screwdriver-yellow"
+   ],
+   "seconds": 0.35,
+   "q": "spanner"
+  },
+  {
+   "id": "alias-02",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "missing",
+   "rank": 6,
+   "shown": [
+    "screwdriver-yellow",
+    "screwdriver-green",
+    "screwdriver-blue"
+   ],
+   "seconds": 0.37,
+   "q": "power screwdriver"
+  },
+  {
+   "id": "alias-04",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "sofa",
+    "side-table",
+    "coffee-table"
+   ],
+   "seconds": 0.35,
+   "q": "couch"
+  },
+  {
+   "id": "alias-05",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "vacuum-upright",
+    "filter-vac",
+    "vacuum-robot"
+   ],
+   "seconds": 0.35,
+   "q": "hoover"
+  },
+  {
+   "id": "alias-07",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "backpack",
+    "bungees",
+    "suitcase-carry"
+   ],
+   "seconds": 0.38,
+   "q": "rucksack"
+  },
+  {
+   "id": "alias-08",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "trimmer",
+    "mower",
+    "rake"
+   ],
+   "seconds": 0.37,
+   "q": "weed eater"
+  },
+  {
+   "id": "alias-10",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hex-keys",
+    "batt-coin",
+    "keyboard"
+   ],
+   "seconds": 0.33,
+   "q": "allen key"
+  },
+  {
+   "id": "facts-01",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hex-keys",
+    "stud-finder",
+    "book-garden"
+   ],
+   "seconds": 1.28,
+   "q": "what I bought in December 2026 for the garage"
+  },
+  {
+   "id": "facts-02",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "batt-aa-re",
+    "baking-sheet",
+    "whisk"
+   ],
+   "seconds": 1.78,
+   "q": "bought in December 2026"
+  },
+  {
+   "id": "facts-04",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "toilet-paper",
+    "trash-bags",
+    "litter"
+   ],
+   "seconds": 1.2,
+   "q": "things in the laundry room"
+  },
+  {
+   "id": "facts-05",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "zip-ties",
+    "nails-common",
+    "nails-finish"
+   ],
+   "seconds": 0.35,
+   "q": "more than 50"
+  },
+  {
+   "id": "facts-07",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "paint-white",
+    "paint-green",
+    "paint-blue"
+   ],
+   "seconds": 1.17,
+   "q": "paint in the basement"
+  },
+  {
+   "id": "facts-08",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mug-green",
+    "mug-blue",
+    "mug-cream"
+   ],
+   "seconds": 1.36,
+   "q": "mug in the kitchen"
+  },
+  {
+   "id": "facts-10",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "top3",
+   "rank": 2,
+   "shown": [
+    "chair-office",
+    "chair-white",
+    "desk"
+   ],
+   "seconds": 1.11,
+   "q": "chairs, less than 3"
+  },
+  {
+   "id": "absent-01",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.36,
+   "q": "telescope"
+  },
+  {
+   "id": "absent-02",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.34,
+   "q": "chainsaw"
+  },
+  {
+   "id": "absent-04",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.38,
+   "q": "surfboard"
+  },
+  {
+   "id": "absent-05",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.41,
+   "q": "violin"
+  },
+  {
+   "id": "photo-01",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hammer-claw"
+   ],
+   "seconds": 5.38,
+   "seen": "Claw hammer"
+  },
+  {
+   "id": "photo-02",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-green",
+    "drill-yellow",
+    "drill-blue"
+   ],
+   "seconds": 5.66,
+   "seen": "Cordless drill"
+  },
+  {
+   "id": "photo-04",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "screwdriver-blue",
+    "screwdriver-green",
+    "screwdriver-red"
+   ],
+   "seconds": 7.63,
+   "seen": "Screwdriver"
+  },
+  {
+   "id": "photo-05",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "wrench-adjustable"
+   ],
+   "seconds": 7.6,
+   "seen": "Wrench"
+  },
+  {
+   "id": "photo-07",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "level-blue",
+    "level-yellow"
+   ],
+   "seconds": 5.33,
+   "seen": "spirit level"
+  },
+  {
+   "id": "photo-08",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "saw-hand",
+    "knife-bread"
+   ],
+   "seconds": 6.1,
+   "seen": "hand saw"
+  },
+  {
+   "id": "photo-10",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "iron",
+    "steamer",
+    "ironing-board"
+   ],
+   "seconds": 10.73,
+   "seen": "Clothes iron"
+  },
+  {
+   "id": "photo-11",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mug-green",
+    "mug-blue",
+    "mug-cream"
+   ],
+   "seconds": 7.71,
+   "seen": "green mug"
+  },
+  {
+   "id": "photo-13",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "paint-green",
+    "paint-red",
+    "paint-blue"
+   ],
+   "seconds": 5.54,
+   "seen": "Sage exterior paint can"
+  },
+  {
+   "id": "photo-14",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "detergent",
+    "spray-kitchen",
+    "spray-glass"
+   ],
+   "seconds": 5.57,
+   "seen": "Blue detergent bottle"
+  },
+  {
+   "id": "photo-16",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "lamp-teal",
+    "lamp-cream",
+    "lamp-black"
+   ],
+   "seconds": 5.76,
+   "seen": "Table lamp"
+  },
+  {
+   "id": "photo-17",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "bulb-gu10",
+    "bulb-e26-9",
+    "bulb-e26-15"
+   ],
+   "seconds": 6.43,
+   "seen": "GU10 LED spotlight bulb box"
+  },
+  {
+   "id": "photo-19",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "chair-white",
+    "chair-wood",
+    "chair-office"
+   ],
+   "seconds": 6.23,
+   "seen": "White ladder-back chair"
+  },
+  {
+   "id": "photo-20",
+   "kind": "photo",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tape-painter",
+    "tape-packing",
+    "tape-electrical"
+   ],
+   "seconds": 5.81,
+   "seen": "Blue tape roll"
+  },
+  {
+   "id": "photo-other-01",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 4.93,
+   "seen": "Pink electric kettle"
+  },
+  {
+   "id": "photo-other-02",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 5.03,
+   "seen": "Purple mug"
+  },
+  {
+   "id": "photo-other-04",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 5.67,
+   "seen": "Green chair"
+  },
+  {
+   "id": "photo-other-05",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 5.01,
+   "seen": "Table lamp"
+  },
+  {
+   "id": "photo-other-07",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 5.47,
+   "seen": "Wooden stool"
+  },
+  {
+   "id": "photo-other-08",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 4.74,
+   "seen": "Potted houseplant"
+  },
+  {
+   "id": "photo-other-10",
+   "kind": "photo-other",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 4.89,
+   "seen": "Plastic basket"
+  }
+ ]
+}

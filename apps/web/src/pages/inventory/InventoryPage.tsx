@@ -187,6 +187,7 @@ function FilterChip({ label, selected, onClick }: { label: string; selected: boo
 
 /** The search box. Typing reaches the address after a pause; Back puts the old words back. */
 function Search({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+  const navigate = useNavigate();
   const [text, setText] = useState(value);
   const sent = useRef(value);
   useEffect(() => {
@@ -205,9 +206,13 @@ function Search({ value, onSearch }: { value: string; onSearch: (q: string) => v
   return (
     <TextField
       type="search"
-      label="Search by name"
+      label="Search"
       value={text}
       onChange={(event) => setText(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && text.trim()) navigate(`/search?${new URLSearchParams({ q: text.trim() })}`);
+      }}
+      helperText="Names, traits, codes and places. Press Enter for best matches."
       fullWidth
       slotProps={{
         htmlInput: { maxLength: 200 },

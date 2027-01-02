@@ -105,6 +105,7 @@ npm run test:db --workspace=api   # against a migrated, seeded PostgreSQL
 | [docs/branding/](docs/branding/README.md) | Logo files, colours, type and voice |
 | [docs/runbooks/deploy.md](docs/runbooks/deploy.md) | The first deployment, step by step |
 | [docs/runbooks/software-update.md](docs/runbooks/software-update.md) | Updating from the web app, terminal or API |
+| [docs/runbooks/search.md](docs/runbooks/search.md) | Search: the pg_trgm extension and rebuilding the index |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | Adding a feature, platform slices and upgrades |
 | [docs/adr/](docs/adr/README.md) | Decisions and their reasons |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents |

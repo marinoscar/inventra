@@ -1,7 +1,7 @@
 import { APP_NAME } from '@app/shared';
 import { Box, CircularProgress } from '@mui/material';
 import { Fragment, Suspense, type ComponentType } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { DoctorPage } from '@marinoscar/platform-web/doctor/ui';
 import {
   AuthProvider,
@@ -48,6 +48,8 @@ import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ItemPage } from './pages/inventory/ItemPage';
+import { SearchPage } from './pages/search/SearchPage';
+import { TopSearch } from './pages/search/SearchField';
 import { CapturePage } from './pages/capture/CapturePage';
 import { ReviewPage } from './pages/capture/ReviewPage';
 import { ReviewListPage } from './pages/review/ReviewListPage';
@@ -109,6 +111,10 @@ function OAuthServerStatus({ children }: { children: ReactNode }) {
   return <OAuthServerStatusProvider api={oauthApi}>{children}</OAuthServerStatusProvider>;
 }
 
+function OldSearch() {
+  return <Navigate to={{ pathname: '/search', search: useLocation().search }} replace />;
+}
+
 /** Renders each component of a shell slot (banners, overlays, top-bar actions). */
 function Slot({ components }: { components: readonly ComponentType[] }) {
   return (
@@ -130,7 +136,12 @@ function AppShell() {
         <ShellAppBar
           navigation={NAVIGATION}
           brand={<BrandLockup />}
-          actions={<Slot components={sliceAppBarActions} />}
+          actions={
+            <>
+              <TopSearch />
+              <Slot components={sliceAppBarActions} />
+            </>
+          }
           userMenu={
             <ShellUserMenu
               navigation={NAVIGATION}
@@ -190,6 +201,9 @@ export function AppRoutes() {
         <Route element={shell}>
           <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
+          <Route path="search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
+          {/* The address it had at first: kept for links already shared. */}
+          <Route path="inventory/search" element={<OldSearch />} />
           <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
           <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
           <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />

@@ -1,0 +1,487 @@
+{
+ "provider": "openai",
+ "model": "gpt-6-luna",
+ "split": "held",
+ "createdAt": "2027-01-02T09:00:31.373Z",
+ "costUsd": 0.006040899999999999,
+ "prices": {
+  "input": 0.1,
+  "output": 0.5,
+  "embed": 0.02
+ },
+ "summary": {
+  "kinds": {
+   "name": {
+    "n": 3,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 0.36
+   },
+   "use": {
+    "n": 6,
+    "first": 83.3,
+    "top3": 83.3,
+    "violations": 0,
+    "seconds": 1.21
+   },
+   "looks": {
+    "n": 5,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 1.21
+   },
+   "alias": {
+    "n": 3,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 0.35
+   },
+   "facts": {
+    "n": 3,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 1.51
+   },
+   "absent": {
+    "n": 1,
+    "first": null,
+    "top3": null,
+    "violations": 0,
+    "seconds": 0.32
+   },
+   "photo": {
+    "n": 6,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 5.65
+   },
+   "photo-other": {
+    "n": 3,
+    "first": null,
+    "top3": null,
+    "violations": 0,
+    "seconds": 5.75
+   }
+  },
+  "words": {
+   "n": 21,
+   "first": 95,
+   "top3": 95,
+   "violations": 0,
+   "seconds": 0.97
+  },
+  "pictures": {
+   "n": 9,
+   "first": 100,
+   "top3": 100,
+   "violations": 0,
+   "seconds": 5.69
+  },
+  "violations": 0
+ },
+ "cases": [
+  {
+   "id": "name-03",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mouse",
+    "ethernet",
+    "router"
+   ],
+   "seconds": 0.37,
+   "q": "wireles mouse"
+  },
+  {
+   "id": "name-06",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "bulb-e26-15",
+    "bulb-smart",
+    "bulb-e26-9"
+   ],
+   "seconds": 0.34,
+   "q": "e26 blub"
+  },
+  {
+   "id": "name-09",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "filter-16204",
+    "filter-20201",
+    "filter-16251"
+   ],
+   "seconds": 0.36,
+   "q": "furnance filter"
+  },
+  {
+   "id": "use-03",
+   "kind": "use",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "plunger",
+    "drain-snake",
+    "shovel"
+   ],
+   "seconds": 1.18,
+   "q": "I need to unclog the toilet"
+  },
+  {
+   "id": "use-06",
+   "kind": "use",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "multimeter",
+    "screwdriver-black",
+    "pliers-nose"
+   ],
+   "seconds": 1.37,
+   "q": "how do I check if a wire is live"
+  },
+  {
+   "id": "use-09",
+   "kind": "use",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "shop-vac",
+    "masks-dust",
+    "broom"
+   ],
+   "seconds": 0.3,
+   "q": "clean up sawdust"
+  },
+  {
+   "id": "use-12",
+   "kind": "use",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "colander",
+    "pot-stock",
+    "paper-towels"
+   ],
+   "seconds": 1.06,
+   "q": "drain the water off spaghetti"
+  },
+  {
+   "id": "use-15",
+   "kind": "use",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "corkscrew",
+    "wine-glasses",
+    "side-table"
+   ],
+   "seconds": 2.14,
+   "q": "open a bottle of wine"
+  },
+  {
+   "id": "use-18",
+   "kind": "use",
+   "split": "held",
+   "outcome": "missing",
+   "rank": 10,
+   "shown": [
+    "humidifier",
+    "drying-rack",
+    "hair-dryer"
+   ],
+   "seconds": 1.23,
+   "q": "dry the air in the damp cellar"
+  },
+  {
+   "id": "looks-03",
+   "kind": "looks",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "level-yellow",
+    "level-blue",
+    "tire-inflator"
+   ],
+   "seconds": 1.47,
+   "q": "long yellow bar with little bubbles"
+  },
+  {
+   "id": "looks-06",
+   "kind": "looks",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tape-duct",
+    "tape-electrical",
+    "tape-packing"
+   ],
+   "seconds": 1.08,
+   "q": "thick silver grey roll"
+  },
+  {
+   "id": "looks-09",
+   "kind": "looks",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "shop-vac",
+    "tape-painter",
+    "suitcase-big"
+   ],
+   "seconds": 1.03,
+   "q": "fat red drum on wheels"
+  },
+  {
+   "id": "looks-12",
+   "kind": "looks",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hex-keys",
+    "clamps-bar",
+    "wood-glue"
+   ],
+   "seconds": 1.45,
+   "q": "bundle of little L shaped metal sticks"
+  },
+  {
+   "id": "looks-15",
+   "kind": "looks",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "suitcase-big",
+    "suitcase-carry",
+    "bungees"
+   ],
+   "seconds": 1.03,
+   "q": "navy suitcase with four wheels"
+  },
+  {
+   "id": "alias-03",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "flashlight",
+    "matches",
+    "headlamp"
+   ],
+   "seconds": 0.39,
+   "q": "torch"
+  },
+  {
+   "id": "alias-06",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "pan-cast",
+    "pan-fry",
+    "camp-stove"
+   ],
+   "seconds": 0.35,
+   "q": "skillet"
+  },
+  {
+   "id": "alias-09",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "flash-drive",
+    "drive",
+    "leaf-blower"
+   ],
+   "seconds": 0.32,
+   "q": "thumb drive"
+  },
+  {
+   "id": "facts-03",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mug-yellow",
+    "tumblers",
+    "cake-pan"
+   ],
+   "seconds": 2.17,
+   "q": "bought in March 2026 in the kitchen"
+  },
+  {
+   "id": "facts-06",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "batt-aa",
+    "batt-aaa",
+    "toilet-paper"
+   ],
+   "seconds": 1.18,
+   "q": "batteries, more than 10"
+  },
+  {
+   "id": "facts-09",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tape-packing",
+    "keyboard",
+    "stapler"
+   ],
+   "seconds": 1.18,
+   "q": "tape in the office"
+  },
+  {
+   "id": "absent-03",
+   "kind": "absent",
+   "split": "held",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.32,
+   "q": "baby stroller"
+  },
+  {
+   "id": "photo-03",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-yellow",
+    "drill-green",
+    "drill-blue"
+   ],
+   "seconds": 6.7,
+   "seen": "Cordless drill"
+  },
+  {
+   "id": "photo-06",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tape-red",
+    "tape-black",
+    "tape-yellow"
+   ],
+   "seconds": 5.67,
+   "seen": "Tape measure"
+  },
+  {
+   "id": "photo-09",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "kettle-red",
+    "kettle-steel"
+   ],
+   "seconds": 5.49,
+   "seen": "Red electric kettle"
+  },
+  {
+   "id": "photo-12",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "headphones-black",
+    "headphones-white",
+    "earbuds"
+   ],
+   "seconds": 4.6,
+   "seen": "Black headphones"
+  },
+  {
+   "id": "photo-15",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "toaster-red",
+    "toaster-steel"
+   ],
+   "seconds": 5.34,
+   "seen": "Red toaster"
+  },
+  {
+   "id": "photo-18",
+   "kind": "photo",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "filter-20201",
+    "filter-16204",
+    "filter-16251"
+   ],
+   "seconds": 6.12,
+   "seen": "20 x 20 x 1 inch air filter"
+  },
+  {
+   "id": "photo-other-03",
+   "kind": "photo-other",
+   "split": "held",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 7.5,
+   "seen": "Cordless screwdriver"
+  },
+  {
+   "id": "photo-other-06",
+   "kind": "photo-other",
+   "split": "held",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 4.75,
+   "seen": "Blue umbrella"
+  },
+  {
+   "id": "photo-other-09",
+   "kind": "photo-other",
+   "split": "held",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 5,
+   "seen": "Basketball"
+  }
+ ]
+}

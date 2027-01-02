@@ -145,6 +145,15 @@ describe('InventoryPage', () => {
     expect(await screen.findByText('Garage, and some with no place')).toBeInTheDocument();
   });
 
+  it('opens the full search with the words on Enter', async () => {
+    renderPage();
+    const box = await screen.findByRole('searchbox');
+    fireEvent.change(box, { target: { value: 'e26 blub' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+
+    expect(address()).toBe('/search?q=e26+blub');
+  });
+
   it('shows the count, the chips and each thing with where it is and how much', async () => {
     renderPage();
 
@@ -196,7 +205,7 @@ describe('InventoryPage', () => {
 
     await screen.findByRole('link', { name: 'AA batteries' });
     expect(asked()).toEqual([query]);
-    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('drill');
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('drill');
     expect(chip('Assets')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(chip('Hillside house')).toHaveAttribute('aria-pressed', 'true'));
     expect(chip('Everything')).toHaveAttribute('aria-pressed', 'false');

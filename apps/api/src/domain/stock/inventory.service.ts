@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
+import { TextMatchRegistry } from '../text-match';
 import { PlacesService } from '../places/places.service';
 import type { ListInventoryQuery } from './inventory.schemas';
 
@@ -32,7 +33,7 @@ export interface InventoryRow {
   lastConfirmedAt: Date | null;
 }
 
-interface Found {
+export interface Found {
   total: number;
   product_id: string | null;
   asset_id: string | null;
@@ -67,51 +68,13 @@ function orderBy(sort: ListInventoryQuery['sort']): Prisma.Sql {
 /** `%` and `_` in what a person typed are letters, not wildcards. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
-const daysFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-
 /**
- * The household's things as one list: a row per product's stock and a row per
- * asset. A product with neither lots nor assets is a stock row of 0, so that it
- * can still be found.
+ * `WITH held AS (...), things AS (...)`: a row per product's stock and per
+ * asset, also for search, which joins its index to it. `inside` are the places
+ * `in_places` answers for.
  */
-@Injectable()
-export class InventoryService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly places: PlacesService,
-  ) {}
-
-  list(principal: Principal, query: ListInventoryQuery) {
-    const { page, pageSize, propertyId, placeId } = query;
-    return inHousehold(this.prisma, principal, async (tx, orgId) => {
-      const within = propertyId || placeId ? await this.places.within(tx, { propertyId, placeId }) : null;
-      const found = await this.find(tx, orgId, query, within);
-      const total = found[0]?.total ?? 0;
-      const items = await this.rows(
-        tx,
-        found.filter((row): row is Found & { product_id: string } => row.product_id !== null),
-      );
-      return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
-    });
-  }
-
-  /**
-   * One statement: groups lots by product, adds the assets, filters, counts and
-   * cuts the page. An empty page still returns one row, holding the count.
-   */
-  private find(tx: Prisma.TransactionClient, orgId: string, query: ListInventoryQuery, within: string[] | null): Promise<Found[]> {
-    const { kind, category, noPlace, low, expiringWithinDays, archived, q, sort, page, pageSize } = query;
-    const inside = within ?? [];
-    const filters = [Prisma.sql`archived = ${archived}`];
-    if (kind) filters.push(Prisma.sql`kind = ${kind}`);
-    if (category) filters.push(Prisma.sql`category_id = ${category}`);
-    if (within) filters.push(Prisma.sql`in_places`);
-    if (noPlace) filters.push(Prisma.sql`unplaced`);
-    if (low) filters.push(Prisma.sql`low`);
-    if (expiringWithinDays !== undefined) filters.push(Prisma.sql`next_expiry <= ${daysFromToday(expiringWithinDays)}::date`);
-    if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)})`);
-
-    return tx.$queryRaw<Found[]>`
+export function thingsCte(orgId: string, inside: string[]): Prisma.Sql {
+  return Prisma.sql`
       WITH held AS (
         SELECT product_id,
                sum(quantity) AS quantity,
@@ -147,7 +110,58 @@ export class InventoryService {
         FROM assets a
         JOIN products p ON p.org_id = a.org_id AND p.id = a.product_id
         WHERE a.org_id = ${orgId}::uuid
-      ),
+      )`;
+}
+
+const daysFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The household's things as one list: a row per product's stock and a row per
+ * asset. A product with neither lots nor assets is a stock row of 0, so that it
+ * can still be found.
+ */
+@Injectable()
+export class InventoryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly places: PlacesService,
+    private readonly matches: TextMatchRegistry,
+  ) {}
+
+  async list(principal: Principal, query: ListInventoryQuery) {
+    const { page, pageSize, propertyId, placeId, q, archived } = query;
+    // Words also find by trait, code, place and with a typing mistake, as search does.
+    const matched = q ? await this.matches.matching(principal, q, archived) : [];
+    return inHousehold(this.prisma, principal, async (tx, orgId) => {
+      const within = propertyId || placeId ? await this.places.within(tx, { propertyId, placeId }) : null;
+      const found = await this.find(tx, orgId, query, within, matched);
+      const total = found[0]?.total ?? 0;
+      const items = await this.rows(
+        tx,
+        found.filter((row): row is Found & { product_id: string } => row.product_id !== null),
+      );
+      return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
+    });
+  }
+
+  /**
+   * One statement: groups lots by product, adds the assets, filters, counts and
+   * cuts the page. An empty page still returns one row, holding the count.
+   */
+  private find(tx: Prisma.TransactionClient, orgId: string, query: ListInventoryQuery, within: string[] | null, matched: string[]): Promise<Found[]> {
+    const { kind, category, noPlace, low, expiringWithinDays, archived, q, sort, page, pageSize } = query;
+    const inside = within ?? [];
+    const filters = [Prisma.sql`archived = ${archived}`];
+    if (kind) filters.push(Prisma.sql`kind = ${kind}`);
+    if (category) filters.push(Prisma.sql`category_id = ${category}`);
+    if (within) filters.push(Prisma.sql`in_places`);
+    if (noPlace) filters.push(Prisma.sql`unplaced`);
+    if (low) filters.push(Prisma.sql`low`);
+    if (expiringWithinDays !== undefined) filters.push(Prisma.sql`next_expiry <= ${daysFromToday(expiringWithinDays)}::date`);
+    if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)} OR coalesce(asset_id, product_id) = ANY(${matched}::uuid[]))`);
+
+    return tx.$queryRaw<Found[]>`
+      ${thingsCte(orgId, inside)},
       matched AS (
         SELECT * FROM things WHERE ${Prisma.join(filters, ' AND ')}
       ),
@@ -166,7 +180,7 @@ export class InventoryService {
   }
 
   /** Adds where each row of the page is: one query for the lots, one for the places' names. */
-  private async rows(tx: Prisma.TransactionClient, found: (Found & { product_id: string })[]): Promise<InventoryRow[]> {
+  async rows(tx: Prisma.TransactionClient, found: (Found & { product_id: string })[]): Promise<InventoryRow[]> {
     const stockIds = found.filter((row) => row.kind === 'stock').map((row) => row.product_id);
     const amounts = await tx.stockLot.groupBy({
       by: ['productId', 'placeId'],

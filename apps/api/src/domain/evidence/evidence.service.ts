@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { evidenceError, evidenceNotFound, fileNotFound, linkNotFound } from './evidence.errors';
-import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, PDF_PAGE_MAX_BYTES, PDF_PAGE_MAX_SIDE, PDF_PAGE_MIME_TYPES, type StoredFile } from './evidence.files';
+import { EVIDENCE_LINK_SECONDS, EVIDENCE_MAX_BYTES, EVIDENCE_PREVIEW_JOB, EvidenceFiles, PDF_PAGE_MAX_BYTES, PDF_PAGE_MAX_SIDE, PDF_PAGE_MIME_TYPES, type StoredFile, type RemovePayload } from './evidence.files';
 import { canBeMain, hasMain, itemTarget, lockItems, promoteMain, type ItemTarget } from './evidence.main';
 import { applyFocus } from './evidence.focus';
 import { EvidencePictures, isDrawable, previewIds, previewObjects } from './evidence.pictures';
@@ -391,6 +391,36 @@ export class EvidenceService {
       pictures.push({ evidenceId: id, mimeType: 'image/webp', bytes: rendered.files.at(-1)!.bytes });
     }
     return pictures;
+  }
+
+  /**
+   * For another context that sends the caller's own finished upload to a model
+   * without keeping it (search by picture): the right way up, no metadata.
+   */
+  async uploadForModel(principal: Principal, storageObjectId: string): Promise<{ mimeType: string; bytes: Buffer }> {
+    const { object } = await this.ownUpload(principal, storageObjectId.toLowerCase());
+    if (object.size > BigInt(EVIDENCE_MAX_BYTES)) throw evidenceError('EVIDENCE_TOO_LARGE');
+    let rendered: Rendered;
+    try {
+      rendered = await renderPicture(await this.files.read(object as StoredFile));
+    } catch {
+      throw evidenceError('EVIDENCE_TYPE_NOT_ALLOWED');
+    }
+    return { mimeType: 'image/webp', bytes: rendered.files.at(-1)!.bytes };
+  }
+
+  /** Removes such an upload, unless it has been kept since (`register` takes it over). */
+  async discardUpload({ objectId, orgId, userId }: RemovePayload): Promise<void> {
+    const object = await this.prisma.runInOrg(orgId, (tx) => tx.storageObject.findUnique({ where: { id: objectId } }), { userId });
+    if (object?.uploadedById === userId && isOrdinaryUpload(object)) await this.files.removeNow({ objectId, orgId, userId });
+  }
+
+  private async ownUpload(principal: Principal, objectId: string) {
+    const household = householdOf(principal);
+    const object = await this.run(household, (tx) => tx.storageObject.findUnique({ where: { id: objectId } }));
+    if (!object || object.uploadedById !== household.userId || !isOrdinaryUpload(object)) throw fileNotFound();
+    if (object.status !== 'ready') throw evidenceError('EVIDENCE_NOT_READY');
+    return { household, object };
   }
 
   /** Where a model saw the things in a photo. Never over a person's own frame. */

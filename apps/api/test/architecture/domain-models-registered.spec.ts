@@ -14,6 +14,9 @@ import { domainModels, modelsIn, type DomainModel } from './domain-models';
 const NOT_EXPORTED = [
   'InventoryMovement.requestHash', // A hash of the command, to answer a repeated key: not household data.
   'CaptureAccept.requestHash', // The same, for an accept.
+  'SearchEntry.partsHash', // Derived from the entry's own exported fields.
+  'SearchVector.contentHash', // The same.
+  'SearchVector.vector', // Derived numbers, made again from the exported words.
 ];
 
 const snake = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
