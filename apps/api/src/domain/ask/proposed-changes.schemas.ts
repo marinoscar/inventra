@@ -16,3 +16,8 @@ const edit = z.strictObject({
 export const editProposalSchema = z.strictObject({ edits: z.array(edit).min(1).max(10) });
 export type EditProposalInput = z.infer<typeof editProposalSchema>;
 export class EditProposalDto extends createZodDto(editProposalSchema) {}
+
+/** `updatedAt` as the proposal the person is looking at had it. */
+export const confirmProposalSchema = z.strictObject({ updatedAt: z.iso.datetime() });
+export type ConfirmProposalInput = z.infer<typeof confirmProposalSchema>;
+export class ConfirmProposalDto extends createZodDto(confirmProposalSchema) {}

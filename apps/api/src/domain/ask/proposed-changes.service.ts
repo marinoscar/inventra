@@ -15,7 +15,7 @@ import { LotsService } from '../stock/lots.service';
 import { adjustSchema, disposeSchema, moveSchema, receiveSchema, useSchema } from '../stock/movements.schemas';
 import { MovementsService } from '../stock/movements.service';
 import { proposalError, proposalNotFound } from './proposed-changes.errors';
-import type { EditProposalInput } from './proposed-changes.schemas';
+import type { ConfirmProposalInput, EditProposalInput } from './proposed-changes.schemas';
 import type { ToolDeps } from './tools/deps';
 import type { ProposedChange as Change, ProposedCommand } from './tools/proposal';
 import { assertAllowed } from './tools/types';
@@ -56,6 +56,8 @@ export function proposalView(row: Row) {
     changes: changesOf(row).map((change, index) => ({ index, ...change })),
     movementIds: row.movementIds,
     expiresAt: row.expiresAt,
+    /** The revision confirm asks for: what the person saw. */
+    updatedAt: row.updatedAt,
   };
 }
 
@@ -139,10 +141,12 @@ export class ProposedChangesService {
   }
 
   /** Runs the commands. Confirming again answers the same and writes nothing. */
-  async confirm(principal: Principal, id: string) {
+  async confirm(principal: Principal, id: string, { updatedAt }: ConfirmProposalInput) {
     const first = await this.find(principal, id);
     if (first.status === 'confirmed') return proposalView(first);
     const row = await this.open(principal, id);
+    // Edited or worked out again elsewhere: the person confirms only what they saw.
+    if (row.updatedAt.getTime() !== Date.parse(updatedAt)) throw proposalError('PROPOSAL_STALE', { proposal: proposalView(row) });
     const changes = changesOf(row);
     for (const change of changes) assertAllowed(principal, change.permissions);
     const registered = await this.register(principal, changes);
@@ -169,8 +173,11 @@ export class ProposedChangesService {
         undefined,
         LIMITS,
       );
-      // Taken while this waited: answer how it ended.
-      return done ? proposalView(done) : this.get(principal, id);
+      if (done) return proposalView(done);
+      // Taken while this waited: answer how it ended, unless it was changed and still waits.
+      const now = await this.get(principal, id);
+      if (now.status === 'open') throw proposalError('PROPOSAL_STALE', { proposal: now });
+      return now;
     } catch (error) {
       const code = error instanceof HttpException ? (error.getResponse() as { code?: string }).code : undefined;
       if (!(error instanceof Stale) && code !== 'RECORD_CHANGED') throw error;
@@ -210,12 +217,30 @@ export class ProposedChangesService {
     });
   }
 
-  /** An edit of a record names the copy it was made from: after a change, name the new one. */
+  /**
+   * An edit of a record names the copy it was made from and shows its values:
+   * after a change, name the new copy and show what it holds now.
+   */
   private async restamp(principal: Principal, changes: WorkedChange[]): Promise<WorkedChange[]> {
-    for (const { command } of changes) {
-      if (command.type !== 'product.update' && command.type !== 'asset.update') continue;
-      const record = command.type === 'product.update' ? await this.products.detail(principal, command.id) : await this.assets.get(principal, command.id);
-      command.input.updatedAt = new Date(record.updatedAt).toISOString();
+    for (const change of changes) {
+      const { command } = change;
+      if (command.type !== 'product.update' && command.type !== 'asset.update' && command.type !== 'place.update') continue;
+      let record: object;
+      try {
+        record =
+          command.type === 'product.update'
+            ? await this.products.detail(principal, command.id)
+            : command.type === 'asset.update'
+              ? await this.assets.get(principal, command.id)
+              : await this.places.detail(principal, command.id);
+      } catch (error) {
+        // Gone: nothing to show. Working it out again or confirming says so.
+        if (error instanceof HttpException && error.getStatus() === 404) continue;
+        throw error;
+      }
+      const now = record as Record<string, unknown>;
+      if (change.before) change.before = Object.fromEntries(Object.keys(change.before).map((key) => [key, now[key]]));
+      if (command.type !== 'place.update') command.input.updatedAt = new Date(now.updatedAt as Date).toISOString();
     }
     return changes;
   }

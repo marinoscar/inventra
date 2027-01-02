@@ -119,9 +119,10 @@ it('finds, moves at once, and only proposes everything else', async () => {
   expect((await use(client, 'find_items', { words: 'battery' })).items ?? []).toEqual([]);
   // The assistant cannot confirm: no tool does, and its token works nowhere else.
   expect((await names(client)).filter((name) => /confirm/.test(name))).toEqual([]);
-  expect((await call(w, value, 'POST', `/proposed-changes/${id}/confirm`)).statusCode).toBe(403);
-  expect((await call(w, w.other, 'POST', `/proposed-changes/${id}/confirm`)).statusCode).toBe(404);
-  expect(data<{ status: string }>(await call(w, w.home, 'POST', `/proposed-changes/${id}/confirm`)).status).toBe('confirmed');
+  const seen = { updatedAt: (await get<{ updatedAt: string }>(w, w.home, `/proposed-changes/${id}`)).updatedAt };
+  expect((await call(w, value, 'POST', `/proposed-changes/${id}/confirm`, seen)).statusCode).toBe(403);
+  expect((await call(w, w.other, 'POST', `/proposed-changes/${id}/confirm`, seen)).statusCode).toBe(404);
+  expect(data<{ status: string }>(await call(w, w.home, 'POST', `/proposed-changes/${id}/confirm`, seen)).status).toBe('confirmed');
 
   const audit = await system(w).runAsSystem('migration-tooling', (tx) => tx.auditEvent.findMany({ where: { actorUserId: userId, action: 'mcp.tool_call' } }));
   expect(audit.map((row) => row.targetId)).toEqual(expect.arrayContaining(['find_items', 'move_item', 'propose_item']));
@@ -184,4 +185,16 @@ it('limits how often one person may call', async () => {
   for (let i = 0; i <= MCP_REQUESTS_PER_MINUTE; i += 1) service.limited(userId);
   const res = await rpc(value);
   expect([res.statusCode, Number(res.headers['retry-after']) > 0]).toEqual([429, true]);
+});
+
+it('refuses a batch of messages', async () => {
+  const { value } = await token(w.home, ALL);
+  const message = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} };
+  const res = await w.app.inject({
+    method: 'POST',
+    url: '/api/mcp',
+    headers: { accept: 'application/json, text/event-stream', authorization: `Bearer ${value}` },
+    payload: [message, { ...message, id: 2 }],
+  });
+  expect([res.statusCode, res.json().error.code]).toEqual([400, -32600]);
 });

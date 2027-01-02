@@ -115,6 +115,9 @@ export async function answer(loop: AskLoop): Promise<Answer> {
   const steps: Step[] = [];
   let cost: number | null = null;
   let halted: Halt | null = null;
+  /** Tools still running: a move that commits after Stop must still be in the answer, with its Undo. */
+  const inFlight = new Set<Promise<unknown>>();
+  const settled = () => Promise.allSettled([...inFlight]);
 
   const record = (tool: string, durationMs: number, outcome: Step['outcome'], moved = false) => {
     const label = moved ? 'Moved it' : (LABELS[tool] ?? (tool.startsWith('propose_') ? 'Prepared a change' : 'Used a tool'));
@@ -123,27 +126,33 @@ export async function answer(loop: AskLoop): Promise<Answer> {
     loop.onStep?.(step);
   };
 
+  const run = async (defined: AiDefinedTool, args: Parameters<AiDefinedTool['execute']>[0], context: Parameters<AiDefinedTool['execute']>[1]) => {
+    if (loop.signal.aborted || (await loop.stopped?.())) halted ??= new Halt('stopped', null);
+    else if (deadline.aborted) halted ??= new Halt('failed', 'TIMEOUT');
+    if (halted) throw halted;
+    // Eight tool calls too, however many the model asked for in one round-trip.
+    if (steps.length >= MAX_STEPS) return { error: 'STEP_LIMIT', message: 'No more steps. Answer with what you have.' };
+    const started = Date.now();
+    const result = (await defined.execute(args, context)) as {
+      error?: string;
+      moved?: Omit<Move, 'movementId'> & { movementId: string };
+      proposal?: { changes: ProposedChange[] };
+    };
+    if (!result?.error) {
+      collectSources(result, sources);
+      if (result?.moved) moves.push(result.moved);
+      if (result?.proposal) proposals.push(...result.proposal.changes);
+    }
+    record(defined.tool.name, Date.now() - started, result?.error ? 'error' : 'ok', Boolean(result?.moved));
+    return result;
+  };
+
   const tools = loop.tools.map((defined): AiDefinedTool => ({
     ...defined,
-    async execute(args, context) {
-      if (loop.signal.aborted || (await loop.stopped?.())) halted ??= new Halt('stopped', null);
-      else if (deadline.aborted) halted ??= new Halt('failed', 'TIMEOUT');
-      if (halted) throw halted;
-      // Eight tool calls too, however many the model asked for in one round-trip.
-      if (steps.length >= MAX_STEPS) return { error: 'STEP_LIMIT', message: 'No more steps. Answer with what you have.' };
-      const started = Date.now();
-      const result = (await defined.execute(args, context)) as {
-        error?: string;
-        moved?: Omit<Move, 'movementId'> & { movementId: string };
-        proposal?: { changes: ProposedChange[] };
-      };
-      if (!result?.error) {
-        collectSources(result, sources);
-        if (result?.moved) moves.push(result.moved);
-        if (result?.proposal) proposals.push(...result.proposal.changes);
-      }
-      record(defined.tool.name, Date.now() - started, result?.error ? 'error' : 'ok', Boolean(result?.moved));
-      return result;
+    execute(args, context) {
+      const running = run(defined, args, context);
+      inFlight.add(running);
+      return running.finally(() => inFlight.delete(running));
     },
   }));
 
@@ -201,6 +210,7 @@ export async function answer(loop: AskLoop): Promise<Answer> {
     );
     const done = await Promise.race([running, aborted]);
     await Promise.all(pending);
+    await settled();
     if (halted) throw halted;
     if (loop.signal.aborted) return finish('stopped', null, '');
     if (done.stopReason === 'steps_exhausted') {
@@ -208,6 +218,7 @@ export async function answer(loop: AskLoop): Promise<Answer> {
     }
     return finish('done', null, done.final.outputText.trim());
   } catch (error) {
+    await settled();
     // The loop reports a tool's throw as text to the model; `halted` keeps why.
     const why = halted ?? (error instanceof Halt ? error : null);
     if (why) return finish(why.status, why.code, '');

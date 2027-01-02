@@ -43,6 +43,7 @@ export interface Proposal {
   changes: Change[];
   movementIds: string[];
   expiresAt: string;
+  updatedAt: string;
 }
 
 export interface AskMessage {
@@ -72,7 +73,7 @@ export const stopAnswer = (api: PlatformApiClient, messageId: string) => api.pos
 const proposal = (id: string) => `/proposed-changes/${encodeURIComponent(id)}`;
 export const getProposal = (api: PlatformApiClient, id: string) => api.get<Proposal>(proposal(id));
 export const editProposal = (api: PlatformApiClient, id: string, edits: Array<Record<string, unknown>>) => api.patch<Proposal>(proposal(id), { edits });
-export const confirmProposal = (api: PlatformApiClient, id: string) => api.post<Proposal>(`${proposal(id)}/confirm`);
+export const confirmProposal = (api: PlatformApiClient, id: string, updatedAt: string) => api.post<Proposal>(`${proposal(id)}/confirm`, { updatedAt });
 export const dismissProposal = (api: PlatformApiClient, id: string) => api.post<Proposal>(`${proposal(id)}/dismiss`);
 
 /** What the API refused with, whether it came as a response or a thrown client error. */

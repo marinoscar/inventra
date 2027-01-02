@@ -13,5 +13,7 @@ import { ExportsHostModule } from './exports-host.module';
 export const exportsModule = ExportsModule.forRoot({
   datamodel: Prisma.dmmf.datamodel,
   appSlug: APP_SLUG,
+  // Registered by this app instead, without the Ask talk in the household's (`platform.export-sources.ts`).
+  platformSources: { orgData: false, userData: false },
   imports: [ExportsHostModule],
 });

@@ -1,7 +1,10 @@
 // The tools as a list, and the rule for the one direct write. Pure.
 import { defineTool } from '@marinoscar/platform-api/ai';
+import { Logger } from '@nestjs/common';
+import { z } from 'zod';
 
 import { buildTools, type ToolDeps } from '../../src/domain/ask/tools';
+import { askTool } from '../../src/domain/ask/tools/types';
 import { mayMoveAtOnce, parseMoveRequest } from '../../src/domain/ask/tools/move-policy';
 
 const tools = buildTools({} as ToolDeps);
@@ -76,5 +79,24 @@ describe('the move rule', () => {
     expect(may('Move the drill to the attic', 'drill', 'attic', { items: [{ literal: false }], places: one.places })).toBe(false);
     expect(may('Move the drill to the attic', 'drill', 'attic', { items: one.items, places: [] })).toBe(false);
     expect(may('Move the drill to the attic', 'drill', 'attic', { items: one.items, places: [{ named: false }] })).toBe(false);
+  });
+});
+
+describe('a tool that fails', () => {
+  it('logs the name and code of the error, never its message', async () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const tool = askTool({
+      name: 'find_items',
+      description: 'Invented',
+      effect: 'read',
+      permission: [],
+      parameters: z.strictObject({}),
+      run: async () => {
+        throw Object.assign(new TypeError('Invented secret words'), { code: 'P2002' });
+      },
+    });
+    expect(await tool.execute({ permissions: [] } as never, {}, { via: 'ask' })).toMatchObject({ error: 'TOOL_FAILED' });
+    expect(logged.mock.calls).toEqual([['Tool failed TypeError P2002']]);
+    logged.mockRestore();
   });
 });

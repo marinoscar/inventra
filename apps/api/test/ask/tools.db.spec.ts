@@ -193,6 +193,17 @@ describe('move_item', () => {
     expect(await where(drill)).toBe(garage);
   });
 
+  it('only proposes when the words are only what a thing is used for', async () => {
+    const { assetId } = await made<{ assetId: string }>(w, w.home, '/inventory/items', { kind: 'asset', name: 'Invented gadget', placeId: garage });
+    const { productId } = await get<{ productId: string }>(w, w.home, `/assets/${assetId}`);
+    const { updatedAt } = await get<{ updatedAt: string }>(w, w.home, `/products/${productId}`);
+    const edited = await call(w, w.home, 'PATCH', `/products/${productId}`, { usedFor: 'sharpening chisels', updatedAt });
+    expect(edited.statusCode).toBe(200);
+    const result = await ask('Move the chisels to the attic', 'chisels');
+    expect(result.moved).toBeUndefined();
+    expect(result.proposal.changes).toHaveLength(1);
+  });
+
   it('asks when there are two attics or none', async () => {
     const cabin = (await made(w, w.home, '/properties', { name: 'Lake cabin', kind: 'cabin' })).id;
     await made(w, w.home, '/places', { propertyId: cabin, name: 'Attic', kind: 'room' });

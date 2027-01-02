@@ -38,6 +38,7 @@ export const proposal = (patch: Partial<Proposal> = {}): Proposal => ({
   id: 'p1',
   status: 'open',
   movementIds: [],
+  updatedAt: '2027-01-02T10:00:00.000Z',
   expiresAt: '2099-01-01T00:00:00.000Z',
   changes: [
     { index: 0, command: { type: 'movement.use', input: { lotId: 'l1', quantity: 2 } }, subject: { name: 'Bulb' }, summary: 'Use 2 of Bulb (4 to 2)' },
