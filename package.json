@@ -11,7 +11,13 @@
     "node": ">=24"
   },
   "overrides": {
-    "fastify": "^5"
+    "fastify": "^5",
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0",
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   },
   "scripts": {
     "setup": "npm run build --workspace=cli && node apps/cli/dist/cli.js init",
