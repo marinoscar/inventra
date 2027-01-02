@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, Optional, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AI_PRICING, AiError, AiService, type AiPricing } from '@marinoscar/platform-api/ai';
+import { AI_PRICING, AiService, type AiPricing } from '@marinoscar/platform-api/ai';
 import { JobHandlerRegistry, type Job, type JobHandler, type JobsService } from '@marinoscar/platform-api/jobs';
 import { NotificationsService } from '@marinoscar/platform-api/notifications';
 import type { Prisma } from '@prisma/client';
@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
 import { CAPTURE_READY_EVENT } from '../../platform/notifications/capture-ready.notification';
 import { EvidenceService } from '../evidence/evidence.service';
-import { CaptureResults, type AiUsage, type PendingCapture } from './capture.results';
+import { askTwice, onAiJobError, usageOf } from './capture.ai';
+import { CaptureResults, type PendingCapture } from './capture.results';
 import { focusByPhoto, toProposals } from './identify.map';
 import { IDENTIFY_INSTRUCTIONS, identifyInput } from './identify.prompt';
 import { IDENTIFY_SCHEMA_NAME, identifyResultSchema, type IdentifyResult } from './identify.schema';
@@ -73,7 +74,8 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
     try {
       await this.identify(job, orgId, sessionId, capture);
     } catch (error) {
-      await this.failed(job, orgId, sessionId, error);
+      const fail = (code: string) => this.results.fail(orgId, sessionId, code);
+      await onAiJobError({ job, sessionId, error, fail, config: this.config, logger: this.logger, maxAttempts: this.profile.maxAttempts });
     }
   }
 
@@ -98,16 +100,13 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
         instructions: IDENTIFY_INSTRUCTIONS,
         input: identifyInput(pictures.map(({ mimeType, bytes }) => ({ mimeType, base64: bytes.toString('base64') }))),
       });
-    // An answer that does not fit is asked for once more.
-    const response = await ask().catch((error: unknown) => {
-      if (!unreadable(error)) throw error;
-      return ask();
-    });
+    const response = await askTwice(ask);
 
     const parsed: IdentifyResult = response.parsed;
     const proposals = toProposals(parsed, photoIds);
-    const usage = await this.usageOf(response);
-    if (!(await this.results.ready(orgId, sessionId, proposals, usage))) return;
+    const usage = await usageOf(this.pricing, response);
+    const suggested = parsed.showsPlace ? 'place' : 'items';
+    if (!(await this.results.ready(orgId, sessionId, proposals, usage, suggested))) return;
     this.logger.log(`job ${job.id}: ${proposals.length} proposal(s) for capture ${sessionId}`);
 
     // The capture is saved: nothing below may turn it into a failure.
@@ -132,51 +131,4 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
       captureId: sessionId,
     });
   }
-
-  private async usageOf(response: { provider: string; model: string; usage: Partial<Record<'inputTokens' | 'outputTokens' | 'reasoningTokens' | 'cachedInputTokens', number>> }): Promise<AiUsage> {
-    const { inputTokens = 0, outputTokens = 0, reasoningTokens = 0, cachedInputTokens = 0 } = response.usage;
-    // No price list, no cost: it is left unknown rather than guessed.
-    const cost = await Promise.resolve(
-      this.pricing?.costFor({
-        provider: response.provider,
-        modelId: response.model,
-        operation: 'responses',
-        requests: 1,
-        inputTokens,
-        outputTokens,
-        reasoningTokens,
-        cachedInputTokens,
-        units: {},
-      }),
-    ).catch(() => null);
-    return { model: response.model.slice(0, 120), costUsd: cost?.currency === 'USD' ? cost.amount : null };
-  }
-
-  /**
-   * A limit defers the job and a passing provider failure is retried; whatever
-   * cannot get better is written on the capture, which must never be left
-   * `processing` with no job coming.
-   */
-  private async failed(job: Job, orgId: string, sessionId: string, error: unknown): Promise<void> {
-    const fail = (code: string) => this.results.fail(orgId, sessionId, code);
-    const lastAttempt = job.attempts >= this.profile.maxAttempts;
-    if (unreadable(error)) {
-      await fail('UNREADABLE_RESULT');
-      return;
-    }
-    if (AiError.isAiError(error)) {
-      const limit = error.code === 'AI_RATE_LIMITED';
-      if (limit && job.rateLimitHits < this.config.get<number>('jobs.rateLimitMaxHits', 10)) {
-        throw error.toRateLimitError() ?? error;
-      }
-      if (error.code === 'AI_PROVIDER_UNAVAILABLE' && !lastAttempt) throw error;
-      this.logger.warn(`job ${job.id}: capture ${sessionId} failed (${error.code})`);
-      await fail(error.code);
-      return;
-    }
-    if (lastAttempt) await fail('IDENTIFY_FAILED');
-    throw error;
-  }
 }
-
-const unreadable = (error: unknown) => AiError.isAiError(error) && error.code === 'AI_STRUCTURED_OUTPUT_INVALID';

@@ -14,6 +14,10 @@ model CaptureSession {
   /// `items` or `place` (a place from a photo, #63).
   purpose     String    @default("items") @db.VarChar(5)
   placeId     String?   @map("place_id") @db.Uuid
+  /// What the photos looked like they are for (`items` or `place`), when AI looked.
+  suggestedPurpose String? @map("suggested_purpose") @db.VarChar(5)
+  /// What was seen of a place (`place.schema.ts`); null: none, or not a place.
+  placeResult Json?     @map("place_result") @db.JsonB
   /// `processing`, `ready`, `done` or `failed`.
   status      String    @default("processing") @db.VarChar(10)
   failureCode String?   @map("failure_code") @db.VarChar(40)
@@ -131,7 +135,7 @@ model CaptureAccept {
   sessionId      String    @map("session_id") @db.Uuid
   idempotencyKey String    @map("idempotency_key") @db.VarChar(80)
   requestHash    String    @map("request_hash") @db.VarChar(64)
-  /// What was made, one entry per proposal.
+  /// What was made: one entry per proposal, or `{ placeId, ... }` for a place.
   result         Json      @default("[]") @db.JsonB
   undoneAt       DateTime? @map("undone_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz

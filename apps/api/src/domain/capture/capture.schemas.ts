@@ -11,9 +11,11 @@ import { CATEGORIES } from '@app/shared';
 import { extraDetailsSchema } from '../catalog/categories';
 import { amount, date, id, text } from '../catalog/fields';
 import { regionSchema } from '../evidence/evidence.schemas';
+import { PLACE_KINDS, createPlaceSchema } from '../places/places.schemas';
 import { PROPOSAL_STATUSES } from './proposal-state';
 
 export const CAPTURE_PURPOSES = ['items', 'place'] as const;
+export type CapturePurpose = (typeof CAPTURE_PURPOSES)[number];
 export const CAPTURE_STATUSES = ['processing', 'ready', 'done', 'failed'] as const;
 export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 export const TRACK_AS = ['stock', 'asset'] as const;
@@ -107,9 +109,42 @@ export const createCaptureSchema = z.strictObject({
     .max(MAX_PHOTOS)
     .refine((list) => new Set(list).size === list.length, { message: 'The same photo twice' }),
   placeId: id.nullable().optional(),
+  /** `place`: the photos are of a room or a piece of storage to record. */
+  purpose: z.enum(CAPTURE_PURPOSES).default('items'),
 });
 
-export const updateCaptureSchema = z.strictObject({ placeId: id.nullable() });
+export const updateCaptureSchema = z
+  .strictObject({ placeId: id.nullable().optional(), purpose: z.enum(CAPTURE_PURPOSES).optional() })
+  .refine((patch) => patch.placeId !== undefined || patch.purpose !== undefined, { message: 'Nothing to update' });
+
+export const MAX_SPOTS = 12;
+
+/**
+ * Save the place. Either a new one (`propertyId`, `name`, `kind`) or the photo
+ * and spots added to `existingPlaceId`, which ignores the other place fields.
+ */
+export const acceptPlaceSchema = z
+  .strictObject({
+    existingPlaceId: id.optional(),
+    propertyId: id.optional(),
+    /** What it is in; left out or null: the top of the property. */
+    parentId: id.nullable().optional(),
+    name: createPlaceSchema.shape.name.optional(),
+    kind: z.enum(PLACE_KINDS).optional(),
+    description: createPlaceSchema.shape.description,
+    extraDetails: createPlaceSchema.shape.extraDetails,
+    /** The ticked ones. */
+    spots: z
+      .array(z.strictObject({ name: createPlaceSchema.shape.name, kind: z.enum(PLACE_KINDS) }))
+      .max(MAX_SPOTS)
+      .refine((list) => new Set(list.map((spot) => spot.name.toLowerCase())).size === list.length, { message: 'The same name twice' })
+      .default([]),
+    /** Create it although the property has a place of that name somewhere else. */
+    createAnyway: z.boolean().default(false),
+  })
+  .refine((body) => body.existingPlaceId || (body.propertyId && body.name && body.kind), {
+    message: 'Give existingPlaceId, or propertyId, name and kind',
+  });
 
 export const listCapturesQuerySchema = z.object({
   status: z.enum(CAPTURE_STATUSES).optional(),
@@ -143,6 +178,7 @@ export type UpdateCaptureInput = z.infer<typeof updateCaptureSchema>;
 export type ListCapturesQuery = z.infer<typeof listCapturesQuerySchema>;
 export type UpdateProposalInput = z.infer<typeof updateProposalSchema>;
 export type AcceptInput = z.infer<typeof acceptSchema>;
+export type AcceptPlaceInput = z.infer<typeof acceptPlaceSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type Match = z.infer<typeof matchSchema>;
 
@@ -151,6 +187,7 @@ export class UpdateCaptureDto extends createZodDto(updateCaptureSchema) {}
 export class ListCapturesQueryDto extends createZodDto(listCapturesQuerySchema) {}
 export class UpdateProposalDto extends createZodDto(updateProposalSchema) {}
 export class AcceptDto extends createZodDto(acceptSchema) {}
+export class AcceptPlaceDto extends createZodDto(acceptPlaceSchema) {}
 
 // ---------------------------------------------------------------------------
 // Answers (dates as the JSON holds them: ISO strings)
@@ -171,6 +208,23 @@ export const pictureViewSchema = z.object({
 });
 
 export const placeRefSchema = z.object({ id: z.uuid(), propertyId: z.uuid(), propertyName: z.string(), path: z.array(z.string()) });
+
+/** What was seen of a place, and where it would go. All of it a suggestion. */
+export const placeSuggestionSchema = z.object({
+  /** Best first. `existing`: the place of that name in `inside`'s property. */
+  names: z.array(z.object({ name: z.string(), existing: placeRefSchema.nullable() })),
+  kind: z.enum(PLACE_KINDS),
+  description: z.string().nullable(),
+  extraDetails: z.array(z.object({ label: z.string(), value: z.string() })),
+  /** What the model thinks it is in, in its words. */
+  insideOf: z.string().nullable(),
+  /** The property, and the place in it, to preselect. `parentId` null: the top. */
+  inside: z
+    .object({ propertyId: z.uuid(), propertyName: z.string(), parentId: z.uuid().nullable(), path: z.array(z.string()) })
+    .nullable(),
+  /** Numbered on the photo in this order, from 1. */
+  storageSpots: z.array(z.object({ name: z.string(), kind: z.enum(PLACE_KINDS), box: region.nullable() })),
+});
 
 export const proposalViewSchema = z.object({
   id: z.uuid(),
@@ -224,6 +278,8 @@ export const proposalViewSchema = z.object({
 export const captureViewSchema = z.object({
   id: z.uuid(),
   purpose: z.enum(CAPTURE_PURPOSES),
+  suggestedPurpose: z.enum(CAPTURE_PURPOSES).nullable(),
+  placeSuggestion: placeSuggestionSchema.nullable(),
   status: z.enum(CAPTURE_STATUSES),
   failureCode: z.string().nullable(),
   placeId: z.uuid().nullable(),
@@ -235,7 +291,16 @@ export const captureViewSchema = z.object({
   finishedAt: timestamp.nullable(),
   photos: z.array(z.object({ id: z.uuid(), evidenceId: z.uuid(), position: z.number().int(), picture: pictureViewSchema.nullable() })),
   proposals: z.array(proposalViewSchema),
-  accepts: z.array(z.object({ id: z.uuid(), proposalIds: z.array(z.uuid()), createdAt: timestamp, undoneAt: timestamp.nullable() })),
+  accepts: z.array(
+    z.object({
+      id: z.uuid(),
+      proposalIds: z.array(z.uuid()),
+      /** Set when it saved a place. */
+      placeId: z.uuid().nullable(),
+      createdAt: timestamp,
+      undoneAt: timestamp.nullable(),
+    }),
+  ),
 });
 
 export const acceptedItemSchema = z.object({
@@ -252,4 +317,18 @@ export const acceptViewSchema = z.object({
   capture: captureViewSchema,
 });
 
+export const acceptedPlaceSchema = z.object({
+  placeId: z.uuid(),
+  /** False: the photo was added to a place that was there. */
+  createdPlace: z.boolean(),
+  /** `created` false: the place already had one of that name. */
+  spots: z.array(z.object({ placeId: z.uuid(), name: z.string(), created: z.boolean() })),
+});
+
+export const acceptPlaceViewSchema = z.object({
+  accept: acceptedPlaceSchema.extend({ id: z.uuid() }),
+  capture: captureViewSchema,
+});
+
+export type AcceptedPlace = z.infer<typeof acceptedPlaceSchema>;
 export type AcceptedItem = z.infer<typeof acceptedItemSchema>;

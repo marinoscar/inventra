@@ -15,12 +15,12 @@ const ATTRIBUTE_TEXT = 300;
 
 type Box = { x: number; y: number; w: number; h: number };
 
-const cut = (value: string | null | undefined, max: number): string | null => value?.trim().slice(0, max).trim() || null;
+export const cut = (value: string | null | undefined, max: number): string | null => value?.trim().slice(0, max).trim() || null;
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 
 /** The part of `box` inside the picture; null when nothing is. */
-function insideBox(box: Box | null): Box | null {
+export function insideBox(box: Box | null): Box | null {
   if (!box) return null;
   const x = round(clamp(box.x, 0, 1));
   const y = round(clamp(box.y, 0, 1));
@@ -79,7 +79,7 @@ function split(category: CategoryDefinition | undefined, pairs: IdentifiedObject
   return { attributes, left: left.map(({ key, value }) => ({ label: label(key), value })) };
 }
 
-function extraDetails(pairs: ReadonlyArray<{ label: string; value: string }>) {
+export function extraDetails(pairs: ReadonlyArray<{ label: string; value: string }>) {
   const kept: Array<{ label: string; value: string }> = [];
   const seen = new Set<string>();
   for (const pair of pairs) {
@@ -162,7 +162,7 @@ function toProposal(found: IdentifiedObject, photoIds: readonly string[]): NewPr
 }
 
 /** The proposals, in the model's order. `photoIds` are in the order the photos were sent. */
-export function toProposals(result: IdentifyResult, photoIds: readonly string[]): NewProposal[] {
+export function toProposals(result: Pick<IdentifyResult, 'objects'>, photoIds: readonly string[]): NewProposal[] {
   return result.objects.flatMap((found) => toProposal(found, photoIds) ?? []);
 }
 

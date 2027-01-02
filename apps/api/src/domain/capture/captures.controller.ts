@@ -7,8 +7,9 @@ import { idempotencyKeySchema } from '../stock/movements.schemas';
 import { stockError } from '../stock/stock.errors';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureReader } from './capture.reader';
-import { AcceptDto, CreateCaptureDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
+import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
 import { CapturesService } from './captures.service';
+import { PlaceAcceptService } from './place-accept.service';
 
 const uuid = (id: string) => id.toLowerCase();
 
@@ -20,6 +21,7 @@ export class CapturesController {
     private readonly captures: CapturesService,
     private readonly accepts: CaptureAcceptService,
     private readonly reader: CaptureReader,
+    private readonly placeAccepts: PlaceAcceptService,
   ) {}
 
   @Post()
@@ -43,7 +45,7 @@ export class CapturesController {
 
   @Patch(':id')
   @Auth({ permissions: ['capture:use'] })
-  @ApiOperation({ summary: 'Say where the things go' })
+  @ApiOperation({ summary: 'Say where the things go, or what the photos are for' })
   update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateCaptureDto) {
     return this.captures.update(principal, uuid(id), body);
   }
@@ -67,6 +69,21 @@ export class CapturesController {
     const parsed = idempotencyKeySchema.safeParse(key);
     if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
     return this.accepts.accept(principal, uuid(id), body, parsed.data);
+  }
+
+  @Post(':id/accept-place')
+  @Auth({ permissions: ['capture:use', 'places:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: 'Save the place in the photos, with the ticked spots, all or nothing' })
+  acceptPlace(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: AcceptPlaceDto,
+  ) {
+    const parsed = idempotencyKeySchema.safeParse(key);
+    if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
+    return this.placeAccepts.accept(principal, uuid(id), body, parsed.data);
   }
 
   @Post(':id/accepts/:acceptId/undo')

@@ -29,6 +29,9 @@ model Place {
   parentId        String?   @map("parent_id") @db.Uuid
   name            String    @db.VarChar(120)
   kind            String    @db.VarChar(16)
+  description      String?   @db.VarChar(500)
+  /// `{ label, value }` pairs, as on a product: searchable text no rule depends on.
+  extraDetails     Json      @default("[]") @map("extra_details") @db.JsonB
   sortOrder       Int       @default(0) @map("sort_order")
   archivedAt      DateTime? @map("archived_at") @db.Timestamptz
   labelCode       String    @unique @map("label_code") @db.VarChar(16)

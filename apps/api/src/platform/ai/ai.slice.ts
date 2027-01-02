@@ -31,6 +31,8 @@ export const aiSlice: ApiSlice = {
     const { CAPTURE_IDENTIFY_FEATURE } = require('./capture-identify.feature') as typeof import('./capture-identify.feature');
     registerAiFeature(NOTES_SUMMARY_FEATURE);
     registerAiFeature(CAPTURE_IDENTIFY_FEATURE);
+    const { CAPTURE_PLACE_FEATURE } = require('./capture-place.feature') as typeof import('./capture-place.feature');
+    registerAiFeature(CAPTURE_PLACE_FEATURE);
   },
   modules: () => {
     const { AiModule } = require('./ai.config') as typeof import('./ai.config');

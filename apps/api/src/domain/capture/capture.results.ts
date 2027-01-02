@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { toDate } from '../catalog/catalog.scope';
 import { lockSession } from './capture.scope';
 import { MAX_PROPOSALS, newProposalSchema, type NewProposal } from './capture.schemas';
+import type { PlaceResult } from './place.map';
 
 /** Which model answered and what it cost. */
 export interface AiUsage {
@@ -46,9 +47,15 @@ export class CaptureResults {
   }
 
   /** Saves the proposals and makes the capture `ready`. False: it was not processing. */
-  async ready(orgId: string, sessionId: string, found: readonly NewProposal[], usage: AiUsage = {}): Promise<boolean> {
+  async ready(
+    orgId: string,
+    sessionId: string,
+    found: readonly NewProposal[],
+    usage: AiUsage = {},
+    suggestedPurpose: 'items' | 'place' | null = null,
+  ): Promise<boolean> {
     const proposals = newProposalSchema.array().max(MAX_PROPOSALS).parse(found);
-    return this.finish(orgId, sessionId, { status: 'ready', ...usage }, async (tx) => {
+    return this.finish(orgId, sessionId, { status: 'ready', suggestedPurpose, ...usage }, async (tx) => {
       await tx.proposal.createMany({
         data: proposals.map(({ question, box, expiresOn, ...proposal }, index) => ({
           ...proposal,
@@ -61,6 +68,16 @@ export class CaptureResults {
           expiresOn: toDate(expiresOn),
         })),
       });
+    });
+  }
+
+  /** Saves what was seen of a place (null: the photos do not show one) and makes the capture `ready`. */
+  place(orgId: string, sessionId: string, found: PlaceResult | null, usage: AiUsage = {}): Promise<boolean> {
+    return this.finish(orgId, sessionId, {
+      status: 'ready',
+      placeResult: (found as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+      suggestedPurpose: found ? 'place' : 'items',
+      ...usage,
     });
   }
 

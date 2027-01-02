@@ -77,7 +77,8 @@ export class CaptureAcceptService {
         if (found.length !== input.proposalIds.length) throw proposalNotFound();
         for (const proposal of found) transition(proposal, 'accept');
 
-        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true } });
+        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
+        if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
         const placeOf = (proposal: Proposal) => proposal.placeId ?? (input.placeId === undefined ? session.placeId : input.placeId);
         // Products, then places, as everywhere: locked up front and in order, so two accepts never wait on each other.
         for (const id of [...new Set(found.flatMap((proposal) => proposal.productId ?? []))].sort()) await lockActiveProduct(tx, id);
@@ -131,6 +132,8 @@ export class CaptureAcceptService {
         await lockSession(tx, sessionId);
         const accept = await tx.captureAccept.findUnique({ where: { id: acceptId } });
         if (!accept || accept.sessionId !== sessionId) throw acceptNotFound();
+        // A place is archived or deleted on its own screen, not undone from here.
+        if (!Array.isArray(accept.result)) throw captureError('CAPTURE_STATE');
         if (accept.undoneAt) return;
         const items = (accept.result as unknown as AcceptedItem[]).slice(0, MAX_PROPOSALS);
         for (const item of [...items].reverse()) await this.takeBack(principal, tx, acceptId, item);

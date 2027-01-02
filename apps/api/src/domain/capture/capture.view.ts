@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import type { PlaceRef } from '../catalog/holdings';
 import type { Picture, Region } from '../picture-source';
 import type { Match, Question } from './capture.schemas';
+import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
 import type { ProposalStatus } from './proposal-state';
 
 const PERSON = { select: { id: true, displayName: true, providerDisplayName: true } } as const;
@@ -24,6 +25,8 @@ export interface Lookups {
   places: ReadonlyMap<string, PlaceRef>;
   products: ReadonlyMap<string, { id: string; name: string; held: number; archived: boolean }>;
   pictures: ReadonlyMap<string, { picture: Picture | null }>;
+  /** Read only when a capture is of a place. */
+  directory: Directory;
 }
 
 /** How a proposal is stored when accepted: its own choice, else the category's, else stock. */
@@ -86,6 +89,11 @@ export function captureView(row: SessionRow, lookups: Lookups) {
   return {
     id: row.id,
     purpose: row.purpose as 'items' | 'place',
+    suggestedPurpose: row.suggestedPurpose as 'items' | 'place' | null,
+    placeSuggestion:
+      row.purpose === 'place' && row.status === 'ready' && row.placeResult
+        ? placeSuggestion(row.placeResult as unknown as PlaceResult, row.placeId, lookups.directory)
+        : null,
     status: row.status as 'processing' | 'ready' | 'done' | 'failed',
     failureCode: row.failureCode,
     placeId: row.placeId,
@@ -104,7 +112,8 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     proposals: row.proposals.map((proposal) => proposalView(proposal, lookups)),
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
-      proposalIds: (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId),
+      proposalIds: Array.isArray(accept.result) ? (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId) : [],
+      placeId: Array.isArray(accept.result) ? null : (accept.result as { placeId: string }).placeId,
       createdAt: accept.createdAt,
       undoneAt: accept.undoneAt,
     })),

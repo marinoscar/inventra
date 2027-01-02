@@ -54,7 +54,7 @@ const found = (changes: Partial<IdentifiedObject> = {}): IdentifiedObject => ({
   confidence: 0.9,
   ...changes,
 });
-const answer = (...objects: IdentifiedObject[]) => ({ outputText: JSON.stringify({ objects }) });
+const answer = (...objects: IdentifiedObject[]) => ({ outputText: JSON.stringify({ showsPlace: false, objects }) });
 
 const SESSION = '44444444-4444-4444-8444-444444444444';
 const photoId = '55555555-5555-4555-8555-555555555555';
