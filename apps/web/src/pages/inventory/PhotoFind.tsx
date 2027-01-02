@@ -1,0 +1,199 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Alert, Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
+import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
+import { createStorageObjectsClient } from '@marinoscar/platform-web/storage/headless';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+
+import { Picture } from '../../pictures/Picture';
+import { preparePhoto } from '../../uploads/preparePhoto';
+import { uploadObject, type PutPart } from '../../uploads/uploadObject';
+import { createCapture } from '../capture/api';
+import { errorMessage } from '../properties/errors';
+import { aiNotice, notThisOne, searchByPhoto, type PhotoMatch, type PhotoResult } from './searchApi';
+
+const ACTION = { minHeight: 44 } as const;
+const STEPS = ['Reading your photo', 'Searching your things', 'Looking again at the closest ones'];
+/** About how long each step takes: the API answers once, at the end. */
+const STEP_MS = 2_500;
+
+const href = (match: PhotoMatch) => (match.assetId ? `/inventory/assets/${match.assetId}` : `/inventory/products/${match.productId}`);
+const where = (match: PhotoMatch) => match.places.map((place) => place.path.join(', ')).join('; ') || 'No place yet';
+const key = (match: PhotoMatch) => `${match.productId}:${match.assetId ?? ''}`;
+
+interface Uploaded {
+  objectId: string;
+  preview: string | null;
+}
+
+/** Find by picture: the photo is uploaded, searched, and dropped unless the item is added from it. */
+export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () => void; putPart?: PutPart }) {
+  const { api, viewer } = usePlatformHost();
+  const navigate = useNavigate();
+  const [uploaded, setUploaded] = useState<Uploaded | null>(null);
+  const [text, setText] = useState('');
+  const [words, setWords] = useState('');
+  const [result, setResult] = useState<PhotoResult | null>(null);
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [rejected, setRejected] = useState<ReadonlySet<string>>(new Set());
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const preview = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
+    setUploaded(null);
+    setError(null);
+    const storage = createStorageObjectsClient(api);
+    preparePhoto(file)
+      .then((prepared) => uploadObject(storage, prepared, { signal: abort.signal, onProgress: () => undefined, putPart }))
+      .then((object) => storage.waitForReady(object, { timeoutMs: 60_000 }))
+      .then((object) => !abort.signal.aborted && setUploaded({ objectId: object.id, preview }))
+      .catch((e: unknown) => !abort.signal.aborted && setError(errorMessage(e)));
+    return () => {
+      abort.abort();
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [api, file, putPart, attempt]);
+
+  useEffect(() => {
+    if (!uploaded) return;
+    let current = true;
+    setResult(null);
+    setError(null);
+    setStep(0);
+    const timer = setInterval(() => setStep((at) => Math.min(at + 1, STEPS.length - 1)), STEP_MS);
+    searchByPhoto(api, uploaded.objectId, words)
+      .then((found) => current && setResult(found))
+      .catch((e: unknown) => current && setError(isPlatformApiError(e) && e.status === 404 ? 'The photo is gone. Choose it again.' : errorMessage(e)))
+      .finally(() => clearInterval(timer));
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [api, uploaded, words]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setWords(text.trim());
+  };
+
+  const reject = (match: PhotoMatch) => {
+    setRejected((current) => new Set(current).add(key(match)));
+    void notThisOne(api, match).catch(() => undefined);
+  };
+
+  /** Keeps the photo and starts a capture from it. */
+  const add = async () => {
+    try {
+      const evidence = await api.post<{ id: string }>('/evidence', { storageObjectId: uploaded!.objectId, kind: 'photo' });
+      const capture = await createCapture(api, { evidenceIds: [evidence.id], purpose: 'items', subject: 'one' });
+      navigate(`/capture/${capture.id}`);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const kept = (matches: PhotoMatch[]) => matches.filter((match) => !rejected.has(key(match)));
+  const same = kept(result?.same ?? []);
+  const similar = kept(result?.similar ?? []);
+
+  return (
+    <Stack spacing={3}>
+      <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+        {uploaded?.preview && <Box component="img" src={uploaded.preview} alt="Your photo" sx={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 2 }} />}
+        <TextField label='Add words, such as "the small one"' value={text} onChange={(event) => setText(event.target.value)} fullWidth slotProps={{ htmlInput: { maxLength: 300 } }} />
+        <IconButton aria-label="Close picture search" onClick={onClose} sx={{ width: 44, height: 44 }}>
+          <CloseIcon />
+        </IconButton>
+      </Box>
+      {error && (
+        <Alert severity="error" action={<Button color="inherit" onClick={() => setAttempt((n) => n + 1)} sx={ACTION}>Retry</Button>}>
+          The search did not run. {error}
+        </Alert>
+      )}
+      {!error && !result && (
+        <Box role="status">
+          <LinearProgress aria-label="Searching by picture" sx={{ mb: 1 }} />
+          {STEPS.map((label, at) => (
+            <Typography key={label} color={uploaded && at <= step ? 'text.primary' : 'text.secondary'} sx={{ fontWeight: uploaded && at === step ? 700 : 400 }}>
+              {label}
+            </Typography>
+          ))}
+        </Box>
+      )}
+      {result && (
+        <>
+          {aiNotice(result.meaning) && <Alert severity="info">{aiNotice(result.meaning)}</Alert>}
+          {same.map((match) => (
+            <Box key={key(match)} component="section" aria-label="Same one">
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                <Typography variant="h6" component="h2">
+                  Looks like your photo
+                </Typography>
+                <Chip color="primary" label="Same one" />
+              </Box>
+              <Paper variant="outlined" sx={{ p: 2 }}>
+                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                  <Picture picture={match.picture} alt={match.name} use="list" categoryId={match.category} />
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 700 }}>{match.name}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {match.why}
+                    </Typography>
+                    <Typography variant="body2">{where(match)}</Typography>
+                  </Box>
+                  <Typography variant="h6" component="span">
+                    {match.totalQuantity}
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                  <Button component={RouterLink} to={href(match)} variant="contained" sx={ACTION}>
+                    Open
+                  </Button>
+                  <Button variant="outlined" onClick={() => reject(match)} sx={ACTION}>
+                    Not this one
+                  </Button>
+                </Stack>
+              </Paper>
+            </Box>
+          ))}
+          {similar.length > 0 && (
+            <Box component="section" aria-label="Similar things">
+              <Typography variant="h6" component="h2">
+                Similar things
+              </Typography>
+              {similar.map((match) => (
+                <Box key={key(match)} sx={{ display: 'flex', gap: 2, alignItems: 'center', py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                  <Picture picture={match.picture} alt={match.name} use="list" categoryId={match.category} />
+                  <Box component={RouterLink} to={href(match)} sx={{ flex: 1, minWidth: 0, minHeight: 44, color: 'text.primary', textDecoration: 'none' }}>
+                    <Typography sx={{ fontWeight: 700 }}>{match.name}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {[where(match), match.why].filter(Boolean).join('. ')}
+                    </Typography>
+                  </Box>
+                  <Typography>{match.totalQuantity}</Typography>
+                  <IconButton aria-label={`Not this one: ${match.name}`} onClick={() => reject(match)} sx={{ width: 44, height: 44 }}>
+                    <CloseIcon />
+                  </IconButton>
+                </Box>
+              ))}
+            </Box>
+          )}
+          {same.length === 0 && similar.length === 0 && result.meaning === 'used' && <Alert severity="info">Nothing here looks like it.</Alert>}
+          {viewer.hasPermission('capture:use') && (
+            <Box>
+              <Typography color="text.secondary" sx={{ mb: 1 }}>
+                Not here?
+              </Typography>
+              <Button variant="outlined" startIcon={<AddIcon />} onClick={() => void add()} sx={ACTION}>
+                Add it from this photo
+              </Button>
+            </Box>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}

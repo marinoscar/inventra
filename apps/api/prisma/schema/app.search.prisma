@@ -20,15 +20,43 @@ model SearchEntry {
   /// Generated from `title` and `body` (migration).
   tsv       Unsupported("tsvector")? @default(dbgenerated())
   updatedAt DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  /// Hash of the texts that are embedded, and the model and hash last embedded.
+  partsHash   String? @map("parts_hash")
+  embeddedKey String? @map("embedded_key")
+  /// How often a person said "Not this one". A count only; nothing learns from it.
+  rejectedCount Int @default(0) @map("rejected_count")
 
   org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   product Product?     @relation(fields: [orgId, productId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
   asset   Asset?       @relation(fields: [orgId, assetId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  vectors SearchVector[]
 
+  @@unique([orgId, id])
   @@unique([orgId, productId])
   @@unique([orgId, assetId])
   @@index([orgId, stale])
   @@index([tsv], type: Gin)
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("search_entries")
+}
+
+/// One meaning of an entry: float32 values of length 1, little-endian (ADR 0005).
+model SearchVector {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  entryId     String   @map("entry_id") @db.Uuid
+  /// `what`, `use` or `looks`.
+  part        String   @db.VarChar(16)
+  model       String   @db.VarChar(80)
+  dimensions  Int
+  contentHash String   @map("content_hash") @db.VarChar(64)
+  vector      Bytes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entry SearchEntry  @relation(fields: [orgId, entryId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([orgId, entryId, model, part])
+  @@index([orgId, model])
+  @@map("search_vectors")
 }

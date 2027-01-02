@@ -20,6 +20,7 @@ const result = (name: string, extra: Partial<SearchResult> = {}): SearchResult =
     { field: 'attributes.base', label: 'Base', value: 'E26' },
   ],
   tier: 'exact',
+  reasons: ['E26'],
   ...extra,
 });
 
@@ -30,6 +31,8 @@ const found: SearchList = {
   page: 1,
   pageSize: 20,
   totalPages: 1,
+  wanted: null,
+  meaning: null,
   understood: [{ kind: 'quantity', label: 'Quantity', value: 'more than 5', text: 'more than 5' }],
 };
 
@@ -40,8 +43,9 @@ function Address() {
 const PROPERTIES = 'GET /properties?archived=false&page=1&pageSize=100';
 const properties = { items: [{ id: 'h', name: 'Hillside house', archivedAt: null }], total: 1, page: 1, pageSize: 100, totalPages: 1 };
 
-function show(url: string, responses: Record<string, unknown>, permissions = ['inventory:read', 'inventory:write', 'capture:use']) {
+function show(url: string, responses: Record<string, unknown>, permissions = ['inventory:read', 'inventory:write', 'capture:use'], ai = false) {
   const host = createTestPlatformHost({ permissions, responses: { [PROPERTIES]: properties, ...responses } });
+  vi.spyOn(host.viewer, 'isFeatureEnabled').mockImplementation((feature) => ai && feature === 'ai');
   render(
     <PlatformHostProvider host={host}>
       <MemoryRouter initialEntries={[url]}>
@@ -56,10 +60,10 @@ function show(url: string, responses: Record<string, unknown>, permissions = ['i
 describe('SearchPage', () => {
   it('shows exact and related results with what matched, and removes an understood fact', async () => {
     const asked = show('/inventory/search?q=e26+blub+more+than+5', { 'GET /search?q=e26+blub+more+than+5': found, 'GET /search?q=e26+blub': found });
-    expect(await screen.findByRole('link', { name: /LED bulb/ })).toHaveTextContent('Utility room, Shelf B. Matched: name, base');
+    expect(await screen.findByRole('link', { name: /LED bulb/ })).toHaveTextContent('Utility room, Shelf BE26');
     expect(screen.getByText('2 results for "e26 blub more than 5"')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Exact matches' })).toHaveTextContent('1 item');
-    expect(screen.getByRole('region', { name: 'Related' })).toHaveTextContent('Hallway lamp');
+    expect(screen.getByRole('region', { name: 'Best matches' })).toHaveTextContent('1 item');
+    expect(screen.getByRole('region', { name: 'Also related' })).toHaveTextContent('Hallway lamp');
     expect(asked()).toContain('/search?q=e26+blub+more+than+5');
 
     fireEvent.click(screen.getByRole('button', { name: 'Quantity: more than 5' }).querySelector('svg')!);
@@ -88,5 +92,25 @@ describe('SearchPage', () => {
     failing = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('link', { name: /LED bulb/ })).toBeInTheDocument();
+  });
+
+  it('shows the words first, then what AI understood and added, and says when AI is off', async () => {
+    const q = 'GET /search?q=something+for+walls';
+    const asked = show(
+      '/inventory/search?q=something+for+walls',
+      { [q]: found, [`${q}&meaning=true`]: { ...found, wanted: 'Fixing to a wall', meaning: 'used' } },
+      undefined,
+      true,
+    );
+    expect(await screen.findByText('Fixing to a wall')).toBeInTheDocument();
+    expect(asked()).toEqual(['/search?q=something+for+walls', '/search?q=something+for+walls&meaning=true']);
+    expect(screen.getByRole('button', { name: 'Search by picture' })).toBeInTheDocument();
+  });
+
+  it('says in one line that meaning is off', async () => {
+    const q = 'GET /search?q=bulb';
+    show('/inventory/search?q=bulb', { [q]: found, [`${q}&meaning=true`]: { ...found, meaning: 'off' } }, undefined, true);
+    expect(await screen.findByText(/Search by meaning and picture is off/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /LED bulb/ })).toBeInTheDocument();
   });
 });
