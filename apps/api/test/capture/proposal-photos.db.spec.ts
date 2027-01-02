@@ -19,7 +19,7 @@ import { toProposals } from '../../src/domain/capture/identify.map';
 import type { IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CaptureLabelHandler } from '../../src/domain/capture/label.job';
 import { CapturePhotoReread } from '../../src/domain/capture/photo-reread';
-import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
+import { call, get, keep, keepMany, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
 import { hold } from './hold';
 
@@ -89,7 +89,7 @@ beforeAll(async () => {
     Object.assign(w.app.get(runner, { strict: false }), { ai: ai.ai });
   }
   photos = [];
-  for (let index = 0; index < 7; index += 1) photos.push(await keep(w, w.home, await picture(640 + index, 480)));
+  photos.push(...(await keepMany(w, w.home, 7, 640, 480)));
   shelf = await place(w, await property(w));
 });
 
