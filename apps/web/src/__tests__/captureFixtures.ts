@@ -8,6 +8,9 @@ export const proposal = (id: string, position: number, name: string, over: Parti
   sessionId: 'c1',
   photoId: 'ph1',
   box: { x: 0.1 * position, y: 0.2, w: 0.08, h: 0.2 },
+  photos: [{ photoId: 'ph1', box: { x: 0.1 * position, y: 0.2, w: 0.08, h: 0.2 } }],
+  sources: [],
+  photoReading: null,
   position,
   status: 'ready',
   name,
@@ -45,12 +48,13 @@ export const batteries = proposal('p3', 3, 'AA batteries', { quantity: 2, countI
 export const bulb = proposal('p5', 5, 'Light bulb', {
   quantity: 2,
   status: 'needs_answer',
-  question: { text: 'Which bulbs are these?', detail: 'The label faces away.', options: [{ id: 'e26', label: 'Same as my E26 bulbs' }] },
+  question: { kind: 'choice', text: 'Which bulbs are these?', detail: 'The label faces away.', options: [{ id: 'e26', label: 'Same as my E26 bulbs' }] },
 });
 
 export const capture = (over: Partial<Capture> = {}): Capture => ({
   id: 'c1',
   purpose: 'items',
+  subject: 'several',
   suggestedPurpose: null,
   placeSuggestion: null,
   status: 'ready',

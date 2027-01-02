@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Container, Link, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Box, Button, Container, IconButton, Link, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { PhotoUploader } from '../../uploads/PhotoUploader';
 import type { Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
-import { createCapture, listOpenCaptures, type Capture, type CapturePurpose } from './api';
+import { createCapture, listOpenCaptures, type Capture, type CapturePurpose, type CaptureSubject } from './api';
 import { count, isOpen } from './display';
 import { takeHandedOver } from './handoff';
+import { SubjectChoice } from './SubjectChoice';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
 import { WhereField, type WhereValue } from './WhereField';
 
@@ -47,6 +49,9 @@ export function CapturePage() {
   const [waiting, setWaiting] = useState<Capture[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [subject, setSubject] = useState<CaptureSubject>('several');
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'));
 
   // A place that is gone is not offered back.
   const known = places.options.some((option) => option.placeId === where.placeId);
@@ -69,7 +74,7 @@ export function CapturePage() {
     try {
       const evidenceIds = [...new Set(saved.map((each) => each.id))];
       if (!isPlace) rememberPlace(where.placeId);
-      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : {}) });
+      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : { subject }) });
       navigate(`/capture/${capture.id}`, { state: location.state });
     } catch (e) {
       setFailure(errorMessage(e));
@@ -77,62 +82,68 @@ export function CapturePage() {
     }
   };
 
-  return (
-    <Container maxWidth="md" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 0, sm: 2 } }}>
-      <Typography variant="h4" component="h1">
-        Capture
-      </Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        {isPlace
-          ? 'Photograph a room, shelf or cabinet with all of it in view. Nothing is saved until you save it.'
-          : 'Photograph what you want to add, with the labels in view. Nothing is saved to inventory until you add it.'}
-      </Typography>
-
-      {canPlace && (
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          color="primary"
-          aria-label="What is in the photos?"
-          value={purpose}
-          onChange={(_, next: CapturePurpose | null) => {
-            if (next) setParams(next === 'place' ? { purpose: 'place' } : {}, { replace: true, state: location.state });
-          }}
-          sx={{ mb: 3, maxWidth: 420, '& .MuiToggleButton-root': { minHeight: 44, textTransform: 'none', fontWeight: 700 } }}
-        >
-          <ToggleButton value="items">Things</ToggleButton>
-          <ToggleButton value="place">A place</ToggleButton>
-        </ToggleButtonGroup>
+  const choice = isPlace ? 'place' : subject;
+  const header = (back: () => void) => (
+    <>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, mb: 2 }}>
+        {phone && (
+          <IconButton aria-label="Back" onClick={back} sx={{ width: 44, height: 44, ml: -1 }}>
+            <ArrowBackIosNewIcon fontSize="small" />
+          </IconButton>
+        )}
+        <Typography variant="h4" component="h1" sx={{ fontSize: { xs: '1.35rem', sm: '2.125rem' } }}>
+          Add from photos
+        </Typography>
+      </Stack>
+      {!phone && (
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
+          Nothing is saved to inventory until you add it.
+        </Typography>
       )}
-
+      <SubjectChoice
+        value={choice}
+        withPlace={canPlace}
+        onChange={(next) => {
+          if (next !== 'place') setSubject(next);
+          if ((next === 'place') !== isPlace) setParams(next === 'place' ? { purpose: 'place' } : {}, { replace: true, state: location.state });
+        }}
+      />
       {failure && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert severity="error" sx={{ mt: 2 }}>
           {failure}
         </Alert>
       )}
+    </>
+  );
+  const leave = () => navigate(isPlace ? '/properties' : '/inventory');
 
+  return (
+    <Container maxWidth="sm" sx={{ py: { xs: 0, sm: 4 }, px: { xs: 0, sm: 2 } }}>
       {ai || isPlace ? (
         <PhotoUploader
           title="Add photos"
-          bare
+          compact={{ header }}
           maxFiles={MAX_PHOTOS}
           takeFiles={files.take}
-          onCancel={() => navigate(isPlace ? '/properties' : '/inventory')}
-          primaryAction={{ label: !isPlace ? 'Find what is in them' : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
+          onCancel={leave}
+          primaryAction={{ label: !isPlace ? 'Find details' : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
         >
-          <Box sx={{ mt: 3 }}>
-            <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : 'Where does it go?'} places={places} value={where} onChange={setWhere} />
+          <Box sx={{ mt: 2 }}>
+            <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : subject === 'one' ? 'Where does it go? (optional)' : 'Where do they go? (optional)'} places={places} value={where} onChange={setWhere} />
           </Box>
         </PhotoUploader>
       ) : (
-        <Alert severity="info">
-          <Typography sx={{ mb: 1 }}>AI is off, so photos cannot be looked at. You can still add things yourself.</Typography>
-          {viewer.hasPermission('inventory:write') && (
-            <Button component={RouterLink} to="/inventory/new" variant="contained" sx={action}>
-              Add by hand
-            </Button>
-          )}
-        </Alert>
+        <>
+          {header(leave)}
+          <Alert severity="info" sx={{ mt: 2 }}>
+            <Typography sx={{ mb: 1 }}>AI is off, so photos cannot be looked at. You can still add things yourself.</Typography>
+            {viewer.hasPermission('inventory:write') && (
+              <Button component={RouterLink} to="/inventory/new" variant="contained" sx={action}>
+                Add by hand
+              </Button>
+            )}
+          </Alert>
+        </>
       )}
 
       {waiting.length > 0 && (

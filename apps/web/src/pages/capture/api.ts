@@ -12,6 +12,8 @@ export type CaptureStatus = 'processing' | 'ready' | 'done' | 'failed';
 export type ProposalStatus = 'ready' | 'needs_answer' | 'accepted' | 'rejected';
 export type TrackAs = 'stock' | 'asset';
 export type CapturePurpose = 'items' | 'place';
+/** Whether every photo shows the same item, or the photos show several. */
+export type CaptureSubject = 'one' | 'several';
 
 /** What was seen of a place, and where it would go. All of it a suggestion. */
 export interface PlaceSuggestion {
@@ -45,6 +47,10 @@ export interface AcceptedPlace {
 }
 
 export interface Question {
+  /** `choice` is the only kind that takes "Something else" or a photo of the label. */
+  kind: 'choice' | 'same_thing' | 'stray_photo' | 'no_photos';
+  /** The photo a `stray_photo` question is about. */
+  photoId?: string | null;
   text: string;
   detail: string | null;
   options: Array<{ id: string; label: string }>;
@@ -67,6 +73,12 @@ export interface Proposal {
   sessionId: string;
   photoId: string | null;
   box: Rect | null;
+  /** Every photo of the item, the main one first. */
+  photos: Array<{ photoId: string; box: Rect | null }>;
+  /** Which photo a value was read from: `name`, `brand`, `model`, `expiresOn`, `attr:<key>` or `extra:<label>`. */
+  sources: Array<{ field: string; photoId: string }>;
+  /** The item is being read again after its photos changed, or could not be. */
+  photoReading: 'reading' | 'failed' | null;
   position: number;
   status: ProposalStatus;
   name: string;
@@ -109,6 +121,7 @@ export interface CapturePhoto {
 export interface Capture {
   id: string;
   purpose: CapturePurpose;
+  subject: CaptureSubject;
   suggestedPurpose: CapturePurpose | null;
   placeSuggestion: PlaceSuggestion | null;
   status: CaptureStatus;
@@ -147,7 +160,7 @@ const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 /** Label photos answer a question; the screens never show them as the capture's photos. */
 const shown = (capture: Capture): Capture => ({ ...capture, photos: capture.photos.filter((photo) => !photo.isLabel) });
 
-export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose }) =>
+export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject }) =>
   api.post<Capture>('/captures', input).then(shown);
 /** What still waits for the person; the API decides which those are. */
 export const listOpenCaptures = (api: PlatformApiClient) => api
@@ -175,3 +188,6 @@ export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string)
 export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
   api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch).then(shown);
 export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`).then(shown);
+/** Which open items a photo shows. None and no `somethingElse` takes the photo out of the capture. */
+export const movePhoto = (api: PlatformApiClient, id: string, photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) =>
+  api.put<Capture>(`${path(id)}/photos/${encodeURIComponent(photoId)}/items`, input).then(shown);
