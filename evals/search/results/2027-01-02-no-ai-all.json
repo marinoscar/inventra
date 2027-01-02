@@ -1,0 +1,502 @@
+{
+ "provider": "none",
+ "model": "no-ai",
+ "split": "all",
+ "createdAt": "2027-01-02T09:01:40.968Z",
+ "costUsd": 0,
+ "prices": {
+  "input": 0,
+  "output": 0,
+  "embed": 0
+ },
+ "summary": {
+  "kinds": {
+   "name": {
+    "n": 10,
+    "first": 100,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 0.03
+   },
+   "alias": {
+    "n": 10,
+    "first": 80,
+    "top3": 80,
+    "violations": 0,
+    "seconds": 0.02
+   },
+   "facts": {
+    "n": 10,
+    "first": 90,
+    "top3": 100,
+    "violations": 0,
+    "seconds": 0.02
+   },
+   "absent": {
+    "n": 5,
+    "first": null,
+    "top3": null,
+    "violations": 0,
+    "seconds": 0.02
+   }
+  },
+  "words": {
+   "n": 35,
+   "first": 90,
+   "top3": 93.3,
+   "violations": 0,
+   "seconds": 0.03
+  },
+  "pictures": {
+   "n": 0,
+   "first": null,
+   "top3": null,
+   "violations": 0,
+   "seconds": null
+  },
+  "violations": 0
+ },
+ "cases": [
+  {
+   "id": "name-01",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hammer-claw",
+    "drill-yellow"
+   ],
+   "seconds": 0.05,
+   "q": "clw hammer"
+  },
+  {
+   "id": "name-02",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "stud-finder"
+   ],
+   "seconds": 0.03,
+   "q": "stud fidner"
+  },
+  {
+   "id": "name-03",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mouse",
+    "earbuds",
+    "headphones-white"
+   ],
+   "seconds": 0.03,
+   "q": "wireles mouse"
+  },
+  {
+   "id": "name-04",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "dehumidifier"
+   ],
+   "seconds": 0.03,
+   "q": "dehumidifer"
+  },
+  {
+   "id": "name-05",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "colander"
+   ],
+   "seconds": 0.03,
+   "q": "colandar"
+  },
+  {
+   "id": "name-06",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "bulb-e26-15",
+    "bulb-e26-9",
+    "bulb-smart"
+   ],
+   "seconds": 0.03,
+   "q": "e26 blub"
+  },
+  {
+   "id": "name-07",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "extension-cord",
+    "bungees",
+    "drill-green"
+   ],
+   "seconds": 0.04,
+   "q": "extention cord"
+  },
+  {
+   "id": "name-08",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "binoculars"
+   ],
+   "seconds": 0.03,
+   "q": "binoculers"
+  },
+  {
+   "id": "name-09",
+   "kind": "name",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "filter-16204",
+    "filter-16251",
+    "filter-20201"
+   ],
+   "seconds": 0.03,
+   "q": "furnance filter"
+  },
+  {
+   "id": "name-10",
+   "kind": "name",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-green",
+    "drill-blue",
+    "tire-inflator"
+   ],
+   "seconds": 0.02,
+   "q": "cordles drill"
+  },
+  {
+   "id": "alias-01",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "wrench-adjustable"
+   ],
+   "seconds": 0.02,
+   "q": "spanner"
+  },
+  {
+   "id": "alias-02",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "missing",
+   "rank": null,
+   "shown": [
+    "screwdriver-red",
+    "screwdriver-black",
+    "screwdriver-blue"
+   ],
+   "seconds": 0.02,
+   "q": "power screwdriver"
+  },
+  {
+   "id": "alias-03",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "flashlight"
+   ],
+   "seconds": 0.02,
+   "q": "torch"
+  },
+  {
+   "id": "alias-04",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "sofa"
+   ],
+   "seconds": 0.02,
+   "q": "couch"
+  },
+  {
+   "id": "alias-05",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "vacuum-upright"
+   ],
+   "seconds": 0.02,
+   "q": "hoover"
+  },
+  {
+   "id": "alias-06",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "pan-cast",
+    "pan-fry"
+   ],
+   "seconds": 0.02,
+   "q": "skillet"
+  },
+  {
+   "id": "alias-07",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "backpack"
+   ],
+   "seconds": 0.02,
+   "q": "rucksack"
+  },
+  {
+   "id": "alias-08",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "missing",
+   "rank": 10,
+   "shown": [
+    "filter-fridge",
+    "heater",
+    "water-bottle"
+   ],
+   "seconds": 0.02,
+   "q": "weed eater"
+  },
+  {
+   "id": "alias-09",
+   "kind": "alias",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "flash-drive",
+    "drill-blue",
+    "drive"
+   ],
+   "seconds": 0.03,
+   "q": "thumb drive"
+  },
+  {
+   "id": "alias-10",
+   "kind": "alias",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "hex-keys",
+    "keyboard",
+    "batt-coin"
+   ],
+   "seconds": 0.02,
+   "q": "allen key"
+  },
+  {
+   "id": "facts-01",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "drill-green",
+    "extension-cord",
+    "hex-keys"
+   ],
+   "seconds": 0.03,
+   "q": "what I bought in December 2026 for the garage"
+  },
+  {
+   "id": "facts-02",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "batt-aa-re",
+    "baking-sheet",
+    "whisk"
+   ],
+   "seconds": 0.03,
+   "q": "bought in December 2026"
+  },
+  {
+   "id": "facts-03",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "dish-soap",
+    "pressure-cooker",
+    "toaster-red"
+   ],
+   "seconds": 0.03,
+   "q": "bought in March 2026 in the kitchen"
+  },
+  {
+   "id": "facts-04",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "towel-grey",
+    "towel-blue",
+    "bleach"
+   ],
+   "seconds": 0.03,
+   "q": "things in the laundry room"
+  },
+  {
+   "id": "facts-05",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "zip-ties",
+    "nails-common",
+    "nails-finish"
+   ],
+   "seconds": 0.02,
+   "q": "more than 50"
+  },
+  {
+   "id": "facts-06",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "batt-aa",
+    "batt-aaa"
+   ],
+   "seconds": 0.02,
+   "q": "batteries, more than 10"
+  },
+  {
+   "id": "facts-07",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "paint-white",
+    "paint-green",
+    "paint-blue"
+   ],
+   "seconds": 0.02,
+   "q": "paint in the basement"
+  },
+  {
+   "id": "facts-08",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "mug-blue",
+    "mug-green",
+    "mug-red"
+   ],
+   "seconds": 0.03,
+   "q": "mug in the kitchen"
+  },
+  {
+   "id": "facts-09",
+   "kind": "facts",
+   "split": "held",
+   "outcome": "first",
+   "rank": 1,
+   "shown": [
+    "tape-packing"
+   ],
+   "seconds": 0.02,
+   "q": "tape in the office"
+  },
+  {
+   "id": "facts-10",
+   "kind": "facts",
+   "split": "tune",
+   "outcome": "top3",
+   "rank": 2,
+   "shown": [
+    "chair-office",
+    "chair-white"
+   ],
+   "seconds": 0.02,
+   "q": "chairs, less than 3"
+  },
+  {
+   "id": "absent-01",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.02,
+   "q": "telescope"
+  },
+  {
+   "id": "absent-02",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.02,
+   "q": "chainsaw"
+  },
+  {
+   "id": "absent-03",
+   "kind": "absent",
+   "split": "held",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.03,
+   "q": "baby stroller"
+  },
+  {
+   "id": "absent-04",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.02,
+   "q": "surfboard"
+  },
+  {
+   "id": "absent-05",
+   "kind": "absent",
+   "split": "tune",
+   "outcome": "clear",
+   "claimed": [],
+   "seconds": 0.02,
+   "q": "violin"
+  }
+ ]
+}

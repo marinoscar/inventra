@@ -7,7 +7,7 @@
  */
 export const QUERY_MAX = 300;
 const MAX_TERMS = 12;
-const STOP_WORDS = new Set('a an and are at be do for have i in is it my of on or the to where with'.split(' '));
+const STOP_WORDS = new Set('a an and are at be do for have i in is it item items my of on or stuff the thing things to where with'.split(' '));
 /** Not "in": "5 in the garage" is not five inches. */
 const UNITS = 'w|kw|v|a|ah|mah|wh|k|lm|mm|cm|m|ft|gb|tb|oz|lb|kg|g|ml|l|gal';
 

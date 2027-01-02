@@ -84,6 +84,8 @@ jobs:
       # and a run over three pictures with the fake provider. No key, no cost.
       - run: node --test evals/capture/*.test.mjs
       - run: node scripts/eval-capture.mjs --provider fake --cases 001-hammer,077-dated-detergent,002-screwdriver --no-store
+      # The search evaluation's scoring and set (evals/search).
+      - run: node --test evals/search/*.test.mjs
 
   api-tests:
     name: API unit tests, conformance
@@ -146,6 +148,12 @@ jobs:
       - run: npm run prisma:seed --workspace=api
       # In parallel, each worker on its own copy of the database.
       - run: npm run test:db --workspace=api -- --maxWorkers=100% --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # The word and fact searches of the search evaluation, with no AI: the right
+      # item in the first three at least 95% of the time. The held third stays out.
+      - if: matrix.shard == 1
+        run: |
+          npm run build --workspace=api
+          node scripts/eval-search.mjs --provider none --split tune --kinds name,facts,absent --require 95 --no-store
 
   web:
     name: Web ${{ matrix.shard == 1 && 'typecheck, build, tests' || 'tests' }} (${{ matrix.shard }}/2)

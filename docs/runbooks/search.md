@@ -24,7 +24,7 @@ Measured on 2027-01-02 with invented items and drawings:
 
 The price list has no price for `text-embedding-3-small`: the provider's price page could not be reached to check one, so its cost is shown as unknown. At the commonly listed $0.02 per million tokens, indexing 1,000 items would be well under one cent.
 
-The similarity threshold (0.3) was set from 12 items: unrelated searches reached about 0.3, fitting ones 0.33 to 0.73. It is not the evaluation of #65.
+Something is listed as near from a similarity of 0.3. It is called a best match by meaning alone only from 0.6: below that it is under "Also related". How well search does, and how to measure it again, is in [evals/search](../../evals/search/README.md).
 
 ## The `pg_trgm` extension
 

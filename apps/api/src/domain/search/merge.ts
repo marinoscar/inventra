@@ -5,6 +5,7 @@
  * - Facts filter Best matches; what fits the words or the meaning but not the
  *   facts is listed under Also related.
  * - Lists are merged by rank (reciprocal rank fusion), each thing once.
+ * - Meaning alone claims nothing unless something is close: see `close`.
  */
 const RRF_K = 60;
 
@@ -25,14 +26,19 @@ export interface Lists {
   words: readonly string[];
   partial: readonly string[];
   near: readonly string[];
+  /** Something is close enough in meaning to be called a match without a word for it. */
+  close?: boolean;
   /** Facts do not hold: words found, or near in meaning. */
   otherWords: readonly string[];
   otherNear: readonly string[];
 }
 
-export function merge({ pinned, words, partial, near, otherWords, otherNear }: Lists): { best: string[]; related: string[] } {
-  const best = [...new Set([...pinned, ...fuse(words, near)])];
+export function merge({ pinned, words, partial, near, close = true, otherWords, otherNear }: Lists): { best: string[]; related: string[] } {
+  const claim = close || words.length > 0;
+  const best = [...new Set([...pinned, ...(claim ? fuse(words, near) : [])])];
   const taken = new Set(best);
-  const related = fuse(partial, otherWords, otherNear).filter((id) => !taken.has(id));
+  // Unclaimed, what is near keeps its place ahead of the rest.
+  const rest = [...(claim ? [] : near), ...fuse(partial, otherWords, otherNear)];
+  const related = [...new Set(rest)].filter((id) => !taken.has(id));
   return { best, related };
 }
