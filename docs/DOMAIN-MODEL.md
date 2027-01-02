@@ -20,8 +20,9 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
 | Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
-| Capture | One set of photos (later also documents) looked at together: up to 40 photos and 200 proposals. Its purpose is items or a place; for items, the person says the photos are of one thing or of several. It is processing, ready to review, done or failed | Three photos of the pantry shelves; four photos of one drill |
+| Capture | One set of photos (later also documents) looked at together: up to 40 photos and 200 proposals. Its purpose is items, a place or an invoice; for items, the person says the photos are of one thing or of several. It is processing, ready to review, done or failed | Three photos of the pantry shelves; four photos of one drill |
 | Capture group | Photos of an items capture that are looked at together: five, in the order taken, or all the photos of one thing. It is waiting, working, done or failed, and only a failed one is tried again | Photos 6 to 10 of a 36-photo capture |
+| Document capture | A capture of a receipt, invoice or order (PDF of up to 20 pages, photos or screenshots), read three pages to a group. Its proposals are the lines; accepting records the items, the purchase and the document together. It starts with no place. How many a line is, is worked out in code with the reason shown, or asked | `LED A19 E26 4PK`, `QTY 2` is 8 bulbs |
 | To review | The open captures, one entry each, never one per item: ready for you, still working, or needing a hand | "34 things, 3 questions" |
 | Already here | A proposal whose known product is recorded in the capture's place or inside it. It is not added unless a person says so | "You have 3 here, the photos show 8." |
 | Proposal | Something a photo, document or web page may show, waiting for a person. It is ready, needs an answer, accepted or rejected | "Almond flour, 1 lb" |
@@ -36,7 +37,7 @@ Track it as an **asset** if you would ask "what happened to that one?". Track it
 
 ## Web lookups
 
-A **lookup** is what the AI provider's web search says about one product, each value with the page it came from. It is shown apart and saved only when a person adds it, as `inferred` with the page kept, never over a value that was stated, read or observed. Only names, codes and, for a receipt line, the printed line and shop are sent.
+A **lookup** is what the AI provider's web search says about one product, each value with the page it came from. It is shown apart and saved only when a person adds it, as `inferred` with the page kept, never over a value that was stated, read or observed. Only names, codes and, for a receipt line, the printed line and shop are sent. Each goods line of a document is looked up as soon as it is read; services and gift cards are not.
 
 ## Sources of a fact
 
@@ -60,3 +61,7 @@ Screens name them "Suggested", "You said so", "Read from a document" and "Checke
 - An **empty lot** (quantity 0) is history: it holds nothing and is in no count.
 - **Last confirmed** is when a person checked, not when the record changed.
 - A **place** is where a thing is, not who owns it or who has it.
+
+## Sharing into the app
+
+On Android the installed app is in the share menu for pictures and PDFs (the manifest's `share_target`, taken by the service worker, so it needs the notifications slice). On an iPhone a web app cannot be: choose the file or photo in Inventra.

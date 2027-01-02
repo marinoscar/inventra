@@ -129,10 +129,13 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
     const proposals =
       group.subject === 'one' ? withRest(read, group.photos.slice(MAX_MODEL_PHOTOS).map((photo) => photo.id)) : read;
     const usage = await usageOf(this.pricing, response);
-    const suggested = parsed.showsPlace ? 'place' : 'items';
+    const suggested = parsed.showsDocument ? 'invoice' : parsed.showsPlace ? 'place' : 'items';
     const settled = await this.results.ready(orgId, sessionId, proposals, usage, suggested, group.id);
     if (!settled) return;
     this.logger.log(`job ${job.id}: ${proposals.length} proposal(s) for capture ${sessionId}`);
+
+    // The first step decided it is a receipt: it is read as one, and nobody is told yet.
+    if (suggested === 'invoice' && settled.ended && settled.found === 0 && (await this.results.readAsDocument(orgId, sessionId))) return;
 
     // The group is saved: nothing below may turn it into a failure.
     try {

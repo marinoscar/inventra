@@ -23,6 +23,8 @@ export interface PhotoUploaderProps extends Omit<UseUploadQueueOptions, 'onStora
   bare?: boolean;
   /** Also accept PDF documents. */
   allowDocuments?: boolean;
+  /** What the buttons and counts call them; by default "files" when documents are accepted. */
+  noun?: 'photos' | 'files';
   /** Shows the back arrow and Cancel. */
   onCancel?: () => void;
   /** What comes next, given what was saved. Without it there is no such button. */
@@ -154,7 +156,7 @@ function SmallTile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () 
   );
 }
 
-export function PhotoUploader({ compact, title = 'Add photos', bare = false, allowDocuments = false, onCancel, primaryAction, maxFiles, takeFiles, children, ...options }: PhotoUploaderProps) {
+export function PhotoUploader({ compact, title = 'Add photos', bare = false, allowDocuments = false, noun: called, onCancel, primaryAction, maxFiles, takeFiles, children, ...options }: PhotoUploaderProps) {
   const { api, viewer } = usePlatformHost();
   const [storage, setStorage] = useState<'checking' | 'ready' | 'off'>('checking');
   const [refused, setRefused] = useState(false);
@@ -234,7 +236,7 @@ export function PhotoUploader({ compact, title = 'Add photos', bare = false, all
     cancelAll();
     onCancel?.();
   };
-  const noun = allowDocuments ? 'files' : 'photos';
+  const noun = called ?? (allowDocuments ? 'files' : 'photos');
 
   return (
     <Box component="section" aria-label={title} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={dropped}>

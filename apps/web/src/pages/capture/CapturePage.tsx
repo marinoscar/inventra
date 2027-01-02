@@ -13,6 +13,7 @@ import { createCapture, type CapturePurpose, type CaptureSubject } from './api';
 import { rememberFromPlace } from './fromPlace';
 import { GoesInCard } from './GoesInCard';
 import { takeHandedOver } from './handoff';
+import { takeShared } from './shared';
 import { SubjectChoice } from './SubjectChoice';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
 import { WhereField, type WhereValue } from './WhereField';
@@ -39,7 +40,16 @@ export function CapturePage() {
   const [changing, setChanging] = useState(false);
   const where = isPlace ? container : things;
   const setWhere = isPlace ? setContainer : setThings;
-  const [files] = useState(() => ({ take: takeHandedOver }));
+  // Shared from another app (the installed app's share menu): waited for before the uploader asks.
+  const [files, setFiles] = useState(() => (params.has('shared') ? null : { take: takeHandedOver }));
+  useEffect(() => {
+    if (files) return;
+    let stopped = false;
+    void takeShared().then((shared) => !stopped && setFiles({ take: () => shared.splice(0) }));
+    return () => {
+      stopped = true;
+    };
+  }, [files]);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [lookUp, setLookUp] = useState(true);
@@ -59,7 +69,13 @@ export function CapturePage() {
     try {
       const evidenceIds = [...new Set(saved.map((each) => each.id))];
       if (!isPlace) rememberPlace(where.placeId);
-      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : { subject, ...(lookUp ? {} : { lookUp }) }) });
+      const capture = await createCapture(api, {
+        evidenceIds,
+        ...(where.placeId ? { placeId: where.placeId } : {}),
+        // Without AI only a document is worth keeping: it is stored and the purchase typed.
+        ...(isPlace ? { purpose } : ai ? { subject, ...(lookUp ? {} : { lookUp }) } : { purpose: 'invoice' as const }),
+        ...(!isPlace && asked ? { placeFromHere: true } : {}),
+      });
       if (!isPlace && asked) rememberFromPlace(capture.id);
       navigate(`/capture/${capture.id}`, { state: location.state });
     } catch (e) {
@@ -124,33 +140,34 @@ export function CapturePage() {
 
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 0, sm: 4 }, px: { xs: 0, sm: 2 } }}>
-      {ai || isPlace ? (
-        <PhotoUploader
-          title="Add photos"
-          compact={{ header }}
-          maxFiles={MAX_PHOTOS}
-          takeFiles={files.take}
-          onCancel={leave}
-          primaryAction={{ label: !isPlace ? (target ? 'Find what is in them' : 'Find details') : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
-        >
-          {!goesIn && !naming && (
-            <Box sx={{ mt: 2 }}>
-              <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : subject === 'one' ? 'Where does it go? (optional)' : 'Where do they go? (optional)'} places={places} value={where} onChange={setWhere} />
-            </Box>
+      {!ai && !isPlace && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <Typography sx={{ mb: 1 }}>AI is off, so photos cannot be looked at. A receipt is still kept, and you can type it. You can also add things yourself.</Typography>
+          {viewer.hasPermission('inventory:write') && (
+            <Button component={RouterLink} to="/inventory/new" variant="contained" sx={action}>
+              Add by hand
+            </Button>
           )}
-        </PhotoUploader>
-      ) : (
-        <>
-          {header(leave)}
-          <Alert severity="info" sx={{ mt: 2 }}>
-            <Typography sx={{ mb: 1 }}>AI is off, so photos cannot be looked at. You can still add things yourself.</Typography>
-            {viewer.hasPermission('inventory:write') && (
-              <Button component={RouterLink} to="/inventory/new" variant="contained" sx={action}>
-                Add by hand
-              </Button>
+        </Alert>
+      )}
+      {files && (
+          <PhotoUploader
+            title="Add photos"
+            allowDocuments={!isPlace}
+          noun="photos"
+            documentKind="invoice"
+            compact={{ header }}
+            maxFiles={MAX_PHOTOS}
+            takeFiles={files.take}
+            onCancel={leave}
+            primaryAction={{ label: !isPlace ? (!ai ? 'Keep the receipt' : target ? 'Find what is in them' : 'Find details') : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
+          >
+            {!goesIn && !naming && (
+              <Box sx={{ mt: 2 }}>
+                <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : subject === 'one' ? 'Where does it go? (optional)' : 'Where do they go? (optional)'} places={places} value={where} onChange={setWhere} />
+              </Box>
             )}
-          </Alert>
-        </>
+          </PhotoUploader>
       )}
 
       <ToReviewLink fullWidth sx={{ mt: 3, mb: 2, minHeight: 52, borderRadius: '14px' }} />

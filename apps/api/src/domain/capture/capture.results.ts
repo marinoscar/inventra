@@ -1,15 +1,18 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { MAX_GROUP_PROPOSALS, MAX_PROPOSALS } from '@app/shared';
+import { JobsService } from '@marinoscar/platform-api/jobs';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDate } from '../catalog/catalog.scope';
+import { enqueueInvoice } from './invoice.queue';
+import { partsOf, storedInvoice, type PartPlan, type PartResult, type ReadLine } from './invoice.map';
 import { recordUsage, type AiUsage } from './capture.ai';
 import { CaptureMatching } from './capture.matching';
 import { ItemLookupService } from './lookup.service';
-import { LIMITS, lockSession, settleSession, type Settled } from './capture.scope';
-import { newProposalSchema, type CaptureSubject, type NewProposal, type ParsedProposal } from './capture.schemas';
+import { LIMITS, lockSession, settleSession, type Settled, dropGroups } from './capture.scope';
+import { newProposalSchema, type CapturePurpose, type CaptureSubject, type NewProposal, type ParsedProposal } from './capture.schemas';
 import { mergeAcrossGroups } from './group-merge';
 import { PENDING_GROUP_STATUSES, positionOf } from './group-state';
 import { withoutLostPhotos } from './identify.map';
@@ -38,6 +41,12 @@ const PHOTOS = {
   orderBy: { position: 'asc' },
 } satisfies Prisma.CapturePhotoFindManyArgs;
 
+/** The shop as another part of the document read it: a later page seldom names it. */
+async function sellerOf(tx: Tx, sessionId: string): Promise<string | null> {
+  const groups = await tx.captureGroup.findMany({ where: { sessionId }, select: { result: true }, orderBy: { position: 'asc' } });
+  return groups.map((group) => (group.result as PartResult | null)?.header.seller).find(Boolean) ?? null;
+}
+
 /**
  * How identification (#33) hands back what it found. A group, and a place, is
  * written only while it still waits, so running a job again never doubles its
@@ -49,6 +58,7 @@ export class CaptureResults {
   constructor(
     private readonly prisma: PrismaService,
     private readonly matching: CaptureMatching,
+    private readonly jobs: JobsService,
     @Optional() private readonly lookups?: ItemLookupService,
   ) {}
 
@@ -73,7 +83,7 @@ export class CaptureResults {
     sessionId: string,
     found: readonly NewProposal[],
     usage: AiUsage = {},
-    suggestedPurpose: 'items' | 'place' | null = null,
+    suggestedPurpose: CapturePurpose | null = null,
     groupId?: string,
   ): Promise<Settled | null> {
     const proposals = newProposalSchema.array().max(MAX_GROUP_PROPOSALS).parse(found);
@@ -90,11 +100,80 @@ export class CaptureResults {
       // A place only when every group saw one.
       if (suggestedPurpose) {
         await tx.captureSession.updateMany({
-          where: { id: sessionId, ...(suggestedPurpose === 'place' ? { suggestedPurpose: null } : {}) },
+          where: { id: sessionId, ...(suggestedPurpose === 'place' ? { suggestedPurpose: null } : {}), ...(suggestedPurpose === 'items' ? { NOT: { suggestedPurpose: 'invoice' } } : {}) },
           data: { suggestedPurpose },
         });
       }
       return { status: 'done', dropped };
+    });
+  }
+
+  /** A part of a document, claimed to be read; null when it is gone or already read. */
+  claimPart(orgId: string, sessionId: string, groupId: string): Promise<{ userId: string | null; part: PartPlan; evidence: Map<string, string> } | null> {
+    return this.inCapture(orgId, sessionId, async (tx) => {
+      const group = await this.waitingGroup(tx, sessionId, groupId);
+      if (!group) return null;
+      const { userId } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { userId: true } });
+      const { part } = await tx.captureGroup.update({ where: { id: group.id }, data: { status: 'working' }, select: { part: true } });
+      const photos = await tx.capturePhoto.findMany({ where: { sessionId }, select: { id: true, evidenceId: true } });
+      return { userId, part: part as unknown as PartPlan, evidence: new Map(photos.map((photo) => [photo.id, photo.evidenceId])) };
+    });
+  }
+
+  /** Saves what one part of a document says: its lines as proposals, matched, and the group `done`. */
+  async readyLines(orgId: string, sessionId: string, groupId: string, result: PartResult, lines: ReadLine[], usage: AiUsage): Promise<Settled | null> {
+    const lookUp = this.lookups ? await this.lookups.automatic(orgId) : false;
+    return this.finishGroup(orgId, sessionId, groupId, usage, async (tx, group) => {
+      const room = Math.max(0, MAX_PROPOSALS - (await tx.proposal.count({ where: { sessionId } })));
+      const rows = lines.slice(0, room).map(({ proposal, line }) => ({ ...newProposalSchema.parse(proposal), line, id: randomUUID() }));
+      await tx.proposal.createMany({
+        data: rows.map(({ question, box, expiresOn, photos: _photos, line, ...proposal }, index) => ({
+          ...proposal,
+          orgId,
+          sessionId,
+          groupId: group.id,
+          position: (group.position - 1) * MAX_PROPOSALS + index + 1,
+          status: question ? 'needs_answer' : 'ready',
+          question: question ?? Prisma.DbNull,
+          box: box ?? Prisma.DbNull,
+          expiresOn: toDate(expiresOn),
+          line: line as unknown as Prisma.InputJsonValue,
+        })),
+      });
+      await tx.proposalPhoto.createMany({
+        data: rows.map((row) => ({ orgId, proposalId: row.id, photoId: row.line.photoId, position: 1, box: row.box ?? Prisma.DbNull })),
+      });
+      if (rows.length) await this.matching.run(tx, { id: { in: rows.map((row) => row.id) } }, { ask: false });
+      // A thing is looked up with its printed line and the shop; a service or a gift card is not.
+      const things = rows.filter((row) => row.line.kind === 'item');
+      if (lookUp && things.length) {
+        const shop = result.header.seller ?? (await sellerOf(tx, sessionId));
+        await this.lookups!.forProposals(tx, orgId, sessionId, {
+          ids: things.map((row) => row.id),
+          lines: new Map(things.map((row) => [row.id, { line: row.line.text, shop }])),
+        });
+      }
+      return { status: 'done', dropped: lines.length - rows.length, result: result as unknown as Prisma.InputJsonValue };
+    });
+  }
+
+  /** The first look said the pictures are a receipt or an order: read them as one. */
+  readAsDocument(orgId: string, sessionId: string): Promise<boolean | null> {
+    return this.inCapture(orgId, sessionId, async (tx) => {
+      const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true, invoice: true } });
+      if (session.purpose !== 'items') return false;
+      const photos = await tx.capturePhoto.findMany({ ...PHOTOS, where: { sessionId, isLabel: false } });
+      const parts = partsOf(photos.map((photo) => ({ photoId: photo.id, pages: null })));
+      await dropGroups(tx, sessionId);
+      await tx.captureSession.update({
+        where: { id: sessionId },
+        data: { purpose: 'invoice', status: 'processing', finishedAt: null, ...(storedInvoice(session.invoice).keepPlace ? {} : { placeId: null }) },
+      });
+      for (const [index, part] of parts.entries()) {
+        const { id } = await tx.captureGroup.create({ data: { orgId, sessionId, position: index + 1, part: part as object }, select: { id: true } });
+        await enqueueInvoice(this.jobs, tx, orgId, sessionId, id);
+      }
+      return true;
     });
   }
 
@@ -182,7 +261,7 @@ export class CaptureResults {
 
   private waitingGroup(tx: Tx, sessionId: string, id: string | undefined) {
     return tx.captureGroup.findFirst({
-      where: { id, sessionId, status: { in: PENDING_GROUP_STATUSES }, session: { purpose: 'items' } },
+      where: { id, sessionId, status: { in: PENDING_GROUP_STATUSES }, session: { purpose: { in: ['items', 'invoice'] } } },
       orderBy: { position: 'asc' },
       select: { id: true, position: true },
     });

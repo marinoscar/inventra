@@ -59,7 +59,7 @@ const found = (changes: Partial<IdentifiedObject> = {}): IdentifiedObject => ({
   maybeSameAs: null,
   ...changes,
 });
-const answer = (...objects: IdentifiedObject[]) => ({ outputText: JSON.stringify({ showsPlace: false, objects, strayPhotos: [] }) });
+const answer = (...objects: IdentifiedObject[]) => ({ outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects, strayPhotos: [] }) });
 
 const SESSION = '44444444-4444-4444-8444-444444444444';
 const photoId = '55555555-5555-4555-8555-555555555555';
@@ -111,9 +111,9 @@ describe('the answer schema', () => {
       attributes: [], extraDetails: [], quantity: 1, countIsCertain: true, looks: null, usedFor: null,
       alsoCalled: [], labelText: null, expiresOn: null, box: null, confidence: 0.9, photos: [], sources: [], maybeSameAs: null,
     };
-    const of = (length: number) => identifyResultSchema.safeParse({ showsPlace: false, objects: Array.from({ length }, () => one), strayPhotos: [] }).success;
+    const of = (length: number) => identifyResultSchema.safeParse({ showsPlace: false, showsDocument: false, objects: Array.from({ length }, () => one), strayPhotos: [] }).success;
     expect([of(MAX_OBJECTS), of(MAX_OBJECTS + 1)]).toEqual([true, false]);
-    expect(identifyResultSchema.safeParse({ showsPlace: false, objects: [{ ...one, photo: 1.5 }], strayPhotos: [] }).success).toBe(false);
+    expect(identifyResultSchema.safeParse({ showsPlace: false, showsDocument: false, objects: [{ ...one, photo: 1.5 }], strayPhotos: [] }).success).toBe(false);
   });
 });
 
@@ -315,7 +315,7 @@ describe('several photos', () => {
     found({ name: 'Invented cordless drill', category: 'tools', attributes: [], quantity: 1, photos: [{ photo: 2, box }], ...changes });
 
   it('tells the model the photos are of one thing, and gives one item with all four', async () => {
-    const harness = harnessWith({ outputText: JSON.stringify({ showsPlace: false, objects: [drill(), drill({ name: 'Invented box' })], strayPhotos: [] }) });
+    const harness = harnessWith({ outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects: [drill(), drill({ name: 'Invented box' })], strayPhotos: [] }) });
     const { results, evidence, run } = setup(harness);
     evidence.forModel.mockResolvedValue(ids.map((_, index) => ({ evidenceId: `${index}`, mimeType: 'image/webp', bytes: Buffer.from('invented') })));
     results.claim.mockResolvedValue({

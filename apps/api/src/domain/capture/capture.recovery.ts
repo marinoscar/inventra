@@ -6,11 +6,11 @@ import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { announceReady } from './capture.announce';
-import { CAPTURE_IDENTIFY_JOB, CAPTURE_LABEL_JOB, CAPTURE_PLACE_JOB } from './capture.job-types';
+import { CAPTURE_IDENTIFY_JOB, CAPTURE_INVOICE_JOB, CAPTURE_LABEL_JOB, CAPTURE_PLACE_JOB } from './capture.job-types';
 import { lockSession, settleSession, type Settled } from './capture.scope';
 import { PENDING_GROUP_STATUSES } from './group-state';
 
-const LOOK_JOBS = [CAPTURE_IDENTIFY_JOB, CAPTURE_PLACE_JOB];
+const LOOK_JOBS = [CAPTURE_IDENTIFY_JOB, CAPTURE_PLACE_JOB, CAPTURE_INVOICE_JOB];
 const ACTIVE = { in: ['pending', 'running'] } satisfies Prisma.EnumJobStatusFilter;
 
 /**
@@ -50,8 +50,8 @@ export class CaptureRecovery {
     const lost = new Map<string, string[]>();
     for (const { id, purpose, groups } of sessions) {
       if (coming.has(id)) continue;
-      const left = purpose === 'items' ? groups.filter((group) => !coming.has(group.id)).map((group) => group.id) : [];
-      if (left.length || purpose !== 'items' || groups.length === 0) lost.set(id, left);
+      const left = purpose !== 'place' ? groups.filter((group) => !coming.has(group.id)).map((group) => group.id) : [];
+      if (left.length || purpose === 'place' || groups.length === 0) lost.set(id, left);
     }
     return lost;
   }

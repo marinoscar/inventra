@@ -5,6 +5,7 @@ import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 
 import type { Capture } from './api';
+import { InvoiceReview } from './invoice/InvoiceReview';
 import { count, isLarge } from './display';
 import { PlaceReview } from './PlaceReview';
 import { GroupedItems } from './review/GroupedItems';
@@ -82,6 +83,8 @@ function Loaded({ capture, show }: { capture: Capture; show: (capture: Capture) 
       </Shell>
     );
   }
+
+  if (capture.purpose === 'invoice') return <InvoiceReview r={r} />;
 
   const processing = capture.status === 'processing';
   if (capture.status === 'failed') return <Failed r={r} />;

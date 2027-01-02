@@ -8,6 +8,8 @@ import type { Prisma } from '@prisma/client';
 import type { CapturePurpose, CaptureSubject } from './capture.schemas';
 import { planGroups } from './group-state';
 import { enqueueIdentify } from './identify.job';
+import { enqueueInvoice } from './invoice.queue';
+import type { PartPlan } from './invoice.map';
 import { enqueuePlace } from './place.job';
 
 type Tx = Prisma.TransactionClient;
@@ -29,11 +31,13 @@ export async function queueGroups(
   where: Prisma.CaptureGroupWhereInput = {},
 ): Promise<number> {
   const groups = await tx.captureGroup.findMany({ where: { ...where, sessionId }, orderBy: { position: 'asc' }, select: { id: true } });
+  const { purpose } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true } });
+  const enqueue = purpose === 'invoice' ? enqueueInvoice : enqueueIdentify;
   await tx.captureGroup.updateMany({
     where: { id: { in: groups.map((group) => group.id) } },
     data: { status: 'waiting', failureCode: null },
   });
-  for (const { id } of groups) await enqueueIdentify(jobs, tx, orgId, sessionId, id);
+  for (const { id } of groups) await enqueue(jobs, tx, orgId, sessionId, id);
   return groups.length;
 }
 
@@ -45,12 +49,18 @@ export async function startLooking(
   sessionId: string,
   purpose: CapturePurpose,
   subject: CaptureSubject,
+  /** Of a document: its pages in parts (`invoice.pages.ts`), worked out before the transaction. */
+  parts: readonly PartPlan[] = [],
 ): Promise<void> {
   if (purpose === 'place') {
     await enqueuePlace(jobs, tx, orgId, sessionId);
     return;
   }
-  if (!(await tx.captureGroup.count({ where: { sessionId } }))) await createGroups(tx, orgId, sessionId, subject);
+  if (!(await tx.captureGroup.count({ where: { sessionId } }))) {
+    if (purpose === 'invoice') {
+      await tx.captureGroup.createMany({ data: parts.map((part, index) => ({ orgId, sessionId, position: index + 1, part: part as object })) });
+    } else await createGroups(tx, orgId, sessionId, subject);
+  }
   await queueGroups(jobs, tx, orgId, sessionId);
 }
 

@@ -13,7 +13,7 @@ import { PLACE_KINDS, createPlaceSchema } from '../places/places.schemas';
 import { GROUP_STATUSES } from './group-state';
 import { PROPOSAL_STATUSES } from './proposal-state';
 
-export const CAPTURE_PURPOSES = ['items', 'place'] as const;
+export const CAPTURE_PURPOSES = ['items', 'place', 'invoice'] as const;
 export type CapturePurpose = (typeof CAPTURE_PURPOSES)[number];
 /** What the photos of an items capture are of: one thing, or several. */
 export const CAPTURE_SUBJECTS = ['one', 'several'] as const;
@@ -147,9 +147,52 @@ export const createCaptureSchema = z.strictObject({
   purpose: z.enum(CAPTURE_PURPOSES).default('items'),
   /** `one`: every photo shows the same thing. Ignored for a place. */
   subject: z.enum(CAPTURE_SUBJECTS).default('several'),
+  /** The place is where the person started from, so a receipt keeps it too (#121). */
+  placeFromHere: z.boolean().optional(),
   /** False: these are not looked up on the web. */
   lookUp: z.boolean().default(true),
 });
+
+/** At most this many pages of documents in one capture. */
+export const MAX_INVOICE_PAGES = 20;
+
+const money = z.number().nonnegative().max(9_999_999_999.99);
+const words = (max: number) => text(max).nullable().optional();
+
+/** What a person puts right about the purchase that was read. */
+export const updateInvoiceSchema = z
+  .strictObject({
+    seller: words(200),
+    orderNumber: words(80),
+    invoiceNumber: words(80),
+    purchasedOn: date.nullable().optional(),
+    currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
+    total: money.nullable().optional(),
+    returnBy: date.nullable().optional(),
+  })
+  .refine((patch) => Object.keys(patch).length > 0, { message: 'Nothing to update' });
+
+/** A line: "Yes, same one" (`true`) or "No, add another" (`false`). */
+export const updateLineSchema = z.strictObject({ same: z.boolean().nullable() });
+
+export const acceptInvoiceSchema = z.strictObject({
+  /** The lines to add; none records the purchase and its document only. */
+  proposalIds: z
+    .array(id)
+    .max(MAX_PROPOSALS)
+    .refine((list) => new Set(list).size === list.length, { message: 'The same proposal twice' }),
+  placeId: id.nullable().optional(),
+  /** Add to this recorded purchase (the one a 409 named) instead of making one. */
+  purchaseId: id.optional(),
+});
+export type UpdateInvoiceInput = z.infer<typeof updateInvoiceSchema>;
+export type UpdateLineInput = z.infer<typeof updateLineSchema>;
+export type AcceptInvoiceInput = z.infer<typeof acceptInvoiceSchema>;
+export class UpdateInvoiceDto extends createZodDto(updateInvoiceSchema) {}
+export class UpdateLineDto extends createZodDto(updateLineSchema) {}
+export class AcceptInvoiceDto extends createZodDto(acceptInvoiceSchema) {}
+
+
 
 /** Which of two products the web found, and the details ticked or unticked. */
 export const proposalWebSchema = z

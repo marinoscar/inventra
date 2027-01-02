@@ -25,6 +25,8 @@ export interface Placed {
   capture?: { rows: readonly Compared[]; looking: boolean };
   /** What its capture has added already: not asked about. Left out, read from `capture.rows`. */
   added?: readonly Compared[];
+  /** False where nothing is asked: a receipt is its own purchase. */
+  ask?: boolean;
 }
 
 /** The "already here" rule for many proposals at once, in a fixed number of queries. */
@@ -63,14 +65,14 @@ export class CapturePresence {
     const asked = (proposal: Compared) => (OPEN_STATUSES as readonly string[]).includes(proposal.status) && proposal.productId;
     const waiting = await this.putAway.waiting(tx, [...new Set(placed.flatMap(({ proposal }) => asked(proposal) || []))]);
     return new Map<string, Standing>(
-      placed.map(({ proposal, capturePlaceId, capture, added }) => {
+      placed.map(({ proposal, capturePlaceId, capture, added, ask = true }) => {
         const product = proposal.productId ? products.get(proposal.productId) : undefined;
         const standing = capturePlaceId
           ? standingOf(number(proposal), capturePlaceId, product, branchOf, trackAsOf(proposal, product), capture && seeingOf(capture))
           : NOT_COMPARED;
         const productId = asked(proposal);
         // "Already here" is asked first; "another" clears it, and then this is asked.
-        if (!productId || standing.alreadyHere) return [proposal.id, standing];
+        if (!ask || !productId || standing.alreadyHere) return [proposal.id, standing];
         const here = this.waitingFor(waiting, productId, added ?? capture?.rows ?? []);
         return [proposal.id, { ...standing, boughtBefore: boughtBefore(proposal.quantity.toNumber(), here) }];
       }),

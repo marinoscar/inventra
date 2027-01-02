@@ -12,7 +12,7 @@ import type { WebFound } from './WebDetails';
 export type CaptureStatus = 'processing' | 'ready' | 'done' | 'failed';
 export type ProposalStatus = 'ready' | 'needs_answer' | 'accepted' | 'rejected';
 export type TrackAs = 'stock' | 'asset';
-export type CapturePurpose = 'items' | 'place';
+export type CapturePurpose = 'items' | 'place' | 'invoice';
 /** Whether every photo shows the same item, or the photos show several. */
 export type CaptureSubject = 'one' | 'several';
 
@@ -102,7 +102,50 @@ export type BoughtAction = 'bought_here' | 'bought_more';
 
 export type HereAction = 'keep_photos' | 'another' | 'set_count' | 'add_more' | 'leave';
 
+/** A line of a receipt or order: what was printed, its total, and how many was worked out. */
+export interface DocumentLine {
+  photoId: string;
+  page: number;
+  box: Rect | null;
+  text: string;
+  kind: 'item' | 'service' | 'gift_card';
+  amount: number | null;
+  unit: string | null;
+  reason: string | null;
+  warrantyUntil: string | null;
+  /** The fields that are only likely. */
+  likely: string[];
+  same: boolean | null;
+}
+
+export interface DocumentHeader {
+  seller: string | null;
+  orderNumber: string | null;
+  invoiceNumber: string | null;
+  purchasedOn: string | null;
+  currency: string | null;
+  total: number | null;
+  returnBy: string | null;
+}
+
+export interface DocumentInfo extends DocumentHeader {
+  /** The header fields a person changed. */
+  edited: string[];
+  sources: Array<{ field: string; photoId: string; page: number; box: Rect | null }>;
+  extras: Array<{ kind: 'shipping' | 'tax' | 'discount'; label: string; amount: number }>;
+  sum: number;
+  /** What the total says beyond the lines, tax and shipping; null when it adds up. */
+  difference: number | null;
+  dateInFuture: boolean;
+  purchaseId: string | null;
+  /** The purchase this document is already recorded as. */
+  recorded: { purchaseId: string; lines: string[] } | null;
+  /** By product id: the one the household already has. */
+  owned: Record<string, { assetId: string; place: string | null }>;
+}
+
 export interface Proposal {
+  line?: DocumentLine | null;
   id: string;
   sessionId: string;
   photoId: string | null;
@@ -178,6 +221,7 @@ export interface CaptureProgress {
 }
 
 export interface Capture {
+  invoice?: DocumentInfo | null;
   id: string;
   purpose: CapturePurpose;
   subject: CaptureSubject;
@@ -262,7 +306,10 @@ const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 const shown = (capture: Capture): Capture =>
   capture.purpose === 'place' ? { ...capture, photos: capture.photos.filter((photo) => !photo.isLabel) } : capture;
 
-export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject; lookUp?: boolean }) =>
+export const createCapture = (
+  api: PlatformApiClient,
+  input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject; placeFromHere?: boolean; lookUp?: boolean },
+) =>
   api.post<Capture>('/captures', input).then(shown);
 /** What still waits for the person, one entry per batch; the API decides which those are. */
 export const listToReview = (api: PlatformApiClient, page = 1, pageSize = 20, placeId?: string) =>
@@ -308,3 +355,8 @@ export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<C
 /** Which open items a photo shows. None and no `somethingElse` takes the photo out of the capture. */
 export const movePhoto = (api: PlatformApiClient, id: string, photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) =>
   api.put<Capture>(`${path(id)}/photos/${encodeURIComponent(photoId)}/items`, input).then(shown);
+
+export const updateDocument = (api: PlatformApiClient, id: string, patch: Partial<DocumentHeader>) => api.patch<Capture>(`${path(id)}/invoice`, patch);
+export const answerSame = (api: PlatformApiClient, id: string, same: boolean | null) => api.patch<Capture>(`/proposals/${encodeURIComponent(id)}/line`, { same });
+export const acceptDocument = (api: PlatformApiClient, id: string, input: { proposalIds: string[]; placeId?: string | null; purchaseId?: string }, key: string) =>
+  api.post<{ accept: { id: string }; capture: Capture }>(`${path(id)}/accept-invoice`, input, { headers: { 'Idempotency-Key': key } });

@@ -75,7 +75,7 @@ beforeAll(async () => {
       responses: () => {
         const next = answers.shift() ?? standing;
         if (next instanceof Error) throw next;
-        return { outputText: JSON.stringify({ showsPlace: false, objects: next, strayPhotos: [] }), usage: USAGE };
+        return { outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects: next, strayPhotos: [] }), usage: USAGE };
       },
     },
   });

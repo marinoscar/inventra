@@ -197,6 +197,30 @@ export class PurchasesService {
     );
   }
 
+  /** Takes lines off again (the undo of what added them); the items stay. */
+  async removeLines(principal: Principal, purchaseId: string, lineIds: readonly string[], outer?: Prisma.TransactionClient): Promise<void> {
+    await inHousehold(this.prisma, principal, (tx) => tx.purchaseLine.deleteMany({ where: { id: { in: [...lineIds] }, purchaseId } }), outer);
+  }
+
+  /**
+   * The purchase a document is already recorded as: the same seller with the same
+   * order or invoice number, or one the same file supports. With its lines' words.
+   */
+  async findRecorded(
+    tx: Prisma.TransactionClient,
+    { seller, orderNumber, invoiceNumber, evidenceIds }: { seller?: string | null; orderNumber?: string | null; invoiceNumber?: string | null; evidenceIds: readonly string[] },
+  ): Promise<{ purchaseId: string; descriptions: string[] } | null> {
+    let id = await this.findOrder(tx, seller, orderNumber);
+    if (!id && seller && invoiceNumber) {
+      const rows = await tx.purchase.findMany({ where: { invoiceNumber: { equals: invoiceNumber, mode: 'insensitive' } }, select: { id: true, seller: true } });
+      id = rows.find((row) => row.seller && sellerKey(row.seller) === sellerKey(seller))?.id ?? null;
+    }
+    if (!id && evidenceIds.length) id = (await this.evidence?.purchaseShownBy(tx, evidenceIds)) ?? null;
+    if (!id) return null;
+    const lines = await tx.purchaseLine.findMany({ where: { purchaseId: id }, select: { description: true } });
+    return { purchaseId: id, descriptions: lines.flatMap((line) => line.description ?? []) };
+  }
+
   /** The record goes; the items stay, and so do the files. */
   remove(principal: Principal, purchaseId: string, outer?: Prisma.TransactionClient): Promise<void> {
     return inHousehold(

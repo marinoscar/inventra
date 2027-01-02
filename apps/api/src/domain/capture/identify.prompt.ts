@@ -27,6 +27,8 @@ What to list:
 
 showsPlace: true only when the photos are mainly of a room, a storage area or a piece of storage furniture as a whole, so that a person would record it as a place; false when they are of particular things.
 
+showsDocument: true only when the pictures are a receipt, an invoice, an order confirmation or a screenshot of an order. Then answer with an empty objects list: the lines are read separately.
+
 For each object:
 - photo: the number of the clearest photo of it.
 - photos: every photo that shows it, that one included, each with where it is on that photo (box), or null.

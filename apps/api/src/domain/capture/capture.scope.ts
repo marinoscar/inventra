@@ -45,7 +45,7 @@ export interface Settled {
  * (`group-state.ts`). A place capture is done when the place is saved: null.
  */
 export async function settleSession(tx: Prisma.TransactionClient, sessionId: string): Promise<Settled | null> {
-  const session = await tx.captureSession.findFirst({ where: { id: sessionId, purpose: 'items' }, select: { status: true, userId: true } });
+  const session = await tx.captureSession.findFirst({ where: { id: sessionId, purpose: { in: ['items', 'invoice'] } }, select: { status: true, userId: true } });
   if (!session) return null;
   const groups = await tx.captureGroup.findMany({ where: { sessionId }, orderBy: { position: 'asc' }, select: { status: true, failureCode: true } });
   const counts = await tx.proposal.groupBy({ by: ['status'], where: { sessionId }, _count: { _all: true } });
@@ -66,4 +66,11 @@ export async function settleSession(tx: Prisma.TransactionClient, sessionId: str
     });
   }
   return { status, ended, found: total, userId: session.userId };
+}
+
+/** Drops every group of a capture, so it can be read afresh. Its photos are let go first. */
+export async function dropGroups(tx: Prisma.TransactionClient, sessionId: string): Promise<void> {
+  await tx.capturePhoto.updateMany({ where: { sessionId }, data: { groupId: null } });
+  await tx.proposal.updateMany({ where: { sessionId }, data: { groupId: null } });
+  await tx.captureGroup.deleteMany({ where: { sessionId } });
 }

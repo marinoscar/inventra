@@ -1,0 +1,44 @@
+{
+  "feature": "capture_invoice",
+  "colors": [
+    [
+      210,
+      200,
+      180
+    ]
+  ],
+  "output": {
+    "seller": "Northgate Hardware",
+    "orderNumber": "NG-1001",
+    "invoiceNumber": null,
+    "purchasedOn": "2026-12-12",
+    "currency": "USD",
+    "total": 12,
+    "returnBy": null,
+    "sources": [],
+    "lines": [
+      {
+        "kind": "item",
+        "textOnDocument": "RUBBER MALLET",
+        "name": "Rubber mallet",
+        "description": null,
+        "brand": null,
+        "model": null,
+        "category": "tools",
+        "attributes": [],
+        "extraDetails": [],
+        "quantity": 1,
+        "packCount": null,
+        "packSize": null,
+        "counting": "each",
+        "unit": null,
+        "amount": 12,
+        "unitPrice": 12,
+        "warrantyUntil": null,
+        "page": 1,
+        "box": null,
+        "likely": []
+      }
+    ]
+  }
+}
