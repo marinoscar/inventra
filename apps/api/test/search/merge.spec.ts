@@ -1,7 +1,7 @@
 // Merging the words' list with the meaning's, the comparison, and the facts a
 // small model may add. Pure.
 import { fuse, merge } from '../../src/domain/search/merge';
-import { readFacts } from '../../src/domain/search/query-parse';
+import { readFacts, terms } from '../../src/domain/search/query-parse';
 import { addFilters } from '../../src/domain/search/search.service';
 import { decodeVector, embeddingKey, encodeVector, nearest, partsHash, partsOf } from '../../src/domain/search/vectors';
 
@@ -16,6 +16,12 @@ describe('merge', () => {
     const { best, related } = merge({ ...empty, pinned: ['code'], words: ['a', 'code'], near: ['b', 'a'], partial: ['a', 'p'], otherNear: ['b'] });
     expect(best).toEqual(['code', 'a', 'b']);
     expect(related).toEqual(['p']);
+  });
+
+  it('claims no Best match by meaning alone unless something is close, and keeps the order', () => {
+    const lists = { ...empty, near: ['saw', 'knife'], partial: ['p'], close: false };
+    expect(merge(lists)).toEqual({ best: [], related: ['saw', 'knife', 'p'] });
+    expect(merge({ ...lists, words: ['saw'] }).best).toEqual(['saw', 'knife']);
   });
 
   it('lists under Also related what does not fit the facts', () => {
@@ -49,6 +55,10 @@ describe('vectors', () => {
 });
 
 describe('facts from a sentence', () => {
+  it('does not look for "things" or "stuff"', () => {
+    expect(terms('the things and stuff with a handle')).toEqual(['handle']);
+  });
+
   const q = 'the thing for the wall that I got last December';
 
   it("takes only filters the rules can read, from the person's own words", () => {

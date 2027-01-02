@@ -17,7 +17,7 @@ import { enqueueEmbed } from './search.jobs';
 import { SEARCH_REBUILD_JOB, SEARCH_REINDEX_JOB } from './search.job-types';
 import type { NotThisOne, SearchQuery } from './search.schemas';
 import { SearchVectors } from './search-vectors';
-import { EMBEDDING, type Part } from './vectors';
+import { EMBEDDING, SIMILARITY_BEST, type Part } from './vectors';
 
 /** What a search writes itself before it answers; a job does the rest. */
 const REFRESH_NOW = 200;
@@ -167,6 +167,8 @@ export class SearchService {
         words: exactWords.map((hit) => hit.entry_id),
         partial: byFacts.rows.filter((hit) => !hit.exact && typed.length > 0).map((hit) => hit.entry_id),
         near: inOrder(nearFacts.rows),
+        // Facts with no word left are an answer by themselves.
+        close: (filtered && !typed.length) || near!.some((each) => each.score >= SIMILARITY_BEST && held.has(each.entryId)),
         otherWords: loose.filter((hit) => !held.has(hit.entry_id)).map((hit) => hit.entry_id),
         otherNear: inOrder(looseNear).filter((id) => !held.has(id)),
       });
