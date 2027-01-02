@@ -1,0 +1,29 @@
+{
+  "id": "091-one-hammer-two-sides",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "hammer",
+        "claw hammer"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "manual"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2
+      ]
+    }
+  ],
+  "subject": "one",
+  "images": [
+    "images/091-one-hammer-two-sides-1.jpg",
+    "images/091-one-hammer-two-sides-2.jpg"
+  ]
+}

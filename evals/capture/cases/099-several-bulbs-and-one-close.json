@@ -1,0 +1,30 @@
+{
+  "id": "099-several-bulbs-and-one-close",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "light bulb",
+        "bulb",
+        "led bulb",
+        "lightbulb",
+        "led light bulb"
+      ],
+      "category": "lighting",
+      "count": 4,
+      "attributes": {},
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2
+      ]
+    }
+  ],
+  "subject": "several",
+  "images": [
+    "images/099-several-bulbs-and-one-close-1.jpg",
+    "images/099-several-bulbs-and-one-close-2.jpg"
+  ]
+}

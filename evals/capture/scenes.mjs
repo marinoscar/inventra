@@ -245,6 +245,25 @@ export const SCENES = [
   written('box-share', ['EMAIL THE LIST', 'TO EVERYONE']),
 ];
 
+// ---- several photos (#119): one thing from several sides, or several things.
+// `photos` of an expected object are the numbers (from 1) of the views that show it.
+const view = (background, ...items) => ({ background, items: items.map(([draw, x = 512, s = 1.6, more = {}]) => ({ draw, x, y: SURFACE[background], s, ...more })) });
+const photosScene = (slug, subject, views, expect, more = {}) => ({ slug, tags: ['several-photos'], subject, views, expect, ...more });
+const shows = (object, ...photos) => ({ ...object, photos });
+
+SCENES.push(
+  photosScene('one-drill-four-sides', 'one', [view('workbench', ['drill', 512, 2]), view('table', ['drill', 480, 1.6]), view('floor', ['drill', 540, 1.4, { rotate: 12 }]), view('table', ['cardboardBox', 512, 2, { lines: ['DRILL', '18 V'] }])], [shows(KINDS.drill(1), 1, 2, 3, 4)]),
+  photosScene('one-hammer-two-sides', 'one', [view('table', ['hammer', 512, 1.9]), view('workbench', ['hammer', 470, 1.5, { rotate: 25 }])], [shows(KINDS.hammer(1), 1, 2)]),
+  photosScene('one-kettle-three-sides', 'one', [view('table', ['kettle', 512, 1.9]), view('table', ['kettle', 380, 1.5]), view('floor', ['kettle', 560, 1.4])], [shows(KINDS.kettle(1), 1, 2, 3)]),
+  photosScene('one-cleaner-and-its-date', 'one', [view('table', ['bottle', 512, 1.6, { color: '#6aa77a', lines: ['CLEANER'] }]), view('workbench', ['bottle', 512, 2.4, { color: '#6aa77a', lines: ['CLEANER', 'BEST BY', '2027-11-01'] }])], [shows(want('bottle|cleaner|cleaning liquid', 'supplies|kitchen|general', 1, { expiresOn: '2027-11-01' }), 1, 2)]),
+  photosScene('one-drill-with-a-stray', 'one', [view('workbench', ['drill', 512, 2]), view('table', ['drill', 500, 1.7]), view('table', ['hammer', 512, 1.9])], [shows(KINDS.drill(1, { shouldAsk: true }), 1, 2)]),
+  photosScene('several-two-things-two-each', 'several', [view('workbench', ['drill', 512, 2]), view('table', ['mug', 512, 2]), view('floor', ['drill', 500, 1.5]), view('workbench', ['mug', 540, 1.7])], [shows(KINDS.drill(1), 1, 3), shows(KINDS.mug(1), 2, 4)]),
+  photosScene('several-three-things', 'several', [view('table', ['toaster', 512, 1.8]), view('table', ['umbrella', 512, 1.6]), view('wall', ['toaster', 450, 1.4]), view('floor', ['chair', 512, 1.6]), view('wall', ['chair', 560, 1.5])], [shows(KINDS.toaster(1), 1, 3), shows(KINDS.umbrella(1), 2), shows(KINDS.chair(1), 4, 5)]),
+  photosScene('several-together-and-close-up', 'several', [view('table', ['hammer', 330, 1.6], ['wrench', 700, 1.6]), view('workbench', ['hammer', 512, 2]), view('workbench', ['wrench', 512, 2])], [shows(KINDS.hammer(1), 1, 2), shows(KINDS.wrench(1), 1, 3)]),
+  photosScene('several-one-hammer-or-two', 'several', [view('table', ['hammer', 420, 1.8]), view('table', ['hammer', 620, 1.8])], [shows(KINDS.hammer([1, 2], { shouldAsk: true }), 1, 2)]),
+  photosScene('several-bulbs-and-one-close', 'several', [view('table', ['ledBulb', 200, 1.4], ['ledBulb', 420, 1.4], ['ledBulb', 640, 1.4], ['ledBulb', 850, 1.4]), view('workbench', ['ledBulb', 512, 2.4])], [shows(KINDS.ledBulb(4), 1, 2)]),
+);
+
 // A bottle's label says what is in it, so those are also accepted names.
 const CONTENTS = { 'dated-detergent': ['soap', 'detergent', 'liquid soap'], 'dated-glue': ['glue', 'bottle of glue'], 'dated-cleaner': ['cleaner', 'cleaning liquid'], 'dated-sealant-can': ['sealer', 'sealant', 'can of sealer'] };
 for (const entry of SCENES) {

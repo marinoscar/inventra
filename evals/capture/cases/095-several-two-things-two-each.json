@@ -1,0 +1,48 @@
+{
+  "id": "095-several-two-things-two-each",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        3
+      ]
+    },
+    {
+      "names": [
+        "mug",
+        "cup",
+        "coffee mug"
+      ],
+      "category": "kitchen",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false,
+      "photos": [
+        2,
+        4
+      ]
+    }
+  ],
+  "subject": "several",
+  "images": [
+    "images/095-several-two-things-two-each-1.jpg",
+    "images/095-several-two-things-two-each-2.jpg",
+    "images/095-several-two-things-two-each-3.jpg",
+    "images/095-several-two-things-two-each-4.jpg"
+  ]
+}

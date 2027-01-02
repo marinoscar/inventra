@@ -1,0 +1,34 @@
+{
+  "id": "092-one-kettle-three-sides",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "kettle",
+        "electric kettle"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "subject": "one",
+  "images": [
+    "images/092-one-kettle-three-sides-1.jpg",
+    "images/092-one-kettle-three-sides-2.jpg",
+    "images/092-one-kettle-three-sides-3.jpg"
+  ]
+}

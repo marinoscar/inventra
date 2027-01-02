@@ -58,10 +58,12 @@ function job() {
   };
 }
 
-const requestFor = (api, model, photo) => ({
+const imagesOf = (testCase) => testCase.images ?? [testCase.image];
+
+const requestFor = (api, model, testCase, photos) => ({
   model,
-  instructions: api.IDENTIFY_INSTRUCTIONS,
-  input: api.identifyInput([photo]),
+  instructions: api.identifyInstructions(testCase.subject ?? 'several'),
+  input: api.identifyInput(photos),
   structuredOutput: { schema: api.identifyResultSchema, name: api.IDENTIFY_SCHEMA_NAME },
 });
 
@@ -84,13 +86,13 @@ const keyFrom = (name, env) => {
   return env[name];
 };
 
-/** `send(testCase, photo)` answers `{ usage, read() }`; `read` throws on an answer that does not fit. */
+/** `send(testCase, photos)` answers `{ usage, read() }`; `read` throws on an answer that does not fit. */
 function providerFor(name, model, api, env) {
   if (name === 'openai') {
     const o = require('@marinoscar/platform-ai-providers/openai');
     const key = keyFrom('OPENAI_API_KEY', env);
-    return async (_testCase, photo) => {
-      const request = requestFor(api, model, photo);
+    return async (testCase, photos) => {
+      const request = requestFor(api, model, testCase, photos);
       const body = o.toOpenAiRequest(request, o.classifyOpenAiModel(model), new Map());
       const raw = await post(`${o.OPENAI_DEFAULT_BASE_URL}/responses`, { authorization: `Bearer ${key}` }, body);
       return { usage: raw.usage ?? {}, read: () => o.fromOpenAiResponse(raw, { request }).parsed };
@@ -98,8 +100,8 @@ function providerFor(name, model, api, env) {
   }
   const a = require('@marinoscar/platform-ai-providers/anthropic');
   const key = name === 'fake' ? null : keyFrom('ANTHROPIC_API_KEY', env);
-  return async (testCase, photo) => {
-    const request = requestFor(api, model, photo);
+  return async (testCase, photos) => {
+    const request = requestFor(api, model, testCase, photos);
     const { body, structuredToolName } = a.toAnthropicRequest(request, a.anthropicModelProfile(model), new Map());
     const raw =
       name === 'fake'
@@ -115,7 +117,10 @@ const first = (value) => (Array.isArray(value) ? value[0] : value);
 export function fakeMessage(testCase, model, body) {
   if (!body.output_config?.format?.schema) throw new Error('The request carries no schema.');
   const objects = testCase.objects.map((want) => ({
-    photo: 1,
+    photo: want.photos?.[0] ?? 1,
+    photos: (want.photos ?? [1]).map((photo) => ({ photo, box: null })),
+    sources: [],
+    maybeSameAs: null,
     name: want.names[0],
     description: null,
     brand: null,
@@ -136,15 +141,25 @@ export function fakeMessage(testCase, model, body) {
   return {
     id: 'fake',
     model,
-    content: [{ type: 'text', text: JSON.stringify({ showsPlace: false, objects }) }],
+    content: [{ type: 'text', text: JSON.stringify({ showsPlace: false, objects, strayPhotos: strays(testCase) }) }],
     stop_reason: 'end_turn',
     usage: { input_tokens: 2000, output_tokens: 100 + 100 * objects.length },
   };
 }
 
+/** Of one thing: the photos that its expected object does not list. */
+const strays = (testCase) =>
+  testCase.subject === 'one'
+    ? imagesOf(testCase)
+        .map((_, index) => index + 1)
+        .filter((photo) => !testCase.objects[0].photos.includes(photo))
+        .map((photo) => ({ photo, looksLike: 'something else' }))
+    : [];
+
 /** What the mapped proposals say, in the shape `score.mjs` reads. */
 export function predictedFor(api, testCase, parsed) {
-  const proposals = api.toProposals(parsed, ['photo']);
+  const ids = imagesOf(testCase).map((_, index) => String(index + 1));
+  const proposals = api.toProposals(parsed, ids, { subject: testCase.subject ?? 'several' });
   const predicted = proposals.map((proposal) => ({
     name: proposal.name,
     category: proposal.categoryId,
@@ -154,6 +169,8 @@ export function predictedFor(api, testCase, parsed) {
     confidence: proposal.confidence,
     expiresOn: proposal.expiresOn,
     needsAnswer: Boolean(proposal.question),
+    // The numbers of the photos kept with it; a stray one still waits to be asked about.
+    photos: proposal.photos.filter((photo) => !proposal.question?.strays?.some((stray) => stray.photoId === photo.photoId)).map((photo) => Number(photo.photoId)),
   }));
   // The matcher, as if the household already had exactly what is in the picture.
   const household = testCase.objects.map((want, index) => ({
@@ -177,7 +194,7 @@ const cost = (input, output, prices) => (input * prices.input + output * prices.
 export function estimate(cases, api, prices) {
   const text = Math.ceil((api.IDENTIFY_INSTRUCTIONS.length + 3000) / 3);
   const output = (testCase) => OUTPUT_TOKENS_PER_PHOTO + OUTPUT_TOKENS_PER_OBJECT * testCase.objects.length;
-  const each = cases.map((testCase) => cost(text + IMAGE_TOKENS, output(testCase), prices));
+  const each = cases.map((testCase) => cost(text + IMAGE_TOKENS * imagesOf(testCase).length, output(testCase), prices));
   return { each, total: each.reduce((sum, value) => sum + value, 0) };
 }
 
@@ -207,14 +224,13 @@ const tokens = (usage) => ({
 
 /** One picture; an answer that does not fit is asked for once more, as the job does. */
 async function run(send, api, testCase, prices) {
-  const image = readFileSync(join(evals, testCase.image));
-  const photo = { mimeType: 'image/jpeg', base64: image.toString('base64') };
+  const photos = imagesOf(testCase).map((image) => ({ mimeType: 'image/jpeg', base64: readFileSync(join(evals, image)).toString('base64') }));
   const started = Date.now();
   let costUsd = 0;
   let error;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      const answer = await send(testCase, photo);
+      const answer = await send(testCase, photos);
       const used = tokens(answer.usage);
       costUsd += cost(used.input, used.output, prices);
       const objects = predictedFor(api, testCase, answer.read());
