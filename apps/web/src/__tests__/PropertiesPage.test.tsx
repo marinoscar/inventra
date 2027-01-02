@@ -197,7 +197,8 @@ describe('PropertiesPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add place' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    // The page stays hidden from roles until the closed dialog has finished leaving.
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Name/ }), { target: { value: 'Tall rack' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
