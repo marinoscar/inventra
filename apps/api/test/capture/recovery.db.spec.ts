@@ -76,13 +76,16 @@ const seenOnLabel = {
   expiresOn: null,
   box: null,
   confidence: 0.95,
+  photos: [],
+  sources: [],
+  maybeSameAs: null,
 };
 
 beforeAll(async () => {
   jobs = [CaptureIdentifyHandler, CapturePlaceHandler].map(hold);
   ai = createAiRuntimeHarness({
     models: [{ modelId: HARNESS_MODEL, capabilities: { ...FAKE_TEXT_MODEL_CAPABILITIES, inputModalities: ['text', 'image'] } }],
-    fake: { responses: () => ({ outputText: reads ? JSON.stringify({ showsPlace: false, objects: [reads] }) : 'nothing' }) },
+    fake: { responses: () => ({ outputText: reads ? JSON.stringify({ showsPlace: false, objects: [reads], strayPhotos: [] }) : 'nothing' }) },
   });
   const me = data<{ id: string }>(await call(w, w.home, 'GET', '/auth/me'));
   ai.addUserKey(me.id, 'sk-invented', [HARNESS_MODEL]);

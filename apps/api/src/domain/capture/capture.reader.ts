@@ -104,11 +104,13 @@ export class CaptureReader {
     // Locked in one order, so two readers never wait on each other.
     for (const row of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
       const reading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.labelReading === 'reading');
+      const rereading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.photoReading === 'reading');
       const processing = row.status === 'processing';
-      if (!processing && !reading.length && !archived.has(row.id)) continue;
+      if (!processing && !reading.length && !rereading.length && !archived.has(row.id)) continue;
       await lockSession(tx, row.id);
       if (processing) changed = (await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
       for (const proposal of reading) changed = (await this.recovery.failAbandonedLabel(tx, proposal.id)) || changed;
+      for (const proposal of rereading) changed = (await this.recovery.failAbandonedPhotoReading(tx, proposal.id)) || changed;
       if (archived.has(row.id)) changed = (await this.matching.rematchArchived(tx, { sessionId: row.id })) || changed;
     }
     return changed;

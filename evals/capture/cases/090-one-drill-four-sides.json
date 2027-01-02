@@ -1,0 +1,35 @@
+{
+  "id": "090-one-drill-four-sides",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "drill",
+        "cordless drill",
+        "power drill",
+        "drill driver"
+      ],
+      "category": "tools",
+      "count": 1,
+      "attributes": {
+        "power_source": "battery"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "subject": "one",
+  "images": [
+    "images/090-one-drill-four-sides-1.jpg",
+    "images/090-one-drill-four-sides-2.jpg",
+    "images/090-one-drill-four-sides-3.jpg",
+    "images/090-one-drill-four-sides-4.jpg"
+  ]
+}

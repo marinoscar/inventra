@@ -19,10 +19,11 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Code | A barcode or QR code of a product, unique in the household | An EAN-13 on the box |
 | Fact | How one field of a product, asset or lot is known (see below) | Serial number: stated |
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
-| Capture | One set of photos (later also documents) looked at together. Its purpose is items or a place. It is processing, ready to review, done or failed | Three photos of the pantry shelves |
+| Capture | One set of photos (later also documents) looked at together. Its purpose is items or a place; for items, the person says the photos are of one thing or of several. It is processing, ready to review, done or failed | Three photos of the pantry shelves; four photos of one drill |
 | Proposal | Something a photo, document or web page may show, waiting for a person. It is ready, needs an answer, accepted or rejected | "Almond flour, 1 lb" |
 | Match | How sure the app is that a proposal is something the household already has: match, likely, possible or none, always with the reason | "Same base, power and color" |
 | Match rejection | "It is different": a product that is not offered for that thing again | This E12 bulb is not the E26 one |
+| Proposal photo | One of the photos that show a proposal; one is the main picture. A person can move it to another proposal, and all of them become evidence when accepted | The front, the box and the label of a drill |
 | Accept | Adding the chosen proposals in one go, all or nothing. It can be undone as a whole | "Add 4 ready items" |
 
 ## Asset or stock?

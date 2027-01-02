@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { randomUUID } from 'node:crypto';
+
 import { toDate } from '../catalog/catalog.scope';
 import { CaptureMatching } from './capture.matching';
 import { LIMITS, lockSession } from './capture.scope';
-import { MAX_PROPOSALS, newProposalSchema, type NewProposal } from './capture.schemas';
+import { MAX_PROPOSALS, newProposalSchema, type CaptureSubject, type NewProposal } from './capture.schemas';
 import type { PlaceResult } from './place.map';
 
 /** Which model answered and what it cost. */
@@ -17,7 +19,8 @@ export interface AiUsage {
 /** A capture still waiting to be looked at. */
 export interface PendingCapture {
   userId: string | null;
-  photos: Array<{ id: string; evidenceId: string }>;
+  subject: CaptureSubject;
+  photos: Array<{ id: string; evidenceId: string; position: number }>;
 }
 
 /**
@@ -34,15 +37,17 @@ export class CaptureResults {
 
   /** The capture to look at; null when it is gone or already finished. */
   pending(orgId: string, sessionId: string): Promise<PendingCapture | null> {
-    return this.prisma.runInOrg(orgId, (tx) =>
-      tx.captureSession.findFirst({
+    return this.prisma.runInOrg(orgId, async (tx) => {
+      const found = await tx.captureSession.findFirst({
         where: { id: sessionId, status: 'processing' },
         select: {
           userId: true,
-          photos: { where: { isLabel: false }, select: { id: true, evidenceId: true }, orderBy: { position: 'asc' } },
+          subject: true,
+          photos: { where: { isLabel: false }, select: { id: true, evidenceId: true, position: true }, orderBy: { position: 'asc' } },
         },
-      }),
-    );
+      });
+      return found && { ...found, subject: found.subject as CaptureSubject };
+    });
   }
 
   /** When a screen last asked for it while it was processing. */
@@ -63,8 +68,12 @@ export class CaptureResults {
   ): Promise<boolean> {
     const proposals = newProposalSchema.array().max(MAX_PROPOSALS).parse(found);
     return this.finish(orgId, sessionId, { status: 'ready', suggestedPurpose, ...usage }, async (tx) => {
+      const rows = proposals.map(({ photos, ...proposal }) => {
+        const all = photos.length || !proposal.photoId ? photos : [{ photoId: proposal.photoId, box: proposal.box }];
+        return { ...proposal, id: randomUUID(), photos: all };
+      });
       await tx.proposal.createMany({
-        data: proposals.map(({ question, box, expiresOn, ...proposal }, index) => ({
+        data: rows.map(({ question, box, expiresOn, photos: _photos, ...proposal }, index) => ({
           ...proposal,
           orgId,
           sessionId,
@@ -74,6 +83,17 @@ export class CaptureResults {
           box: box ?? Prisma.DbNull,
           expiresOn: toDate(expiresOn),
         })),
+      });
+      await tx.proposalPhoto.createMany({
+        data: rows.flatMap((row) =>
+          row.photos.map(({ photoId, box }, index) => ({
+            orgId,
+            proposalId: row.id,
+            photoId,
+            position: index + 1,
+            box: box ?? Prisma.DbNull,
+          })),
+        ),
       });
       await this.matching.run(tx, { sessionId });
     });

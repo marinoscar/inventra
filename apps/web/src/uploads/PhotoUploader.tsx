@@ -2,9 +2,10 @@
 // (docs/images/mock/phone-upload.png). Pages and the Capture flow place it and
 // say what the files are linked to. The camera is the device's own.
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
-import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, LinearProgress, Link, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, LinearProgress, Link, Stack, Typography, useMediaQuery, type SxProps, type Theme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
+import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
@@ -32,6 +33,12 @@ export interface PhotoUploaderProps extends Omit<UseUploadQueueOptions, 'onStora
   takeFiles?: () => File[];
   /** Between the files and the buttons. */
   children?: ReactNode;
+  /**
+   * The Capture screen's shape (phone-capture-choose.png): a heading of its own
+   * (`header`, given what Back does), a count, small square tiles, and the
+   * main button at the bottom.
+   */
+  compact?: { header: (back: () => void) => ReactNode };
 }
 
 const action = { minHeight: 48, borderRadius: 2.5 } as const;
@@ -58,6 +65,11 @@ function Chip({ tone, children }: { tone: 'primary' | 'error'; children: string 
   );
 }
 
+/** The chosen file as the browser holds it, before it is stored. */
+function LocalPreview({ item, onBroken, sx }: { item: { previewUrl: string }; onBroken: () => void; sx: SxProps<Theme> }) {
+  return <Box component="img" src={item.previewUrl} alt="" onError={onBroken} sx={sx} />;
+}
+
 function Tile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () => void; onCancel: () => void }) {
   const [broken, setBroken] = useState(false);
   const Fallback = item.previewUrl ? ImageOutlinedIcon : DescriptionOutlinedIcon;
@@ -65,7 +77,7 @@ function Tile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () => vo
     <Box component="li" aria-label={item.name} sx={{ position: 'relative', bgcolor: 'background.paper', borderRadius: 3, p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
       <Box sx={{ height: 140, display: 'grid', placeItems: 'center', mb: 1.5 }}>
         {item.previewUrl && !broken ? (
-          <Box component="img" src={item.previewUrl} alt="" onError={() => setBroken(true)} sx={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 1 }} />
+          <LocalPreview item={{ previewUrl: item.previewUrl }} onBroken={() => setBroken(true)} sx={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 1 }} />
         ) : (
           <Fallback sx={{ fontSize: 64, color: 'text.secondary' }} />
         )}
@@ -110,7 +122,39 @@ function Tile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () => vo
   );
 }
 
-export function PhotoUploader({ title = 'Add photos', bare = false, allowDocuments = false, onCancel, primaryAction, maxFiles, takeFiles, children, ...options }: PhotoUploaderProps) {
+/** A square thumbnail; what is wrong or still to do is said on it. */
+function SmallTile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () => void; onCancel: () => void }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <Box component="li" aria-label={item.name} sx={{ position: 'relative', aspectRatio: '1 / 1', bgcolor: 'background.paper', borderRadius: '14px', overflow: 'hidden', minWidth: 0, display: 'grid', placeItems: 'center' }}>
+      {item.previewUrl && !broken ? (
+        <LocalPreview item={{ previewUrl: item.previewUrl }} onBroken={() => setBroken(true)} sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : (
+        <ImageOutlinedIcon sx={{ color: 'text.secondary' }} />
+      )}
+      {item.status !== 'saved' && !item.recording && (
+        <IconButton aria-label={`Cancel ${item.name}`} onClick={onCancel} sx={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, color: '#fff', bgcolor: 'rgba(0,0,0,0.55)', '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' } }}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      )}
+      {item.status === 'uploading' && (
+        <LinearProgress variant="determinate" value={item.progress} aria-label={`Uploading ${item.name}`} sx={{ position: 'absolute', left: 6, right: 6, bottom: 6, height: 6, borderRadius: 3 }} />
+      )}
+      {item.status === 'failed' && (
+        <ButtonBase focusRipple onClick={onRetry} title={item.error} sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, minHeight: 44, bgcolor: 'rgba(0,0,0,0.75)', color: 'error.main', typography: 'caption', fontWeight: 700 }}>
+          Failed. Tap to retry
+        </ButtonBase>
+      )}
+      {item.status === 'saved' && item.evidence?.duplicate && (
+        <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, bgcolor: 'rgba(0,0,0,0.75)', color: '#fff', typography: 'caption', textAlign: 'center' }}>
+          Already saved
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+export function PhotoUploader({ compact, title = 'Add photos', bare = false, allowDocuments = false, onCancel, primaryAction, maxFiles, takeFiles, children, ...options }: PhotoUploaderProps) {
   const { api, viewer } = usePlatformHost();
   const [storage, setStorage] = useState<'checking' | 'ready' | 'off'>('checking');
   const [refused, setRefused] = useState(false);
@@ -194,7 +238,8 @@ export function PhotoUploader({ title = 'Add photos', bare = false, allowDocumen
 
   return (
     <Box component="section" aria-label={title} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={dropped}>
-      {!bare && (
+      {compact?.header(back)}
+      {!bare && !compact && (
         <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
           {onCancel && (
             <IconButton aria-label="Back" onClick={back} sx={{ width: 44, height: 44 }}>
@@ -221,14 +266,31 @@ export function PhotoUploader({ title = 'Add photos', bare = false, allowDocumen
           .
         </Alert>
       )}
+      {compact && (
+        <>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2, mt: 3, mb: 1.5 }}>
+            <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
+              {items.length ? `${items.length} ${items.length === 1 ? 'photo' : 'photos'}` : 'Photos'}
+            </Typography>
+            {maxFiles !== undefined && <Typography color="text.secondary">Up to {maxFiles}</Typography>}
+          </Stack>
+          {items.length > 0 && (
+            <Box component="ul" sx={{ listStyle: 'none', m: 0, mb: 2, p: 0, display: 'grid', gap: 1, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+              {items.map((item) => (
+                <SmallTile key={item.id} item={item} onRetry={() => retry(item.id)} onCancel={() => cancel(item.id)} />
+              ))}
+            </Box>
+          )}
+        </>
+      )}
       {open && (
         <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
           {touch && (
-            <Button variant="outlined" startIcon={<PhotoCameraOutlinedIcon />} onClick={() => camera.current?.click()} sx={action}>
-              Take photo
+            <Button variant="outlined" color={compact ? 'inherit' : 'primary'} startIcon={<PhotoCameraOutlinedIcon />} onClick={() => camera.current?.click()} sx={compact ? { ...action, borderColor: 'divider' } : action}>
+              {compact ? 'Take a photo' : 'Take photo'}
             </Button>
           )}
-          <Button variant="outlined" startIcon={<ImageOutlinedIcon />} onClick={() => picker.current?.click()} sx={action}>
+          <Button variant="outlined" color={compact ? 'inherit' : 'primary'} sx={compact ? { ...action, borderColor: 'divider' } : action} startIcon={compact ? <AddIcon /> : <ImageOutlinedIcon />} onClick={() => picker.current?.click()}>
             Choose {noun}
           </Button>
           {!touch && (
@@ -260,7 +322,15 @@ export function PhotoUploader({ title = 'Add photos', bare = false, allowDocumen
         </Alert>
       )}
 
-      {items.length > 0 && (
+      {compact && pending && (
+        <Box role="status" sx={{ mb: 2 }}>
+          <Typography variant="body2" color="text.secondary">
+            {items.filter((item) => item.status === 'saved').length} of {items.length} saved. Keep this screen open until they are saved. Location data is removed from every photo.
+          </Typography>
+        </Box>
+      )}
+
+      {!compact && items.length > 0 && (
         <>
           <Box
             component="ul"
@@ -283,7 +353,14 @@ export function PhotoUploader({ title = 'Add photos', bare = false, allowDocumen
 
       {children}
 
-      {(onCancel || primaryAction || pending) && (
+      {compact && primaryAction && storage !== 'off' && (
+        <Box sx={{ position: { xs: 'sticky', sm: 'static' }, bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))', zIndex: 3, bgcolor: 'background.default', py: 1.5, mt: 1.5 }}>
+          <Button variant="contained" fullWidth sx={{ ...action, minHeight: 52, borderRadius: '14px' }} disabled={saved.length === 0 || primaryAction.disabled || (primaryAction.waitForAll && pending)} onClick={() => primaryAction.onClick(saved)}>
+            {primaryAction.label}
+          </Button>
+        </Box>
+      )}
+      {!compact && (onCancel || primaryAction || pending) && (
         <Stack direction="row" useFlexGap sx={{ gap: 2, mt: 3, flexWrap: 'wrap' }}>
           {(onCancel || pending) && (
             <Button

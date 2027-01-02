@@ -61,8 +61,12 @@ Edit `scenes.mjs`, never a file in `cases/`. Text uses the DejaVu Sans font, so 
 | `shouldAsk` | `true` the person should be asked, `false` they should not, `null` either is fine |
 | `ignore` | Things that may be reported without counting as wrong, such as the shelf |
 
+### Several photos
+
+Ten cases (`several-photos`, issue #119) have `images` instead of `image` and a `subject`: `one` (every photo shows one thing, as the person says) or `several`. Each expected object lists in `photos` the numbers, from 1, of the pictures that show it; a photo of something else in a `one` case is in none, and the object should then be asked about. The pictures are sent together, as the job sends them.
+
 ## Scoring
 
-`score.mjs` is pure. A report holds objects found and missed, wrong extra objects, category, attributes, count exactly and within one, asked when it should and without need, empty pictures left empty, how many the matcher would know again, and cost and seconds a photo. Against the newest earlier result of the same model, a measure more than 5 points worse is marked `WORSE`.
+`score.mjs` is pure. A report holds objects found and missed, wrong extra objects, category, attributes, count exactly and within one, asked when it should and without need, whether exactly the photos that show an object are kept with it, empty pictures left empty, how many the matcher would know again, and cost and seconds a photo. Against the newest earlier result of the same model, a measure more than 5 points worse is marked `WORSE`.
 
 Names are matched as text, so a correct answer under a name the case does not list counts as a miss and an extra. Read the misses before trusting a fall in the score.

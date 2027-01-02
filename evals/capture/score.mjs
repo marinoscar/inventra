@@ -17,6 +17,7 @@ export const MEASURES = [
   { key: 'countWithinOne', label: 'Count within one', higherIsBetter: true },
   { key: 'askedWhenShould', label: 'Asked when it should', higherIsBetter: true },
   { key: 'askedNeedlessly', label: 'Asked without need', higherIsBetter: false },
+  { key: 'photosRight', label: 'Photos with the right object', higherIsBetter: true },
   { key: 'emptyRight', label: 'Empty pictures left empty', higherIsBetter: true },
   { key: 'knownAgain', label: 'Known again by the matcher', higherIsBetter: true },
 ];
@@ -104,6 +105,8 @@ export function asksPerson(predicted) {
   return predicted.countIsCertain === false || !predicted.category || (predicted.confidence ?? 1) < 0.6;
 }
 
+const sameSet = (expected, given) => [...expected].sort().join() === [...given].sort().join();
+
 const countOff = (expected, predicted) => Math.min(...asList(expected.count).map((count) => Math.abs((predicted.quantity ?? 1) - count)));
 
 /**
@@ -179,6 +182,8 @@ export function scoreCase(testCase, outcome) {
       asked: asksPerson(got),
       // Whether the matcher offered the product this object is; only when the runner asked it.
       known: got.knownAs ? got.knownAs.includes(want.names[0]) : null,
+      // Several photos: whether exactly those that show it are kept with it.
+      photosRight: want.photos ? sameSet(want.photos, got.photos ?? []) : null,
     });
   });
   const used = new Set(matched);
@@ -187,6 +192,7 @@ export function scoreCase(testCase, outcome) {
   const extra = unused.filter((got) => !ignored.includes(got)).map((got) => got.name);
   return {
     id: testCase.id,
+    ...(testCase.subject ? { subject: testCase.subject } : {}),
     ...(error ? { error } : {}),
     expected: testCase.objects.length,
     predicted: predicted.length - ignored.length,
@@ -227,6 +233,7 @@ export function summarise(scored) {
     countWithinOne: rate(counted, (one) => one.countWithinOne),
     askedWhenShould: rate(found.filter((one) => one.shouldAsk === true), (one) => one.asked),
     askedNeedlessly: rate(found.filter((one) => one.shouldAsk === false), (one) => one.asked),
+    photosRight: rate(found.filter((one) => typeof one.photosRight === 'boolean'), (one) => one.photosRight),
     emptyRight: rate(scored.filter((one) => one.expected === 0), (one) => !one.error && one.extra.length === 0),
     knownAgain: rate(found.filter((one) => typeof one.known === 'boolean'), (one) => one.known),
     costUsd: sum(costs),

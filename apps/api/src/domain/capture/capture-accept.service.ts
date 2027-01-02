@@ -17,11 +17,23 @@ import { acceptNotFound, captureError, proposalNotFound, transition } from './ca
 import { CaptureMatching } from './capture.matching';
 import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
+import { CaptureRecovery } from './capture.recovery';
 import { LIMITS, lockAcceptKey, lockSession, settleSession } from './capture.scope';
 import { MAX_PROPOSALS, type AcceptInput, type AcceptedItem } from './capture.schemas';
 import { trackAsOf } from './capture.view';
 
-type Proposal = Prisma.ProposalGetPayload<{ include: { photo: { select: { evidenceId: true } } } }>;
+const INCLUDE = {
+  photos: { include: { photo: { select: { evidenceId: true } } }, orderBy: [{ position: 'asc' }, { photoId: 'asc' }] },
+} satisfies Prisma.ProposalInclude;
+type Proposal = Prisma.ProposalGetPayload<{ include: typeof INCLUDE }>;
+type Region = { x: number; y: number; w: number; h: number };
+/**
+ * What an accept stores: also the evidence links it made, and those it found
+ * already there, so that undo takes back only what no standing accept relies on.
+ */
+type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[] };
+const answered = (items: Made[]): AcceptedItem[] => items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, ...item }) => item);
+const linksOf = (items: Made[]) => items.flatMap((item) => [...(item.linkIds ?? []), ...(item.usedLinkIds ?? [])]);
 type Tx = Prisma.TransactionClient;
 
 /** The product's fields a proposal fills, under the names facts use. */
@@ -58,6 +70,7 @@ export class CaptureAcceptService {
     private readonly reader: CaptureReader,
     private readonly matching: CaptureMatching,
     private readonly known: CaptureProducts,
+    private readonly recovery: CaptureRecovery,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptInput, key: string) {
@@ -70,18 +83,24 @@ export class CaptureAcceptService {
         const first = await tx.captureAccept.findUnique({ where: { orgId_idempotencyKey: { orgId, idempotencyKey: key } } });
         if (first) {
           if (first.requestHash !== requestHash) throw stockError('IDEMPOTENCY_KEY_REUSED');
-          return { id: first.id, items: first.result as unknown as AcceptedItem[] };
+          return { id: first.id, items: answered(first.result as unknown as Made[]) };
         }
         await lockSession(tx, sessionId);
         // A product archived since the screen was read stops nothing: that row is matched again.
         await this.matching.rematchArchived(tx, { id: { in: input.proposalIds }, sessionId }, { ask: false });
         const found = await tx.proposal.findMany({
           where: { id: { in: input.proposalIds }, sessionId },
-          include: { photo: { select: { evidenceId: true } } },
+          include: INCLUDE,
           orderBy: { position: 'asc' },
         });
         if (found.length !== input.proposalIds.length) throw proposalNotFound();
-        for (const proposal of found) transition(proposal, 'accept');
+        for (const proposal of found) {
+          transition(proposal, 'accept');
+          // Its values are about to change with its photos; a reading nothing will finish is not waited for.
+          if (proposal.photoReading === 'reading' && !(await this.recovery.failAbandonedPhotoReading(tx, proposal.id))) {
+            throw captureError('PHOTOS_BEING_READ', { proposalId: proposal.id });
+          }
+        }
 
         const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
@@ -95,7 +114,7 @@ export class CaptureAcceptService {
           select: { id: true },
         });
         const known = await this.known.read(tx, found.flatMap((proposal) => proposal.productId ?? []));
-        const items: AcceptedItem[] = [];
+        const items: Made[] = [];
         for (const proposal of found) {
           const product = proposal.productId ? known.get(proposal.productId) : undefined;
           const item = await this.add(principal, tx, acceptId, proposal, placeOf(proposal), trackAsOf(proposal, product));
@@ -105,6 +124,7 @@ export class CaptureAcceptService {
             data: {
               status: 'accepted',
               labelReading: null,
+              photoReading: null,
               acceptId,
               acceptedProductId: item.productId,
               acceptedLotId: item.lotId,
@@ -120,7 +140,7 @@ export class CaptureAcceptService {
         // The place chosen now is where the next things start.
         if (input.placeId !== undefined) await tx.captureSession.update({ where: { id: sessionId }, data: { placeId: input.placeId } });
         await settleSession(tx, sessionId);
-        return { id: acceptId, items };
+        return { id: acceptId, items: answered(items) };
       },
       undefined,
       LIMITS,
@@ -144,7 +164,8 @@ export class CaptureAcceptService {
         // A place is archived or deleted on its own screen, not undone from here.
         if (!Array.isArray(accept.result)) throw captureError('CAPTURE_STATE');
         if (accept.undoneAt) return;
-        const items = (accept.result as unknown as AcceptedItem[]).slice(0, MAX_PROPOSALS);
+        const items = (accept.result as unknown as Made[]).slice(0, MAX_PROPOSALS);
+        await this.evidence.removeLinks(principal, await this.ownLinks(tx, acceptId, items), tx);
         for (const item of [...items].reverse()) await this.takeBack(principal, tx, acceptId, item);
         await tx.captureAccept.update({ where: { id: acceptId }, data: { undoneAt: new Date() } });
         const proposals = await tx.proposal.findMany({ where: { acceptId, status: 'accepted' }, select: { id: true, status: true } });
@@ -180,7 +201,7 @@ export class CaptureAcceptService {
     proposal: Proposal,
     placeId: string | null,
     kind: 'stock' | 'asset',
-  ): Promise<AcceptedItem> {
+  ): Promise<Made> {
     const suggested = untouched(proposal);
     const quantity = proposal.quantity.toNumber();
     if (kind === 'asset' && !(Number.isInteger(quantity) && quantity <= MAX_PROPOSALS)) {
@@ -230,26 +251,55 @@ export class CaptureAcceptService {
       }
     }
 
-    // What it was seen in, then the photo of its label.
+    // Every photo of it, the main one first, then the photo of its label.
+    const main = (photo: { photoId: string }) => Number(photo.photoId === proposal.photoId);
+    const proofs: Array<{ evidenceId: string; region: Region | undefined }> = [...proposal.photos]
+      .sort((a, b) => main(b) - main(a))
+      .map((each) => ({ evidenceId: each.photo.evidenceId, region: (each.box as Region | null) ?? undefined }));
     const label = proposal.labelPhotoId
       ? await tx.capturePhoto.findUnique({ where: { id: proposal.labelPhotoId }, select: { evidenceId: true } })
       : null;
-    const region = (proposal.box as { x: number; y: number; w: number; h: number } | null) ?? undefined;
-    const proofs = [
-      ...(proposal.photo ? [{ evidenceId: proposal.photo.evidenceId, region }] : []),
-      ...(label ? [{ evidenceId: label.evidenceId, region: undefined }] : []),
-    ];
+    if (label && !proofs.some((proof) => proof.evidenceId === label.evidenceId)) {
+      proofs.push({ evidenceId: label.evidenceId, region: undefined });
+    }
+    const linkIds: string[] = [];
+    const usedLinkIds: string[] = [];
     for (const proof of proofs) {
-      const link = (target: { productId: string } | { assetId: string } | { movementId: string }) =>
-        this.evidence.addLink(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
+      const link = async (target: { productId: string } | { assetId: string } | { movementId: string }) => {
+        const made = await this.evidence.linkOnce(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
+        (made.created ? linkIds : usedLinkIds).push(made.link.id);
+      };
       if (kind === 'stock' || createdProduct) await link({ productId });
       for (const assetId of assetIds) await link({ assetId });
       if (movementId) await link({ movementId });
     }
-    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct };
+    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct, linkIds, usedLinkIds };
   }
 
-  private async takeBack(principal: Principal, tx: Tx, acceptId: string, item: AcceptedItem): Promise<void> {
+  /**
+   * The links this undo removes: those an accept made (this one, or an earlier
+   * one already undone) that no other standing accept relies on. A link a person
+   * added by hand is no accept's, and stays.
+   */
+  private async ownLinks(tx: Tx, acceptId: string, items: Made[]): Promise<string[]> {
+    const own: string[] = [];
+    for (const linkId of new Set(linksOf(items))) {
+      // Read through the same household as everything here (row-level security).
+      const others = await tx.captureAccept.findMany({
+        where: {
+          id: { not: acceptId },
+          OR: [{ result: { array_contains: [{ linkIds: [linkId] }] } }, { result: { array_contains: [{ usedLinkIds: [linkId] }] } }],
+        },
+        select: { result: true, undoneAt: true },
+      });
+      if (others.some((other) => other.undoneAt === null)) continue;
+      const made = (list: Made[]) => list.some((item) => item.linkIds?.includes(linkId));
+      if (made(items) || others.some((other) => made(other.result as unknown as Made[]))) own.push(linkId);
+    }
+    return own;
+  }
+
+  private async takeBack(principal: Principal, tx: Tx, acceptId: string, item: Made): Promise<void> {
     if (item.movementId) {
       try {
         await this.movements.undo(principal, item.movementId, { key: movementKey('cap-undo', item.proposalId, acceptId), via: 'capture' }, tx);

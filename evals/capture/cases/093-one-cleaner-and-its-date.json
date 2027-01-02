@@ -1,0 +1,33 @@
+{
+  "id": "093-one-cleaner-and-its-date",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "bottle",
+        "cleaner",
+        "cleaning liquid"
+      ],
+      "category": [
+        "supplies",
+        "kitchen",
+        "general"
+      ],
+      "count": 1,
+      "attributes": {},
+      "expiresOn": "2027-11-01",
+      "shouldAsk": false,
+      "photos": [
+        1,
+        2
+      ]
+    }
+  ],
+  "subject": "one",
+  "images": [
+    "images/093-one-cleaner-and-its-date-1.jpg",
+    "images/093-one-cleaner-and-its-date-2.jpg"
+  ]
+}

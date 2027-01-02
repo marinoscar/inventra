@@ -245,7 +245,7 @@ describe('ReviewPage', () => {
     expect(names).toEqual(['Same as my E26 bulbs', 'Something else', 'Photo of the label']);
     choosePhoto();
 
-    expect(await screen.findByText('Reading the label', { selector: 'p' })).toBeInTheDocument();
+    expect(await screen.findByText('Reading the photo', { selector: 'p' })).toBeInTheDocument();
     expect(sent('POST').find((each) => each.path === '/proposals/p5/label-photo')!.body).toEqual({ evidenceId: 'e9' });
     now = capture({ proposals: [flour, batteries, { ...bulb, status: 'ready', question: null }] });
     expect(await screen.findByRole('button', { name: 'Add 3 ready items' }, { timeout: 4000 })).toBeInTheDocument();
@@ -254,7 +254,7 @@ describe('ReviewPage', () => {
   it('says the label could not be read, and lets another photo be chosen', async () => {
     renderPage(reading('failed'));
     await list();
-    expect(screen.getByText(/The label could not be read/)).toBeInTheDocument();
+    expect(screen.getByText(/The photo could not be read/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Photo of the label' })).toBeEnabled();
   });
 

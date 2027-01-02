@@ -16,6 +16,10 @@ import { PROPOSAL_STATUSES } from './proposal-state';
 
 export const CAPTURE_PURPOSES = ['items', 'place'] as const;
 export type CapturePurpose = (typeof CAPTURE_PURPOSES)[number];
+/** What the photos of an items capture are of: one thing, or several. */
+export const CAPTURE_SUBJECTS = ['one', 'several'] as const;
+export type CaptureSubject = (typeof CAPTURE_SUBJECTS)[number];
+export const QUESTION_KINDS = ['choice', 'same_thing', 'stray_photo', 'no_photos'] as const;
 export const CAPTURE_STATUSES = ['processing', 'ready', 'done', 'failed'] as const;
 export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 export const TRACK_AS = ['stock', 'asset'] as const;
@@ -59,7 +63,11 @@ const optional = <T extends Record<string, z.ZodType>>(shape: T) =>
 
 const valuesPatch = z.strictObject(optional(values));
 
-export const questionSchema = z.strictObject({
+const shownQuestion = {
+  /** `choice`: a value to choose. The other three are about the photos. */
+  kind: z.enum(QUESTION_KINDS).default('choice'),
+  /** `stray_photo`: the photo asked about (`photos[].id`). */
+  photoId: id.optional(),
   text: text(200),
   /** Why it is asked, in a sentence. */
   detail: text(300).nullable().default(null),
@@ -67,7 +75,21 @@ export const questionSchema = z.strictObject({
   options: z
     .array(z.strictObject({ id: text(40), label: text(100), values: valuesPatch.default({}) }))
     .max(3),
+};
+
+/** As the screens see it. */
+export const questionViewSchema = z.object(shownQuestion);
+
+/** As it is stored: with what answering needs, which is not shown. */
+export const questionSchema = z.strictObject({
+  ...shownQuestion,
+  /** `same_thing`: the photos of the second one, and how many of it were seen. */
+  split: z.strictObject({ photoIds: z.array(id), quantity: z.number().positive(), countIsCertain: z.boolean() }).optional(),
+  /** `stray_photo`: the ones still to ask about, the first being asked. */
+  strays: z.array(z.strictObject({ photoId: id, number: z.number().int(), looksLike: text(80) })).optional(),
 });
+
+export const photoSourceSchema = z.strictObject({ field: text(120), photoId: id });
 
 export const matchSchema = z.strictObject({
   outcome: z.enum(MATCH_OUTCOMES),
@@ -80,6 +102,10 @@ export const matchSchema = z.strictObject({
 /** What identification (#33) hands over for one thing it saw. */
 export const newProposalSchema = z.strictObject({
   photoId: id.nullable().default(null),
+  /** Every photo of it; left out, just `photoId` with `box`. */
+  photos: z.array(z.strictObject({ photoId: id, box: regionSchema.nullable().default(null) })).default([]),
+  /** Values read from a label, and the photo of each. */
+  sources: z.array(photoSourceSchema).default([]),
   name: values.name,
   description: values.description.default(null),
   looks: values.looks.default(null),
@@ -111,6 +137,8 @@ export const createCaptureSchema = z.strictObject({
   placeId: id.nullable().optional(),
   /** `place`: the photos are of a room or a piece of storage to record. */
   purpose: z.enum(CAPTURE_PURPOSES).default('items'),
+  /** `one`: every photo shows the same thing. Ignored for a place. */
+  subject: z.enum(CAPTURE_SUBJECTS).default('several'),
 });
 
 export const updateCaptureSchema = z
@@ -148,6 +176,23 @@ export const acceptPlaceSchema = z
 
 export const labelPhotoSchema = z.strictObject({ evidenceId: id });
 
+/** The open proposals that show one photo; `somethingElse` also makes a new item from it. Neither: the photo is removed. */
+export const movePhotoSchema = z.strictObject({
+  proposalIds: z
+    .array(id)
+    .max(MAX_PROPOSALS)
+    .refine((list) => new Set(list).size === list.length, { message: 'The same proposal twice' }),
+  somethingElse: z.boolean().default(false),
+});
+
+/** The full list of one proposal's photos (`photos[].id` of the capture). */
+export const proposalPhotosSchema = z.strictObject({
+  photoIds: z
+    .array(id)
+    .max(2 * MAX_PHOTOS)
+    .refine((list) => new Set(list).size === list.length, { message: 'The same photo twice' }),
+});
+
 export const listCapturesQuerySchema = z.object({
   /** `open`: still waiting for the system or a person. */
   status: z.enum([...CAPTURE_STATUSES, 'open']).optional(),
@@ -181,6 +226,8 @@ export type UpdateCaptureInput = z.infer<typeof updateCaptureSchema>;
 export type ListCapturesQuery = z.infer<typeof listCapturesQuerySchema>;
 export type UpdateProposalInput = z.infer<typeof updateProposalSchema>;
 export type LabelPhotoInput = z.infer<typeof labelPhotoSchema>;
+export type MovePhotoInput = z.infer<typeof movePhotoSchema>;
+export type ProposalPhotosInput = z.infer<typeof proposalPhotosSchema>;
 export type AcceptInput = z.infer<typeof acceptSchema>;
 export type AcceptPlaceInput = z.infer<typeof acceptPlaceSchema>;
 export type Question = z.infer<typeof questionSchema>;
@@ -191,6 +238,8 @@ export class UpdateCaptureDto extends createZodDto(updateCaptureSchema) {}
 export class ListCapturesQueryDto extends createZodDto(listCapturesQuerySchema) {}
 export class UpdateProposalDto extends createZodDto(updateProposalSchema) {}
 export class LabelPhotoDto extends createZodDto(labelPhotoSchema) {}
+export class MovePhotoDto extends createZodDto(movePhotoSchema) {}
+export class ProposalPhotosDto extends createZodDto(proposalPhotosSchema) {}
 export class AcceptDto extends createZodDto(acceptSchema) {}
 export class AcceptPlaceDto extends createZodDto(acceptPlaceSchema) {}
 
@@ -237,6 +286,12 @@ export const proposalViewSchema = z.object({
   /** The photo it was seen on (`photos[].id`), and where on it. */
   photoId: z.uuid().nullable(),
   box: region.nullable(),
+  /** Every photo of it, the main one first. */
+  photos: z.array(z.object({ photoId: z.uuid(), box: region.nullable() })),
+  /** Values read from a label: name, brand, model, expiresOn, `attr:<key>` or `extra:<label>`. */
+  sources: z.array(z.object({ field: z.string(), photoId: z.uuid() })),
+  /** It is being read again after its photos changed, or that failed. */
+  photoReading: z.enum(['reading', 'failed']).nullable(),
   /** The number on the photo and in the list. */
   position: z.number().int(),
   status: z.enum(PROPOSAL_STATUSES),
@@ -264,7 +319,7 @@ export const proposalViewSchema = z.object({
   /** The known product accepting adds to; `held` is the stock there now. */
   productId: z.uuid().nullable(),
   product: z.object({ id: z.uuid(), name: z.string(), held: z.number(), archived: z.boolean() }).nullable(),
-  question: questionSchema.nullable(),
+  question: questionViewSchema.nullable(),
   /** A label photo being read, or that could not be. */
   labelReading: z.enum(['reading', 'failed']).nullable(),
   /** The fields a person changed; `attributes.<key>` for one attribute. */
@@ -285,6 +340,7 @@ export const proposalViewSchema = z.object({
 export const captureViewSchema = z.object({
   id: z.uuid(),
   purpose: z.enum(CAPTURE_PURPOSES),
+  subject: z.enum(CAPTURE_SUBJECTS),
   suggestedPurpose: z.enum(CAPTURE_PURPOSES).nullable(),
   placeSuggestion: placeSuggestionSchema.nullable(),
   status: z.enum(CAPTURE_STATUSES),

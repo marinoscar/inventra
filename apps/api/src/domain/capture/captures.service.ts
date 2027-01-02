@@ -25,8 +25,10 @@ import {
   type UpdateProposalInput,
 } from './capture.schemas';
 import type { CaptureView } from './capture.view';
+import { ProposalPhotosService } from './proposal-photos.service';
 import { followUpQuestion } from './identify.map';
 import { enqueueLabel } from './label.job';
+import { enqueueReread } from './photo-reread';
 import { enqueueLook } from './place.job';
 import { isMatchQuestion } from './matcher';
 
@@ -46,9 +48,10 @@ export class CapturesService {
     private readonly reader: CaptureReader,
     private readonly matching: CaptureMatching,
     private readonly recovery: CaptureRecovery,
+    private readonly photos: ProposalPhotosService,
   ) {}
 
-  async create(principal: Principal, { evidenceIds, placeId, purpose }: CreateCaptureInput): Promise<CaptureView> {
+  async create(principal: Principal, { evidenceIds, placeId, purpose, subject }: CreateCaptureInput): Promise<CaptureView> {
     const files = await this.evidence.describe(principal, evidenceIds);
     for (const id of evidenceIds) {
       const file = files.get(id);
@@ -59,7 +62,7 @@ export class CapturesService {
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       if (placeId) await this.places.lockUsable(tx, placeId);
       const { id } = await tx.captureSession.create({
-        data: { orgId, userId: principal.userId, placeId, purpose },
+        data: { orgId, userId: principal.userId, placeId, purpose, subject: purpose === 'items' ? subject : undefined },
         select: { id: true },
       });
       await tx.capturePhoto.createMany({
@@ -150,7 +153,14 @@ export class CapturesService {
   async updateProposal(principal: Principal, proposalId: string, patch: UpdateProposalInput): Promise<CaptureView> {
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       const row = await this.lockProposal(tx, proposalId);
-      const { answer, ...sent } = patch;
+      const { answer: given, ...sent } = patch;
+      // A question about the photos is not answered with values: `ProposalPhotosService` does it.
+      const asked = row.question as Question | null;
+      const aboutPhotos = given && asked && (asked.kind ?? 'choice') !== 'choice';
+      if (aboutPhotos && !('optionId' in given && asked.options.some((option) => option.id === given.optionId))) {
+        throw captureError('CAPTURE_UNKNOWN_ANSWER');
+      }
+      const answer = aboutPhotos ? undefined : given;
       let values: Omit<UpdateProposalInput, 'answer'> = sent;
       if (answer && 'optionId' in answer) {
         const option = (row.question as Question | null)?.options.find((candidate) => candidate.id === answer.optionId);
@@ -228,6 +238,7 @@ export class CapturesService {
         if (offered.length) await this.matching.reject(tx, orgId, principal.userId, offered, after, row);
       }
       if (answer || MATCHED_FIELDS.some((field) => values[field] !== undefined)) await this.matching.run(tx, { id: row.id });
+      if (aboutPhotos && 'optionId' in given) await this.photos.answer(tx, orgId, principal.userId, row.id, given.optionId);
       return row.sessionId;
     }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
@@ -238,7 +249,7 @@ export class CapturesService {
       const row = await this.lockProposal(tx, proposalId);
       await tx.proposal.update({
         where: { id: row.id },
-        data: { status: transition(row, 'reject'), labelReading: null, decidedByUserId: principal.userId, decidedAt: new Date() },
+        data: { status: transition(row, 'reject'), labelReading: null, photoReading: null, decidedByUserId: principal.userId, decidedAt: new Date() },
       });
       await settleSession(tx, row.sessionId);
       return row.sessionId;
@@ -247,8 +258,8 @@ export class CapturesService {
   }
 
   /**
-   * A photo of the label of one proposal: kept on the capture and read by a job,
-   * which corrects what the person has not.
+   * One more photo of one proposal, often of its label: kept with the item and
+   * read by a job, which corrects what the person has not.
    */
   async readLabel(principal: Principal, proposalId: string, { evidenceId }: LabelPhotoInput): Promise<CaptureView> {
     const file = (await this.evidence.describe(principal, [evidenceId])).get(evidenceId);
@@ -266,8 +277,11 @@ export class CapturesService {
           select: { id: true },
         });
       }
+      await this.photos.attach(tx, orgId, row.id, photo.id);
       await tx.proposal.update({ where: { id: row.id }, data: { labelPhotoId: photo.id, labelReading: 'reading' } });
       await enqueueLabel(this.jobs, tx, { orgId, sessionId, proposalId: row.id, photoId: photo.id, userId: principal.userId });
+      // A reading on its way was sent the photos as they were, and will be dropped: read them all again.
+      if (row.photoReading === 'reading') await enqueueReread(this.jobs, tx, { orgId, sessionId, proposalId: row.id, userId: principal.userId });
       return sessionId;
     });
     return this.reader.get(principal, sessionId);

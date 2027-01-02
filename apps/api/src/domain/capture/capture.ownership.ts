@@ -1,9 +1,10 @@
 import type { ModelOwnershipDef, UserOwnedModelDef } from '@marinoscar/platform-api/core';
 
-export const CAPTURE_MODEL_OWNERSHIP: readonly ModelOwnershipDef<'CaptureSession' | 'CapturePhoto' | 'Proposal' | 'CaptureAccept' | 'MatchRejection'>[] = [
+export const CAPTURE_MODEL_OWNERSHIP: readonly ModelOwnershipDef<'CaptureSession' | 'CapturePhoto' | 'Proposal' | 'ProposalPhoto' | 'CaptureAccept' | 'MatchRejection'>[] = [
   { model: 'CaptureSession', kind: 'org', rationale: "One capture of one household's photos." },
   { model: 'CapturePhoto', kind: 'org', rationale: 'A photo a capture looks at.' },
   { model: 'Proposal', kind: 'org', rationale: "Something a household's photo may show, waiting for a person." },
+  { model: 'ProposalPhoto', kind: 'org', rationale: 'Which photos show a proposal.' },
   { model: 'CaptureAccept', kind: 'org', rationale: 'What one accept made, so it can be answered again and undone.' },
   { model: 'MatchRejection', kind: 'org', rationale: "What a household said is not one of its products." },
 ];

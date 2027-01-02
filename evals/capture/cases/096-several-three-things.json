@@ -1,0 +1,66 @@
+{
+  "id": "096-several-three-things",
+  "tags": [
+    "several-photos"
+  ],
+  "objects": [
+    {
+      "names": [
+        "toaster"
+      ],
+      "category": [
+        "appliances",
+        "kitchen"
+      ],
+      "count": 1,
+      "attributes": {
+        "power_source": "corded"
+      },
+      "shouldAsk": false,
+      "photos": [
+        1,
+        3
+      ]
+    },
+    {
+      "names": [
+        "umbrella"
+      ],
+      "category": "general",
+      "count": 1,
+      "attributes": {},
+      "shouldAsk": false,
+      "photos": [
+        2
+      ]
+    },
+    {
+      "names": [
+        "chair",
+        "wooden chair",
+        "dining chair"
+      ],
+      "category": "furniture",
+      "count": 1,
+      "attributes": {
+        "material": [
+          "wood",
+          "wooden"
+        ]
+      },
+      "shouldAsk": false,
+      "photos": [
+        4,
+        5
+      ]
+    }
+  ],
+  "subject": "several",
+  "images": [
+    "images/096-several-three-things-1.jpg",
+    "images/096-several-three-things-2.jpg",
+    "images/096-several-three-things-3.jpg",
+    "images/096-several-three-things-4.jpg",
+    "images/096-several-three-things-5.jpg"
+  ]
+}
