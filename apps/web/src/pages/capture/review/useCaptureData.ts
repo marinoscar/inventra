@@ -32,7 +32,7 @@ export function useCaptureData(id: string) {
   }, [load]);
 
   // Looked at on the server; this screen only asks again.
-  const polling = Boolean(capture) && (isWorking(capture!) || capture!.proposals.some((each) => isOpen(each) && (each.labelReading === 'reading' || isReading(each))));
+  const polling = Boolean(capture) && (isWorking(capture!) || capture!.proposals.some((each) => isOpen(each) && (each.labelReading === 'reading' || each.web?.status === 'waiting' || isReading(each))));
   useEffect(() => {
     if (!polling) return;
     let tries = 0;

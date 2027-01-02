@@ -29,6 +29,8 @@ model CaptureSession {
   /// When a screen last asked for it while processing: someone who stayed is not notified.
   watchedAt   DateTime? @map("watched_at") @db.Timestamptz
   finishedAt  DateTime? @map("finished_at") @db.Timestamptz
+  /// False: this batch is not looked up on the web.
+  lookUp      Boolean   @default(true) @map("look_up")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -151,6 +153,12 @@ model Proposal {
   labelReading      String?   @map("label_reading") @db.VarChar(10)
   /// Values read from a label: `{ field, photoId }`.
   sources           Json      @default("[]") @db.JsonB
+  /// The web lookup of it (`item_lookups.id`), a plain id.
+  lookupId          String?   @map("lookup_id") @db.Uuid
+  /// Which of two products found is meant; null: not chosen.
+  webChoice         Int?      @map("web_choice")
+  /// `{ field: boolean }`, the web details a person ticked or unticked.
+  webPicks          Json      @default("{}") @map("web_picks") @db.JsonB
   /// `reading` while it is read again after its photos changed, `failed`, or null.
   photoReading      String?   @map("photo_reading") @db.VarChar(10)
   /// The fields a person changed: stored as stated, the rest as inferred.
@@ -249,4 +257,38 @@ model MatchRejection {
   @@index([orgId, thingKey])
   @@index([orgId, proposalId])
   @@map("match_rejections")
+}
+
+// What the web says about one product (lookup.*.ts): the only fields sent, and
+// each answer with the page it came from. Reused for 30 days by `key`.
+model ItemLookup {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  /// Who asked; the model is called as them.
+  userId      String?   @map("user_id") @db.Uuid
+  /// The same product: a hash of brand and model, else of everything sent.
+  key         String    @db.VarChar(64)
+  /// Exactly what is sent (`lookupInputSchema`).
+  input       Json      @db.JsonB
+  /// The item it was asked for ("Find out more"); a plain id.
+  productId   String?   @map("product_id") @db.Uuid
+  /// `waiting`, `done`, `skipped` or `failed`.
+  status      String    @default("waiting") @db.VarChar(7)
+  /// Why it was skipped or failed, as a code the screens put into words.
+  code        String?   @db.VarChar(40)
+  /// `{ products: [{ label, values }] }`.
+  result      Json?     @db.JsonB
+  model       String?   @db.VarChar(120)
+  costUsd     Decimal?  @map("cost_usd") @db.Decimal(12, 6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, id])
+  @@index([orgId, key, createdAt])
+  @@index([orgId, productId])
+  @@map("item_lookups")
 }

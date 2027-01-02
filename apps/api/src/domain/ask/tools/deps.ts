@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 import type { AssetsService } from '../../catalog/assets.service';
 import { inHousehold } from '../../catalog/catalog.scope';
 import type { ProductsService } from '../../catalog/products.service';
+import type { ItemLookupService } from '../../capture/lookup.service';
 import type { CapturesService } from '../../capture/captures.service';
 import type { EvidenceService } from '../../evidence/evidence.service';
 import type { PlacesService } from '../../places/places.service';
@@ -30,6 +31,7 @@ export interface ToolDeps {
   photos: PhotoSearchService;
   evidence?: EvidenceService;
   captures?: CapturesService;
+  lookups?: ItemLookupService;
 }
 
 /** The household's places that take new things, each with its names from the property down. */

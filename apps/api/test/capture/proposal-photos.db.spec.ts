@@ -117,6 +117,8 @@ async function capture(count: number, found: typeof answer, subject: 'one' | 'se
     const { id } = await made<Capture>(w, w.home, '/captures', {
       evidenceIds: photos.slice(0, count).map((photo) => photo.id),
       placeId: shelf,
+      // Its web lookup would change the view when it likes.
+      lookUp: false,
       subject,
     });
     if (held) {

@@ -10,6 +10,7 @@ import { captureNotFound } from './capture.errors';
 import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureRepair } from './capture.repair';
+import { ItemLookupService } from './lookup.service';
 import type { ListCapturesQuery } from './capture.schemas';
 import { LIMITS } from './capture.scope';
 import { OPEN } from './capture.sections';
@@ -25,6 +26,7 @@ export class CaptureReader {
     private readonly repairs: CaptureRepair,
     private readonly evidence: EvidenceService,
     private readonly presence: CapturePresence,
+    private readonly lookups: ItemLookupService,
   ) {}
 
   async get(principal: Principal, sessionId: string): Promise<CaptureView> {
@@ -53,7 +55,7 @@ export class CaptureReader {
   }
 
   private async views(principal: Principal, read: (tx: Prisma.TransactionClient) => Promise<SessionRow[]>): Promise<CaptureView[]> {
-    const { rows, places, products, standings, directory } = await inHousehold(
+    const { rows, places, products, standings, directory, web } = await inHousehold(
       this.prisma,
       principal,
       async (tx) => {
@@ -74,7 +76,8 @@ export class CaptureReader {
           products,
         );
         const directory = rows.some((row) => row.purpose === 'place') ? await this.places.directory(tx) : [];
-        return { rows, places, products, standings, directory };
+        const web = await this.lookups.read(tx, proposals.flatMap((proposal) => proposal.lookupId ?? []));
+        return { rows, places, products, standings, directory, web };
       },
       undefined,
       LIMITS,
@@ -84,6 +87,6 @@ export class CaptureReader {
       principal,
       rows.flatMap((row) => row.photos.map((photo) => photo.evidenceId)),
     );
-    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory }));
+    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory, web }));
   }
 }

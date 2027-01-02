@@ -36,7 +36,7 @@ export interface Proof {
 
 export const proofUrl = ({ evidenceId, linkId }: Pick<Proof, 'evidenceId' | 'linkId'>) => `/evidence/${evidenceId}?link=${linkId}`;
 
-export function SourceBadge({ fact, proofs = [] }: { fact: Pick<Fact, 'source' | 'recordedBy' | 'recordedAt'>; proofs?: Proof[] }) {
+export function SourceBadge({ fact, proofs = [] }: { fact: Pick<Fact, 'source' | 'recordedBy' | 'recordedAt' | 'sourceUrl'>; proofs?: Proof[] }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const words = SOURCE_WORDS[fact.source];
   const Icon = ICONS[fact.source];
@@ -63,6 +63,11 @@ export function SourceBadge({ fact, proofs = [] }: { fact: Pick<Fact, 'source' |
             <Typography variant="body2" color="text.secondary">
               {by}
             </Typography>
+          )}
+          {fact.sourceUrl?.startsWith('https://') && (
+            <Link href={fact.sourceUrl} target="_blank" rel="noopener noreferrer" sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, overflowWrap: 'anywhere' }}>
+              From the web: {new URL(fact.sourceUrl).hostname.replace(/^www\./, '')}
+            </Link>
           )}
           {proofs.length === 0 ? (
             <Typography variant="body2" color="text.secondary">

@@ -4,6 +4,7 @@ import type { Principal } from '@marinoscar/platform-api/core';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { CapturesService } from '../capture/captures.service';
+import { ItemLookupService } from '../capture/lookup.service';
 import { AssetsService } from '../catalog/assets.service';
 import { ProductsService } from '../catalog/products.service';
 import { EvidenceService } from '../evidence/evidence.service';
@@ -36,9 +37,10 @@ export class AskToolsService {
     photos: PhotoSearchService,
     @Optional() evidence?: EvidenceService,
     @Optional() captures?: CapturesService,
+    @Optional() lookups?: ItemLookupService,
   ) {
-    const deps = { prisma, places, properties, products, assets, inventory, lots, movements, purchases, searches, photos, evidence, captures };
-    this.tools = buildTools(deps).filter((tool) => tool.name !== 'read_files' || (evidence && captures));
+    const deps = { prisma, places, properties, products, assets, inventory, lots, movements, purchases, searches, photos, evidence, captures, lookups };
+    this.tools = buildTools(deps).filter((tool) => (tool.name !== 'read_files' || (evidence && captures)) && (tool.name !== 'look_up_item' || lookups));
   }
 
   /** What this person may call. Each tool checks again when it runs. */
