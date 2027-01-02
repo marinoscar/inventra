@@ -62,6 +62,11 @@ export const APP_TUI_MENU: readonly TuiMenuNode[] = [
     requiresLogin: false,
   },
 
+  // --- Inventory: logged in only ---------------------------------------------
+  { kind: 'section', id: 'inventory-group', label: 'Inventory', order: 25, subtitle: 'What you own and where it is.' },
+  { kind: 'entry', id: 'find', parent: 'inventory-group', route: 'find', label: 'Find', ellipsis: true, order: 10 },
+  { kind: 'entry', id: 'places', parent: 'inventory-group', route: 'places', label: 'Places', order: 20 },
+
   // --- Developer: logged in only ---------------------------------------------
   { kind: 'section', id: 'developer-group', label: 'Developer', order: 30, subtitle: 'Call the API by hand.' },
   { kind: 'entry', id: 'invoke', parent: 'developer-group', route: 'invoke', label: 'Call an API endpoint', ellipsis: true, order: 10 },

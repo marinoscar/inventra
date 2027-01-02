@@ -31,7 +31,7 @@ describe('the terminal menu', () => {
   });
 
   it('groups everything once logged in', () => {
-    expect(rows('root', true)).toEqual(['Server ▸', 'Worker ▸', 'Developer ▸', 'Account ▸']);
+    expect(rows('root', true)).toEqual(['Server ▸', 'Worker ▸', 'Inventory ▸', 'Developer ▸', 'Account ▸']);
   });
 
   it('reaches every screen, and lets none fall back to the root', () => {
