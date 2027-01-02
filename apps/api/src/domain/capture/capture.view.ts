@@ -186,6 +186,7 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
       action: (Array.isArray(accept.result) ? ((accept.result[0] as { action?: AlreadyHereAction } | undefined)?.action ?? null) : null),
+      quantity: (Array.isArray(accept.result) ? ((accept.result[0] as { quantity?: number } | undefined)?.quantity ?? null) : null),
       proposalIds: Array.isArray(accept.result) ? (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId) : [],
       placeId: Array.isArray(accept.result) ? null : (accept.result as { placeId: string }).placeId,
       createdAt: accept.createdAt,

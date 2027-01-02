@@ -224,7 +224,7 @@ describe('AddItemPage from a place', () => {
 
     await waitFor(() => expect(address()).toBe(place));
     expect(posted()).toEqual([{ kind: 'stock', name: 'Invented glue', categoryId: 'supplies', attributes: {}, quantity: 2, placeId: 'garage' }]);
-    expect(peekAdded('garage')).toEqual({ productId: 'p1', lotId: 'l1', assetId: null, name: 'Invented glue', placeName: 'Garage', pageId: 'garage', newItem: true });
+    expect(peekAdded('garage')).toMatchObject({ pageId: 'garage', title: 'Added Invented glue', detail: 'In Garage.' });
   });
 
   it('lets the place be changed, and returns to where the thing went', async () => {
@@ -238,7 +238,20 @@ describe('AddItemPage from a place', () => {
 
     await waitFor(() => expect(address()).toBe('/properties/h/places/gshelf'));
     expect(posted()[0]).toMatchObject({ placeId: 'gshelf' });
-    expect(peekAdded('gshelf')).toMatchObject({ placeName: 'Shelf 1' });
+    expect(peekAdded('gshelf')).toMatchObject({ detail: 'In Shelf 1.' });
+  });
+
+  it('is undone by one server command with what the add created', async () => {
+    const created = { productId: 'p1', lotId: 'l1', assetId: null, movementId: 'm1', createdProduct: true };
+    const { host } = renderPage({ ...answers, 'POST /inventory/items': created, 'POST /inventory/items/undo': { productArchived: true } }, fromPlace);
+    await screen.findByText('Everything goes in Garage');
+    fill();
+    addItem();
+    await waitFor(() => expect(address()).toBe(place));
+
+    await peekAdded('garage')!.undo();
+
+    expect(host.requests.find((each) => each.path === '/inventory/items/undo')!.body).toEqual(created);
   });
 
   it('opened by its address, goes to the place after adding', async () => {

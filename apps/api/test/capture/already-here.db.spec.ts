@@ -24,7 +24,7 @@ interface Proposal {
   name: string;
   quantity: number;
   productId: string | null;
-  alreadyHere: { productId: string; productName: string; held: number; counted: boolean; seen: number } | null;
+  alreadyHere: { productId: string; productName: string; held: number; counted: boolean; seen: number; toAdd: number; blocked: string | null } | null;
   heldElsewhere: number;
   question: unknown;
 }
@@ -34,7 +34,7 @@ interface Capture {
   photos: Array<{ id: string }>;
   groups: Array<{ id: string }>;
   proposals: Proposal[];
-  accepts: Array<{ id: string; action: string | null; proposalIds: string[]; undoneAt: string | null }>;
+  accepts: Array<{ id: string; action: string | null; quantity: number | null; proposalIds: string[]; undoneAt: string | null }>;
 }
 interface Added {
   productId: string;
@@ -91,8 +91,11 @@ const post = (url: string, payload: object, key: string | null, token = w.home) 
   });
 const accept = (capture: Capture, proposalIds = capture.proposals.map((each) => each.id), key: string = randomUUID(), placeId?: string) =>
   post(`/captures/${capture.id}/accept`, { proposalIds, ...(placeId ? { placeId } : {}) }, key);
-const act = (proposal: Proposal, action: string, key: string | null = randomUUID(), token = w.home) =>
-  post(`/proposals/${proposal.id}/already-here`, { action }, key, token);
+/** As the screen presses it: with the number it was shown, unless one is given. */
+const act = (proposal: Proposal, action: string, key: string | null = randomUUID(), token = w.home, shown?: number) => {
+  const quantity = action === 'set_count' ? (shown ?? proposal.alreadyHere!.seen) : action === 'add_more' ? (shown ?? proposal.alreadyHere!.toAdd) : undefined;
+  return post(`/proposals/${proposal.id}/already-here`, { action, ...(quantity === undefined ? {} : { quantity }) }, key, token);
+};
 const did = async (res: ReturnType<typeof act>): Promise<Capture> => {
   const done = await res;
   expect([done.statusCode, done.statusCode === 200 ? '' : done.body]).toEqual([200, '']);
@@ -294,7 +297,9 @@ describe('what a person does with it', () => {
 
     const fewer = await call(w, w.home, 'PATCH', `/proposals/${proposal.id}`, { quantity: 1 });
     expect(fewer.statusCode).toBe(200);
-    const down = await did(act(proposal, 'set_count'));
+    // The old number is still on the screen.
+    expect(refusal(await act(proposal, 'set_count')).slice(0, 2)).toEqual([409, 'ALREADY_HERE_CHANGED']);
+    const down = await did(act(data<Capture>(fewer).proposals[0]!, 'set_count'));
     expect((await product(productId)).totalQuantity).toBe(1);
     await undo(down, 'set_count');
     expect(await lots()).toEqual([['garage', 2], ['shelf', 1]]);
@@ -327,6 +332,105 @@ describe('what a person does with it', () => {
     expect((await act(proposal, 'add_more', randomUUID(), w.other)).statusCode).toBe(404);
     expect((await act(proposal, 'add_more', randomUUID(), w.viewer)).statusCode).toBe(403);
     expect((await product(productId)).totalQuantity).toBe(3);
+  });
+});
+
+describe('two rows of one held thing', () => {
+  async function twoRows() {
+    const garage = await room();
+    const jar = thing('washers');
+    const { productId } = await stockOf(jar, garage, 1);
+    const capture = await ready(garage, [{ ...jar, quantity: 2 }, { ...jar, quantity: 3 }]);
+    return { garage, capture, productId };
+  }
+
+  it('sets one count from both, closes both in one record, and undo brings both back', async () => {
+    const { capture, productId } = await twoRows();
+    const [first, second] = capture.proposals;
+    expect(capture.proposals.map((each) => [each.alreadyHere!.seen, each.alreadyHere!.held])).toEqual([[5, 1], [5, 1]]);
+    // The number of one row alone is not what was seen.
+    expect(refusal(await act(first!, 'set_count', randomUUID(), w.home, 2)).slice(0, 2)).toEqual([409, 'ALREADY_HERE_CHANGED']);
+    const view = await did(act(second!, 'set_count'));
+    expect((await product(productId)).totalQuantity).toBe(5);
+    expect(view).toMatchObject({ status: 'done', proposals: [{ status: 'accepted' }, { status: 'accepted' }] });
+    expect(view.accepts).toMatchObject([{ action: 'set_count', quantity: 5 }]);
+    expect(view.accepts[0]!.proposalIds).toHaveLength(2);
+    const back = await undo(view, 'set_count');
+    expect((await product(productId)).totalQuantity).toBe(1);
+    expect(back.proposals.map((each) => each.status)).toEqual(['ready', 'ready']);
+  });
+
+  it('adds both, or leaves both, with one press', async () => {
+    const { capture, productId } = await twoRows();
+    const view = await did(act(capture.proposals[0]!, 'add_more'));
+    expect((await product(productId)).totalQuantity).toBe(6);
+    expect(view.accepts).toMatchObject([{ action: 'add_more', quantity: 5 }]);
+    const back = await undo(view, 'add_more');
+    expect((await product(productId)).totalQuantity).toBe(1);
+    const left = await did(act(back.proposals[1]!, 'leave'));
+    expect(left.proposals.map((each) => each.status)).toEqual(['rejected', 'rejected']);
+  });
+
+  it('has no count to set while photos are still looked at', async () => {
+    const garage = await room();
+    const jar = thing('anchors');
+    await stockOf(jar, garage, 1);
+    const photos: string[] = [];
+    for (let index = 0; index < 6; index += 1) photos.push((await keep(w, w.home, await picture(300 + index, 200))).id);
+    const capture = await made<Capture>(w, w.home, '/captures', { evidenceIds: photos, placeId: garage });
+    await w.app
+      .get(CaptureResults, { strict: false })
+      .ready(w.households.orgIds[0], capture.id, [{ ...jar, quantity: 2, photoId: capture.photos[0]!.id }], {}, null, capture.groups[0]!.id);
+    const view = await read(capture.id);
+    expect(view).toMatchObject({ status: 'processing' });
+    expect(view.proposals[0]!.alreadyHere).toMatchObject({ blocked: 'looking' });
+    expect(refusal(await act(view.proposals[0]!, 'set_count')).slice(0, 2)).toEqual([409, 'CAPTURE_STILL_LOOKING']);
+  });
+});
+
+describe('the same photo again, with two things of one name', () => {
+  const box = (x: number) => ({ x, y: 0.1, w: 0.3, h: 0.5 });
+
+  async function sentTwice(boxes: boolean) {
+    const garage = await room();
+    const shot = (await keep(w, w.home, await picture(500 + Math.floor(Math.random() * 400), 300))).id;
+    const name = `Invented twin jar ${randomUUID().slice(0, 6)}`;
+    const seen = [0.05, 0.6].map((x) => ({ name, ...(boxes ? { box: box(x) } : {}) }));
+    // Both identified before anything is added.
+    const first = await ready(garage, seen, [shot]);
+    const second = await ready(garage, seen, [shot]);
+    await added(accept(first));
+    return { garage, second };
+  }
+
+  it('pairs each row with the one at its spot and adds nothing', async () => {
+    const { garage, second } = await sentTwice(true);
+    expect((await accept(second)).statusCode).toBe(409);
+    const again = await read(second.id);
+    expect(again.proposals.map((each) => Boolean(each.alreadyHere))).toEqual([true, true]);
+    expect(new Set(again.proposals.map((each) => each.productId)).size).toBe(2);
+    expect((await get<{ total: number }>(w, w.home, `/inventory?placeId=${garage}`)).total).toBe(2);
+  });
+
+  it('asks which one where the spots cannot tell, and adds nothing', async () => {
+    const { garage, second } = await sentTwice(false);
+    expect((await accept(second)).statusCode).toBe(409);
+    expect((await read(second.id)).proposals.map((each) => each.status)).toEqual(['needs_answer', 'needs_answer']);
+    expect((await get<{ total: number }>(w, w.home, `/inventory?placeId=${garage}`)).total).toBe(2);
+  });
+});
+
+describe('a place given only when accepting a capture with none', () => {
+  it('is compared like the capture’s own', async () => {
+    const attic = await room();
+    const [drill, later] = [thing('drill'), thing('saw')];
+    await stockOf(drill, attic, 2);
+    const capture = await ready(null, [drill, later]);
+    await stockOf(later, attic, 1);
+    for (const proposal of capture.proposals) {
+      expect(refusal(await accept(capture, [proposal.id], randomUUID(), attic))).toEqual([409, 'ALREADY_HERE', proposal.id]);
+    }
+    expect((await get<{ total: number }>(w, w.home, `/inventory?placeId=${attic}`)).total).toBe(2);
   });
 });
 
@@ -370,6 +474,19 @@ describe('undo of an add by hand', () => {
     const moved = await byHand({ kind: 'asset', name: thing('ladder').name, placeId: garage });
     expect((await post('/movements/move', { assetId: moved.assetId, toPlaceId: attic }, randomUUID())).statusCode).toBe(201);
     expect(refusal(await takeBack(moved)).slice(0, 2)).toEqual([409, 'UNDO_NOT_POSSIBLE']);
+  });
+
+  it('takes back only the receive of that product, no other movement of the history', async () => {
+    const garage = await room();
+    const first = await stockOf(thing('glue'), garage, 4);
+    const other = await stockOf(thing('tape'), garage, 2);
+    const used = await post('/movements/use', { lotId: first.lotId, quantity: 1 }, randomUUID());
+    expect(used.statusCode).toBe(201);
+    const usedId = data<{ movement: { id: string } }>(used).movement.id;
+    for (const movementId of [usedId, other.movementId]) {
+      expect(refusal(await takeBack({ ...first, movementId })).slice(0, 2)).toEqual([409, 'UNDO_NOT_POSSIBLE']);
+    }
+    expect([(await product(first.productId)).totalQuantity, (await product(other.productId)).totalQuantity]).toEqual([3, 2]);
   });
 
   it('is refused for another household, a viewer, and an asset of another product', async () => {

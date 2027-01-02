@@ -3,7 +3,7 @@
 import { CATEGORIES } from '@app/shared';
 
 import { attributeRows, dateLabel } from '../inventory/itemApi';
-import type { Capture, Proposal } from './api';
+import type { AlreadyHere, Capture, Proposal } from './api';
 
 export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
 export const needsYou = (proposal: Pick<Proposal, 'status'>) => proposal.status === 'needs_answer';
@@ -32,6 +32,23 @@ export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null
   return null;
 }
 
+/** Counted, and the photos show another number than is kept there. */
+export const differs = (here: AlreadyHere) => here.counted && here.seen !== here.held;
+
+/** What is already here as it is listed: a counted thing whose number differs is asked about once. */
+export function hereEntries(here: readonly Proposal[]): Proposal[] {
+  const asked = new Set<string>();
+  return here.filter((proposal) => {
+    const found = proposal.alreadyHere!;
+    if (!differs(found)) return true;
+    const thing = `${found.productId}:${found.scopePlaceId}`;
+    return asked.has(thing) ? false : Boolean(asked.add(thing));
+  });
+}
+
+/** The same product kept somewhere else says where the rest is, not that it is here. */
+export const elsewhereText = (proposal: Proposal) => (proposal.heldElsewhere > 0 ? `You have ${proposal.heldElsewhere} in other places` : null);
+
 /** What it was matched to and why; else the most useful thing known about it. */
 export function lineOf(proposal: Proposal): string {
   if (proposal.labelReading === 'reading') return 'Reading the photo';
@@ -39,6 +56,8 @@ export function lineOf(proposal: Proposal): string {
   const { product, match } = proposal;
   if (product?.archived) return `${product.name} is archived. Restore it, or say it is different`;
   if (product && isLikely(proposal)) return `Check: matches ${product.name}${match?.reason ? `. ${match.reason}` : ''}`;
+  const elsewhere = elsewhereText(proposal);
+  if (elsewhere) return elsewhere;
   if (product) {
     const same = product.name === proposal.name;
     const first = same ? (product.held > 0 ? `You have ${product.held} already` : 'Matches what you have') : `Matches ${product.name}`;
@@ -131,6 +150,8 @@ export function cardLine(proposal: Proposal, { category: always = false } = {}):
   const { product, match } = proposal;
   const category = CATEGORIES.find((each) => each.id === proposal.categoryId)?.label;
   const maybe = !product && match && match.outcome !== 'none' ? match.candidates[0] : undefined;
+  const elsewhere = elsewhereText(proposal);
+  if (elsewhere) return elsewhere;
   const first = product
     ? product.held > 0
       ? [`You have ${product.held}`, always && category].filter(Boolean).join('. ')

@@ -7,21 +7,23 @@ import { ProductsService } from '../catalog/products.service';
 import { EvidenceService } from '../evidence/evidence.service';
 import { transition } from './capture.errors';
 import type { Match, Question } from './capture.schemas';
-import { isMatchQuestion, matchQuestion, matchThing, proposedProduct, thingKey, type MatchSubject } from './matcher';
+import { isMatchQuestion, matchQuestion, matchThing, proposedProduct, thingKey, type Box, type MatchSubject } from './matcher';
 import { OPEN_STATUSES } from './proposal-state';
 
 type Tx = Prisma.TransactionClient;
+/** The database's clock and this process's need not agree to the second. */
+const CLOCK_SLACK_MS = 60_000;
 type Row = Prisma.ProposalGetPayload<object>;
 
 /** With the stored photos of each proposal, which matching reads. */
-const SEEN = { photos: { select: { photo: { select: { evidenceId: true } } } } } satisfies Prisma.ProposalInclude;
+const SEEN = { photos: { select: { box: true, photo: { select: { evidenceId: true } } } } } satisfies Prisma.ProposalInclude;
 type SeenRow = Prisma.ProposalGetPayload<{ include: typeof SEEN }>;
 
 const subjectOf = (row: Row & { photos?: SeenRow['photos'] }): MatchSubject => ({
   ...row,
   attributes: row.attributes as Attributes,
   extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
-  seenOn: row.photos?.map((each) => each.photo.evidenceId) ?? [],
+  seenOn: row.photos?.map((each) => ({ evidenceId: each.photo.evidenceId, box: each.box as Box | null })) ?? [],
 });
 
 const pointsAt = (row: Row): string[] => [
@@ -48,10 +50,13 @@ export class CaptureMatching {
     const links = evidenceIds.length ? await this.evidence.itemsShownBy(tx, evidenceIds) : [];
     const assetIds = links.flatMap((link) => link.assetId ?? []);
     const ofAsset = assetIds.length ? await this.assets.productsOf(tx, assetIds) : new Map<string, string>();
-    const shown = new Map<string, Set<string>>();
+    const shown = new Map<string, Map<string, Array<Box | null>>>();
     for (const link of links) {
       const productId = link.productId ?? ofAsset.get(link.assetId!);
-      if (productId) shown.set(productId, (shown.get(productId) ?? new Set()).add(link.evidenceId));
+      if (!productId) continue;
+      const photos = shown.get(productId) ?? new Map<string, Array<Box | null>>();
+      photos.set(link.evidenceId, [...(photos.get(link.evidenceId) ?? []), link.region as Box | null]);
+      shown.set(productId, photos);
     }
     return (await this.products.matchCandidates(tx)).map((product) => ({ ...product, shownIn: shown.get(product.id) }));
   }
@@ -70,21 +75,34 @@ export class CaptureMatching {
   }
 
   /**
-   * The open proposals matched to nothing that something added since now fits
-   * (someone else added it, or the same photos were accepted before). They are
-   * to be matched again with `run`. A person's choice is left alone. Constant
-   * queries, whatever the number of proposals.
+   * The open proposals matched to nothing that something added since now fits,
+   * or would raise a question about (someone else added it, or the same photos
+   * were accepted before). They are to be matched again with `run`. A person's
+   * choice is left alone. Nothing is compared while the catalog is as it was
+   * when they were found. Constant queries, whatever the number of proposals.
    */
   async behind(tx: Tx, where: Prisma.ProposalWhereInput): Promise<Array<{ id: string; sessionId: string }>> {
     const rows = (
       await tx.proposal.findMany({ where: { AND: [where, { status: { in: [...OPEN_STATUSES] }, productId: null }] }, include: SEEN })
     ).filter((row) => !row.editedFields.includes('productId') && !isMatchQuestion(row.question as Question | null));
     if (rows.length === 0) return [];
+    // A question that was waiting for another one to be answered can be asked without anything new.
+    const waiting = rows.some((row) => !row.question && row.match && matchQuestion(row.match as Match));
+    if (!waiting && !(await this.changedSince(tx, new Date(Math.min(...rows.map((row) => row.createdAt.getTime())) - CLOCK_SLACK_MS)))) {
+      return [];
+    }
     const candidates = await this.candidates(tx, rows);
     const rejections = await this.rejections(tx, rows);
     return rows
-      .filter((row) => proposedProduct(this.match(row, candidates, rejections)) !== null)
+      .filter((row) => {
+        const match = this.match(row, candidates, rejections);
+        return proposedProduct(match) !== null || (!row.question && matchQuestion(match) !== null);
+      })
       .map(({ id, sessionId }) => ({ id, sessionId }));
+  }
+
+  private async changedSince(tx: Tx, since: Date): Promise<boolean> {
+    return (await this.products.changedSince(tx, since)) || (await this.evidence.linkedSince(tx, since));
   }
 
   /** `behind`, matched again. The captures must be locked. */

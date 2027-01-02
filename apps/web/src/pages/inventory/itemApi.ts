@@ -101,9 +101,16 @@ export interface ItemCreated {
   productId: string;
   lotId: string | null;
   assetId: string | null;
+  /** The `receive` of something counted; one thing you track has none. */
+  movementId: string | null;
+  /** This add made the item itself, not more of one that was there. */
+  createdProduct: boolean;
 }
 
 export const createItem = (api: PlatformApiClient, item: NewItem) => api.post<ItemCreated>('/inventory/items', item);
+
+/** Takes back one add by hand. The server decides what that means for the item itself. */
+export const undoItem = (api: PlatformApiClient, made: ItemCreated) => api.post<{ productArchived: boolean }>('/inventory/items/undo', made);
 
 /** Things already here whose name contains `q`, one row per product. */
 export async function similarItems(api: PlatformApiClient, q: string): Promise<InventoryRow[]> {

@@ -175,7 +175,7 @@ export class ProposalsController {
     @Headers('idempotency-key') key: string | undefined,
     @Body() body: AlreadyHereDto,
   ) {
-    return this.accepts.alreadyHere(principal, uuid(id), body.action, requiredKey(key));
+    return this.accepts.alreadyHere(principal, uuid(id), body, requiredKey(key));
   }
 
   @Patch(':id/photos')

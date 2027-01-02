@@ -1,4 +1,4 @@
-import { Avatar, Chip, List, ListItemAvatar, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Avatar, Box, Button, Chip, List, ListItemAvatar, ListItemButton, ListItemText, Typography } from '@mui/material';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { Link as RouterLink } from 'react-router-dom';
 
@@ -26,5 +26,28 @@ export function PlaceList({ label, places, archivedIds }: { label: string; place
         </ListItemButton>
       ))}
     </List>
+  );
+}
+
+/** The same, as a row of names: they take little room above the things of a place. */
+export function PlaceChips({ label, places, archivedIds }: { label: string; places: Place[]; archivedIds: ReadonlySet<string> }) {
+  return (
+    <Box component="ul" aria-label={label} sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+      {places.map((place) => (
+        <li key={place.id}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            component={RouterLink}
+            to={propertyUrl(place.propertyId, place.id)}
+            state={{ down: true }}
+            sx={{ minHeight: 44, borderRadius: 3, borderColor: 'divider', textTransform: 'none', overflowWrap: 'anywhere' }}
+          >
+            {place.name}
+            {archivedIds.has(place.id) ? ' (archived)' : ''}
+          </Button>
+        </li>
+      ))}
+    </Box>
   );
 }

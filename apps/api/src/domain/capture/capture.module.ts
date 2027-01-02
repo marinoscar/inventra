@@ -10,6 +10,7 @@ import { CaptureMatching } from './capture.matching';
 import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureRecovery } from './capture.recovery';
+import { CaptureRepair } from './capture.repair';
 import { CaptureReader } from './capture.reader';
 import { CaptureResults } from './capture.results';
 import { CaptureToReview } from './capture.to-review';
@@ -70,8 +71,13 @@ function aiModules() {
  *   another" is kept on the proposal. Keeping the photos, setting the count
  *   (the ledger's count), adding more and leaving it are each recorded as an
  *   accept, so a repeated key answers the same and undo takes them back.
+ *   Something counted has one number per capture: the rows of one product and
+ *   scope are added up and decided together, and the number the person saw is
+ *   sent and checked.
  * - What was matched to nothing is matched again when a capture of a place is
- *   read or accepted, if something added since now fits.
+ *   read or accepted, if something added since now fits (`capture.repair.ts`,
+ *   which locks each capture once, in one order, and only when the catalog or
+ *   a photo's links changed).
  * - A capture takes 40 photos and gives at most 200 proposals; what is over is
  *   counted and said (`notShown`).
  * - One notification when the looking ends, by the job that ends it or by the
@@ -133,7 +139,7 @@ function aiModules() {
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

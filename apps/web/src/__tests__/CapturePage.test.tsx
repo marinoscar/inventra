@@ -140,4 +140,28 @@ describe('CapturePage', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'What is it in? (optional)' })).toHaveValue('Hillside house, Garage'));
   });
+
+  it('from a place, says everything goes there, over the place last used, and can be changed', async () => {
+    localStorage.setItem(`inventra.capture.lastPlace`, 'pantry');
+    const { posted } = renderPage({ path: '/capture?place=garage' });
+
+    expect(await screen.findByText('Everything goes in Garage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Add to Garage' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Where/ })).not.toBeInTheDocument();
+    choose('shelf.jpg');
+    const send = () => screen.getByRole('button', { name: 'Find what is in them' });
+    await waitFor(() => expect(send()).toBeEnabled());
+    fireEvent.click(send());
+
+    await waitFor(() => expect(posted('/captures')[0]).toMatchObject({ placeId: 'garage' }));
+    await waitFor(() => expect(localStorage.getItem(`inventra.capture.fromPlace`)).toContain('new'));
+  });
+
+  it('asks where once the person wants to change the place', async () => {
+    renderPage({ path: '/capture?place=garage' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+
+    expect(screen.getByRole('textbox', { name: 'Where do they go? (optional)' })).toHaveValue('Hillside house, Garage');
+  });
 });

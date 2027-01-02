@@ -301,6 +301,15 @@ export class MovementsService {
     }, tx);
   }
 
+  /** Whether this movement is a `receive` that only put this product in. */
+  async isReceiveOf(tx: Prisma.TransactionClient, movementId: string, productId: string): Promise<boolean> {
+    const found = await tx.inventoryMovement.findUnique({
+      where: { id: movementId },
+      select: { kind: true, lines: { select: { lot: { select: { productId: true } } } } },
+    });
+    return found?.kind === 'receive' && found.lines.length > 0 && found.lines.every((line) => line.lot?.productId === productId);
+  }
+
   /** Gone for good: thrown away, given away, broken beyond keeping. */
   dispose(principal: Principal, input: DisposeInput, options: CommandOptions) {
     return this.run(principal, 'dispose', input, options, async (scope) => {

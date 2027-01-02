@@ -3,11 +3,12 @@
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 
 import type { Capture } from '../api';
-import { isAddable, isOpen } from '../display';
+import { isAddable, isOpen, needsYou } from '../display';
 import { usePlaces } from '../usePlaces';
 import { useCommands } from './useCommands';
 import { useDrafts } from './useDrafts';
 import { useLabelPhotos } from './useLabelPhotos';
+import { useReturnToPlace } from './useReturnToPlace';
 import { useSelection } from './useSelection';
 
 export function useReview(capture: Capture, show: (capture: Capture) => void) {
@@ -15,13 +16,18 @@ export function useReview(capture: Capture, show: (capture: Capture) => void) {
   const places = usePlaces();
 
   const proposals = capture.proposals.filter((each) => each.status !== 'rejected');
-  const open = proposals.filter(isOpen);
+  // What is already here is not added with the rest: it is asked about on its own.
+  const undecided = proposals.filter(isOpen);
+  // One with a question is asked that first: it is not yet settled what it is.
+  const here = undecided.filter((each) => each.alreadyHere && !needsYou(each));
+  const open = undecided.filter((each) => !here.includes(each));
   // The API takes nothing into an archived item, so those wait for the person too.
   const addable = open.filter(isAddable);
 
   const selection = useSelection(capture.proposals, open, addable);
   const drafts = useDrafts();
-  const commands = useCommands({ capture, show, open, selection, drafts });
+  const returnToPlace = useReturnToPlace(capture, places);
+  const commands = useCommands({ capture, show, open, selection, drafts, onAdded: returnToPlace });
   const { sendLabel, labelOf } = useLabelPhotos(show);
   const { startEditing: _startEditing, drop: _drop, ...typed } = drafts;
 
@@ -33,6 +39,7 @@ export function useReview(capture: Capture, show: (capture: Capture) => void) {
     canPlace: viewer.hasPermission('places:write'),
     proposals,
     open,
+    here,
     addable,
     ...selection,
     ...typed,

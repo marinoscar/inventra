@@ -34,6 +34,7 @@ import {
   saveErrors,
   similarItems,
   toAttributes,
+  undoItem,
   type FieldErrors,
   type ItemCreated,
   type ItemKind,
@@ -163,7 +164,13 @@ export function AddItemPage() {
       navigate(itemUrl);
       return;
     }
-    leaveAdded({ ...made, name: addedName, placeName: placeId ? where.name : null, pageId: where.id, newItem: !joining });
+    leaveAdded({
+      pageId: where.id,
+      title: `Added ${addedName}`,
+      detail: placeId ? `In ${where.name}.` : 'With no place.',
+      undone: `${addedName} was taken out again.`,
+      undo: () => undoItem(api, made),
+    });
     const url = propertyUrl(where.propertyId, where.id);
     // Opened from that very page: step back to it, so Back does not return to the form.
     if (from === url) navigate(-1);
