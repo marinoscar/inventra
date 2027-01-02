@@ -530,6 +530,10 @@ model Organization {
   // composed from package:webhooks.prisma
   webhookEndpoints WebhookEndpoint[]
 
+  // composed from app:alerts.prisma
+  stockAlerts    StockAlert[]
+  stockAlertRuns StockAlertRun[]
+
   // composed from app:ask.prisma
   proposedChanges ProposedChange[]
   conversations Conversation[]

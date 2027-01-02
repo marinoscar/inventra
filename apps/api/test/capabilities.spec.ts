@@ -9,6 +9,7 @@ import capabilities from '../../../packages/shared/capabilities.json';
 import { AppModule } from '../src/app.module';
 import { MCP_LEFT_OUT } from '../src/domain/ask/mcp/mcp.service';
 import { buildTools, type ToolDeps } from '../src/domain/ask/tools';
+import { AlertsModule } from '../src/domain/alerts/alerts.module';
 import { AskModule } from '../src/domain/ask/ask.module';
 import { CaptureModule } from '../src/domain/capture/capture.module';
 import { CatalogModule } from '../src/domain/catalog/catalog.module';
@@ -17,7 +18,7 @@ import { PlacesModule } from '../src/domain/places/places.module';
 import { SearchModule } from '../src/domain/search/search.module';
 import { StockModule } from '../src/domain/stock/stock.module';
 
-const DOMAIN = [AskModule, CaptureModule, CatalogModule, EvidenceModule, PlacesModule, SearchModule, StockModule];
+const DOMAIN = [AlertsModule, AskModule, CaptureModule, CatalogModule, EvidenceModule, PlacesModule, SearchModule, StockModule];
 const SURFACES = ['web', 'phone', 'cli', 'ask', 'mcp'] as const;
 const listed = new Set(capabilities.flatMap((each) => each.api));
 const routes = new Set<string>();

@@ -2,7 +2,7 @@
 
 Inventra is one API, one web app, one CLI and one PostgreSQL database, built on EnterpriseAppBase packages. The platform supplies identity, settings, jobs, storage, AI access, notifications, backup and deployment. This repository supplies the domain.
 
-**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo), `evidence`, and `capture`'s sessions and proposals with accept and undo, identification from photos, matching to known products, and places from a photo. The other contexts are empty modules that state their rules. This page is the contract they are built to.
+**Built so far:** `places` (properties, places, labels), `catalog` (products, assets, facts) `stock`'s lots and movement ledger (receive, use, move, adjust and dispose, and undo), `evidence`, `alerts` (what expires or runs low, told once by the `stock.alerts` job; reads stock, catalog and places), and `capture`'s sessions and proposals with accept and undo, identification from photos, matching to known products, and places from a photo. The other contexts are empty modules that state their rules. This page is the contract they are built to.
 
 ## Contexts
 
@@ -11,6 +11,7 @@ flowchart BT
   places[places]
   catalog[catalog]
   evidence[evidence]
+  alerts[alerts] --> stock & places
   stock[stock] --> places & catalog
   search[search] --> stock & evidence
   capture[capture] --> stock & evidence
@@ -25,6 +26,7 @@ An arrow means "may use", and a context may also use what its arrows lead to.
 | `catalog` | Products and their codes, assets, and how each fact is known | E02 |
 | `stock` | Stock lots, the movement ledger, and the purchases that explain where things came from | E02, E03, E10 |
 | `evidence` | Stored photos and documents, and their links | E04 |
+| `alerts` | Stock alerts: what expires or runs low, and who was told | #27 |
 | `capture` | Capture sessions and proposals, from photos, invoices and web lookups | E05, E10 |
 | `search` | Indexes that can be rebuilt | E06 |
 | `ask` | Conversations, proposed changes, the agent's tools and the MCP server that offers them | E07 |

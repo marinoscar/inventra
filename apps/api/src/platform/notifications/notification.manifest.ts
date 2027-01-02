@@ -33,6 +33,7 @@ import {
 import { contributions } from '../slices/contributions';
 import { isSliceEnabled } from '../slices/manifest';
 import { CAPTURE_NOTIFICATIONS } from './capture-ready.notification';
+import { INVENTORY_ALERT_NOTIFICATIONS } from './inventory-alerts.notification';
 import { IDENTITY_NOTIFICATIONS } from './identity.notifications';
 
 /** The app's own channels (a webhook, SMS). Empty: the platform's three cover this app. */
@@ -49,3 +50,4 @@ registerNotifications(OPS_NOTIFICATIONS);
 registerNotifications(NODES_NOTIFICATIONS);
 registerNotifications(contributions().notifications);
 registerNotifications(CAPTURE_NOTIFICATIONS);
+registerNotifications(INVENTORY_ALERT_NOTIFICATIONS);

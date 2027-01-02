@@ -13,6 +13,7 @@
 // composes the system settings request bodies from the registry. (The host
 // core's `maintenance` namespace is registered by `PlatformHostCoreModule.forRoot()`,
 // first in PLATFORM_MODULES, so before `SettingsModule.forRoot()` too.)
+import '../domain/alerts/alerts.settings';
 import '../domain/ask/ask.settings';
 import './storage.settings';
 // Everything the enabled slices add to the registries (settings namespaces,

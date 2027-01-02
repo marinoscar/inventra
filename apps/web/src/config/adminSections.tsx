@@ -1,3 +1,4 @@
+import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined';
 import { doctorSettingsPage } from '@marinoscar/platform-web/doctor/ui';
 import { identityAdminSections } from '@marinoscar/platform-web/identity/ui';
 import { jobsAdminSections } from '@marinoscar/platform-web/jobs/ui';
@@ -9,12 +10,23 @@ import { composeSections } from '../slices/sections';
 import { sliceAdminCards } from '../slices/manifest';
 
 /**
- * The core's admin groups. `General` is empty on purpose: the optional slices
+ * The core's admin groups. The optional slices
  * (`packages/shared/slices.json`) append their cards to it and to
  * `Operations`, and add their own groups (AI) before the Danger Zone.
  */
 const CORE_ADMIN_SECTIONS: SettingsSectionDef[] = [
-  { label: 'General', cards: [] },
+  {
+    label: 'General',
+    cards: [
+      {
+        title: 'Inventory alerts',
+        description: 'When to say that something expires or runs low.',
+        path: '/admin/settings/inventory-alerts',
+        permission: 'system_settings:read',
+        Icon: EventBusyOutlinedIcon,
+      },
+    ],
+  },
   {
     label: 'Access',
     // `OAuth clients` (the OAuth server, part of identity) is appended last; the server ships off at run time.

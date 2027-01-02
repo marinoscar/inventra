@@ -35,6 +35,8 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Accept a capture, and undo it | `/capture/:id` | same page | gap 12 | gap 10 | gap 10 |
 | Talk to the agent | `/` | same page | gap 13 | gap 14 | gap 15 |
 | Confirm or dismiss proposed changes | `/ask/proposals/:id` | same page | gap 16 | gap 17 | gap 17 |
+| See what expires or runs low | `/` | same page | gap 4 | gap 5 | gap 5 |
+| Dismiss an alert | gap 18 | gap 18 | gap 4 | gap 19 | gap 19 |
 
 ## Gaps
 
@@ -55,3 +57,5 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 15. An MCP client brings its own conversation
 16. Proposals come from Ask and MCP, not from the CLI
 17. Only a person confirms a proposal
+18. No approved mock has a dismiss control yet
+19. Ask has no tool for this
