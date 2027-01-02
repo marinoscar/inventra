@@ -39,15 +39,18 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
   const everything = all || listed.length <= first + SLACK || listed.some((each) => r.marked[each.id]);
   const rows = everything ? listed : listed.slice(0, first);
 
-  const ids = r.addable.filter((each) => !r.skipped.includes(each.id)).map((each) => each.id);
+  const ids = r.ticked;
   const allTicked = ids.length === r.addable.length && ids.length > 0;
 
   const current = wide ? (listed.find((each) => each.id === r.selected) ?? listed[0]) : listed.find((each) => each.id === r.selected);
 
+  // What is here when the list is shown is the person's to untick; what comes later, theirs to take.
+  const { look } = r;
+  useEffect(() => look(), [look]);
+
   // The rows are memoised, so what they call must not change with every render.
   const latest = useRef(r);
   latest.current = r;
-  const check = useCallback((id: string, checked: boolean) => latest.current.setSkipped((old) => (checked ? old.filter((each) => each !== id) : [...old, id])), []);
   const openRow = useCallback((id: string) => {
     const { selected, setSelected } = latest.current;
     setSelected(!wide && selected === id ? null : id);
@@ -78,13 +81,13 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
     </Box>
   );
 
-  const tickAll = () => r.setSkipped(allTicked ? r.addable.map((each) => each.id) : []);
+  const toggleAll = () => (allTicked ? r.tickNone() : r.tickAll());
   const selectionBox = (label: string) => (
     <Checkbox
       checked={allTicked}
       indeterminate={!allTicked && ids.length > 0}
       disabled={r.addable.length === 0}
-      onChange={tickAll}
+      onChange={toggleAll}
       slotProps={{ input: { 'aria-label': label } }}
       sx={{ width: 44, height: 44 }}
     />
@@ -96,7 +99,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
       <Typography role="status" sx={{ flex: 1, fontWeight: 700 }}>
         {ids.length} of {r.addable.length} selected
       </Typography>
-      <Button disabled={r.addable.length === 0} onClick={() => r.setSkipped([])} sx={action}>
+      <Button disabled={r.addable.length === 0} onClick={r.tickAll} sx={action}>
         Select all
       </Button>
     </Box>
@@ -125,12 +128,12 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
               proposal={proposal}
               photo={capture.photos.find((each) => each.id === proposal.photoId)}
               place={wide ? (placeOf(proposal, capture)?.path.at(-1) ?? 'No place yet') : undefined}
-              checked={!blocked && !r.skipped.includes(proposal.id)}
+              checked={ids.includes(proposal.id)}
               blocked={blocked}
               current={current?.id === proposal.id}
               error={r.marked[proposal.id]}
               unsaved={r.dirty(proposal) && !(r.openId === proposal.id && current?.id === proposal.id)}
-              onCheck={check}
+              onCheck={r.tick}
               onOpen={openRow}
             >
               {!wide && current?.id === proposal.id ? <ItemDetail r={r} proposal={proposal} /> : undefined}
@@ -185,6 +188,13 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
       <Notices r={r} />
       <BatchNotices r={r} />
       <AddedList r={r} />
+      {r.fresh > 0 && (
+        <Box sx={{ mb: 2 }} role="status">
+          <Button variant="outlined" color="inherit" onClick={r.takeNew} sx={{ ...action, borderColor: 'divider' }}>
+            {r.fresh} new, select them
+          </Button>
+        </Box>
+      )}
       {!r.canAdd && (
         <Alert severity="info" sx={{ mb: 2 }}>
           You can check what was found, but not add it.

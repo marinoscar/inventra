@@ -1,6 +1,6 @@
 // `/review`: what waits for the person, one entry per batch (phone-to-review.png).
 // The server decides the order, the section and the page.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Container, Pagination, Stack, Typography } from '@mui/material';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
@@ -10,6 +10,7 @@ import { dismissFailed, listToReview, retryCapture, type ReviewBatch, type Revie
 import { PageHeader } from '../capture/review/Shell';
 import { errorMessage } from '../properties/errors';
 import { BatchRow } from './BatchRow';
+import { stillReading } from './words';
 
 const SECTIONS: Array<{ id: ReviewSection; title: string }> = [
   { id: 'ready', title: 'Ready for you' },
@@ -27,23 +28,27 @@ export function ReviewListPage() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(
-    () =>
-      listToReview(api, page).then(
-        (next) => {
-          setData(next);
-          setError(null);
-        },
-        (e: unknown) => setError(errorMessage(e)),
-      ),
-    [api, page],
-  );
+  // Only the answer to the latest question is shown: an older one may arrive after it.
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const mine = (asked.current += 1);
+    return listToReview(api, page).then(
+      (next) => {
+        if (mine !== asked.current) return;
+        setData(next);
+        setError(null);
+      },
+      (e: unknown) => {
+        if (mine === asked.current) setError(errorMessage(e));
+      },
+    );
+  }, [api, page]);
   useEffect(() => {
     void load();
   }, [load]);
 
   // While something is being read, ask again.
-  const working = Boolean(data?.items.some((each) => each.section === 'working'));
+  const working = Boolean(data?.items.some(stillReading));
   useEffect(() => {
     if (!working) return;
     const timer = setInterval(() => void load(), POLL_MS);

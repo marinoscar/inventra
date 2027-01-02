@@ -17,7 +17,7 @@ export function GroupedItems({ r }: { r: ReviewState }) {
   const phone = useIsPhone();
   const { subtitle } = placeSummary(r);
   // These cards have a tick to take an item out.
-  const ids = r.addable.filter((each) => !r.skipped.includes(each.id)).map((each) => each.id);
+  const ids = r.ticked;
   const addButton = <AddButton r={r} ids={ids} label={`Add ${ids.length} ready`} sx={phone ? { ...big, flex: 1 } : undefined} />;
   return (
     <Shell>
@@ -53,9 +53,9 @@ export function GroupedItems({ r }: { r: ReviewState }) {
               key={proposal.id}
               capture={capture}
               proposal={proposal}
-              checked={!blocked && !r.skipped.includes(proposal.id)}
+              checked={ids.includes(proposal.id)}
               blocked={blocked}
-              onCheck={(checked) => r.setSkipped((all) => (checked ? all.filter((each) => each !== proposal.id) : [...all, proposal.id]))}
+              onCheck={(checked) => r.tick(proposal.id, checked)}
               expanded={expanded}
               onExpand={() => r.setSelected(expanded ? null : proposal.id)}
               onPhoto={(next) => {

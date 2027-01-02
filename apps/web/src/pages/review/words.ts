@@ -5,6 +5,10 @@ import { count, dayLabel, failureText } from '../capture/display';
 
 const where = (batch: ReviewBatch) => batch.place?.path.at(-1);
 
+/** Photos of it are still to be read, whatever section it is in. */
+export const stillReading = (batch: ReviewBatch) =>
+  batch.section === 'working' || batch.progress.donePhotos + (batch.failed?.photos ?? 0) < batch.progress.totalPhotos;
+
 export function titleOf(batch: ReviewBatch): string {
   if (batch.section === 'needs_hand') {
     return batch.failed ? `${count(batch.failed.photos, 'photo', 'photos')} could not be read` : 'Nothing was found';
@@ -20,8 +24,9 @@ export function titleOf(batch: ReviewBatch): string {
 export function lineOf(batch: ReviewBatch): string {
   const photos = count(batch.photoCount, 'photo', 'photos');
   if (batch.section === 'needs_hand') {
-    const read = batch.photoCount - (batch.failed?.photos ?? 0);
-    const rest = batch.counts.open > 0 && read > 0 ? ` The other ${read} ${read === 1 ? 'is' : 'are'} ready` : '';
+    // Only what has been read is ready: the rest may still be on its way.
+    const read = batch.progress.donePhotos;
+    const rest = batch.counts.open > 0 && read > 0 ? ` ${stillReading(batch) ? `${read} ${read === 1 ? 'is' : 'are'} ready so far` : `The other ${read} ${read === 1 ? 'is' : 'are'} ready`}` : '';
     return `${batch.failed ? failureText(batch.failed.code) : 'Try again with more light.'}${rest}`;
   }
   if (batch.section === 'working') {

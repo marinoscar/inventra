@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -12,7 +12,7 @@ const ready = batch('a', { counts: { total: 34, open: 34, ready: 31, questions: 
 const started = batch('b', { counts: { total: 24, open: 9, ready: 9, questions: 0, accepted: 15 } });
 const working = batch('c', { section: 'working', place: null, photoCount: 36, progress: { donePhotos: 14, totalPhotos: 36, found: 22 } });
 const queued = batch('d', { section: 'working', place: null, photoCount: 3, waiting: true, progress: { donePhotos: 0, totalPhotos: 3, found: 0 } });
-const stuck = batch('e', { section: 'needs_hand', failed: { photos: 2, code: 'UNREADABLE_RESULT' }, counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0 } });
+const stuck = batch('e', { section: 'needs_hand', progress: { donePhotos: 10, totalPhotos: 12, found: 9 }, failed: { photos: 2, code: 'UNREADABLE_RESULT' }, counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0 } });
 
 function renderPage(answers: Record<string, unknown>) {
   const host = createTestPlatformHost({ permissions: ['capture:use'], responses: answers });
@@ -94,6 +94,43 @@ describe('ReviewListPage', () => {
     expect(await screen.findByRole('link', { name: /9 things left/ })).toBeInTheDocument();
     expect(screen.getByTestId('address')).toHaveTextContent('?page=2');
     expect(host.requests.map((r) => r.path)).toContain('/captures/to-review?page=2&pageSize=20');
+  });
+
+  it('a batch that needs a hand while the rest is read says only what is ready, and is asked again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const reading = { ...stuck, progress: { donePhotos: 5, totalPhotos: 12, found: 9 } };
+    const { host } = renderPage({ [FIRST]: toReview([reading]) });
+    expect(await screen.findByRole('link', { name: /2 photos could not be read/ })).toHaveTextContent('5 are ready so far');
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(host.requests.length).toBeGreaterThan(1);
+    vi.useRealTimers();
+  });
+
+  it('never shows an older answer over a newer one', async () => {
+    let calls = 0;
+    let late: (value: unknown) => void = () => undefined;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderPage({
+      // The first poll is slow: its answer arrives after that of the dismiss.
+      [FIRST]: () => {
+        calls += 1;
+        if (calls === 1) return toReview([working, stuck]);
+        if (calls === 2) return new Promise((resolve) => (late = resolve));
+        return toReview([ready]);
+      },
+      'POST /captures/e/dismiss-failed': {},
+    });
+    await screen.findByRole('region', { name: 'Needs a hand' });
+    await vi.advanceTimersByTimeAsync(5100);
+    fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }));
+    await screen.findByRole('region', { name: 'Ready for you' });
+    expect(calls).toBe(3);
+    await act(async () => {
+      late(toReview([stuck]));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.queryByRole('region', { name: 'Needs a hand' })).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('says what to do when nothing waits', async () => {

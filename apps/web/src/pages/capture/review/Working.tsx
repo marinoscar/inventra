@@ -8,6 +8,7 @@ import type { Capture, Proposal } from '../api';
 import { Tag } from '../Chip';
 import { count, photoNumber } from '../display';
 import { framed } from '../PhotoButton';
+import { AddedList } from './AddedList';
 import { Notices } from './Notices';
 import { big, BottomBar, card, PageHeader, Shell } from './Shell';
 import type { ReviewState } from './useReview';
@@ -62,6 +63,8 @@ export function Working({ r, onReview }: { r: ReviewState; onReview: () => void 
         <Box sx={{ mt: 2 }}>
           <Notices r={r} />
         </Box>
+        {/* Added while the rest is read: it stays, with its Undo. */}
+        <AddedList r={r} />
         {r.proposals.length > 0 && <Found capture={capture} proposals={r.proposals} />}
         <BottomBar>
           {r.open.length > 0 && (

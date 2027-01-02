@@ -45,6 +45,11 @@ export function OneByOne({ r, onBack }: { r: ReviewState; onBack: () => void }) 
     r.setOpenId(null);
     setAt(index + 1);
   };
+  // An answer may be followed by the next question about the same thing: stay for it.
+  const answer = async (optionId: string) => {
+    const after = await r.answer(proposal!, optionId);
+    if (after && !after.proposals.some((each) => each.id === proposal!.id && each.question)) next();
+  };
 
   if (!step || !proposal) {
     return (
@@ -98,7 +103,7 @@ export function OneByOne({ r, onBack }: { r: ReviewState; onBack: () => void }) 
             </Box>
           ) : (
             <>
-              {needsYou(proposal) && <Question r={r} proposal={proposal} stacked onAnswer={(optionId) => void r.answer(proposal, optionId).then((done) => done && next())} />}
+              {needsYou(proposal) && <Question r={r} proposal={proposal} stacked onAnswer={(optionId) => void answer(optionId)} />}
               {!proposal.question && <LabelStatus label={r.labelOf(proposal)} />}
               <Doubt r={r} proposal={proposal} />
               <Facts capture={capture} proposal={proposal} />

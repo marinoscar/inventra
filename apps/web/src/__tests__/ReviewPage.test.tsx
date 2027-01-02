@@ -568,4 +568,68 @@ describe('ReviewPage with many things', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Leave it running' }));
     expect(await screen.findByRole('heading', { name: 'To review' })).toBeInTheDocument();
   });
+
+  /** The capture as first loaded, then as the polls have it: one more thing found. */
+  function arriving() {
+    const first = large({ status: 'processing' });
+    first.groups[2] = { ...first.groups[2]!, status: 'working' };
+    const later = large({ status: 'processing' });
+    later.groups[2] = { ...later.groups[2]!, status: 'working' };
+    later.proposals = [...later.proposals, proposal('n1', 10, 'Late kettle')];
+    return { first, later };
+  }
+  const reviewNow = async () => fireEvent.click(await screen.findByRole('button', { name: /Review \d+ now/ }));
+
+  it('does not tick what is found after the list was shown, and offers it', async () => {
+    const { first, later } = arriving();
+    let calls = 0;
+    renderPage(() => ((calls += 1) === 1 ? first : later));
+    await reviewNow();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all 7 that are ready' }));
+    expect(await screen.findByRole('checkbox', { name: 'Add Late kettle' }, { timeout: 4000 })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 0 selected' })).toBeInTheDocument();
+    press('1 new, select them');
+    expect(tick('Late kettle')).toBeChecked();
+    expect(tick('Drill bit set')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 1 selected' })).toBeInTheDocument();
+  });
+
+  it('reads again and drops a selected thing that was joined with another', async () => {
+    const joined = large();
+    joined.proposals = joined.proposals.filter((each) => each.id !== 'r7');
+    let calls = 0;
+    const { sent } = renderPage(() => ((calls += 1) === 1 ? large() : joined), {
+      'POST /captures/c1/accept': () => {
+        throw createTestApiError(404, 'Proposal not found');
+      },
+    });
+    await many();
+    press('Add 7 selected');
+    expect(await screen.findByText(/was joined with another thing or removed/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 6 selected' })).toBeEnabled();
+    expect(sent('POST')).toHaveLength(1);
+  });
+
+  it('one by one stays on a thing while it still asks', async () => {
+    const again = large();
+    again.proposals = again.proposals.map((each) =>
+      each.id === 'q1' ? { ...each, question: { kind: 'choice' as const, text: 'How many are there?', detail: null, options: [{ id: 'b', label: 'Two of them' }] } } : each,
+    );
+    renderPage(large(), { 'PATCH /proposals/q1': again });
+    await many();
+    press('One by one');
+    fireEvent.click(await screen.findByRole('button', { name: 'This one' }));
+    expect(await screen.findByRole('button', { name: 'Two of them' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Question 1 of 2' })).toBeInTheDocument();
+  });
+
+  it('keeps what was added, with its Undo, when all found so far is added and the rest still runs', async () => {
+    const { first } = arriving();
+    first.proposals = first.proposals.map((each) => ({ ...each, status: 'accepted' as const, question: null, accepted: { acceptId: 'a1', productId: each.id, assetIds: [] } }));
+    first.accepts = [{ id: 'a1', proposalIds: first.proposals.map((each) => each.id), placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    renderPage(first);
+    expect(await screen.findByText('Added 9 items')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You can leave now' })).toBeInTheDocument();
+  });
 });
