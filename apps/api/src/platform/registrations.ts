@@ -16,6 +16,7 @@ import { CAPTURE_MODEL_OWNERSHIP, CAPTURE_USER_OWNED_MODELS } from '../domain/ca
 import { CATALOG_MODEL_OWNERSHIP, CATALOG_USER_OWNED_MODELS } from '../domain/catalog/catalog.ownership';
 import { EVIDENCE_MODEL_OWNERSHIP, EVIDENCE_USER_OWNED_MODELS } from '../domain/evidence/evidence.ownership';
 import { PLACES_MODEL_OWNERSHIP, PLACES_USER_OWNED_MODELS } from '../domain/places/places.ownership';
+import { SEARCH_MODEL_OWNERSHIP } from '../domain/search/search.ownership';
 import { STOCK_MODEL_OWNERSHIP, STOCK_USER_OWNED_MODELS } from '../domain/stock/stock.ownership';
 import { APP_MODEL_OWNERSHIP, APP_USER_OWNED_MODELS } from '../notes/notes.ownership';
 import { PERMISSION_OPTIONS } from './permissions';
@@ -38,4 +39,5 @@ registerPlatformModelOwnership([
   ...STOCK_MODEL_OWNERSHIP,
   ...EVIDENCE_MODEL_OWNERSHIP,
   ...CAPTURE_MODEL_OWNERSHIP,
+  ...SEARCH_MODEL_OWNERSHIP,
 ]);

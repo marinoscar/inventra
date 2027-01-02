@@ -558,6 +558,9 @@ model Organization {
   properties Property[]
   places     Place[]
 
+  // composed from app:search.prisma
+  searchEntries SearchEntry[]
+
   // composed from app:stock.prisma
   stockLots          StockLot[]
   inventoryMovements InventoryMovement[]

@@ -1,0 +1,35 @@
+// The search context (src/domain/search): one entry per product and per asset,
+// derived from the catalog, stock and places, so it can always be rebuilt.
+// Triggers (in the migration) add an entry or mark it stale in the transaction
+// that changes its source; the search context fills it afterwards.
+model SearchEntry {
+  id        String                   @id @default(uuid()) @db.Uuid
+  orgId     String                   @map("org_id") @db.Uuid
+  productId String?                  @map("product_id") @db.Uuid
+  assetId   String?                  @map("asset_id") @db.Uuid
+  title     String                   @default("")
+  body      String                   @default("")
+  /// Codes, model and serial number, letters and digits only: an exact match.
+  codes     String[]                 @default([])
+  /// `{ field, label, value }`: what a result says it matched.
+  fields    Json                     @default("[]") @db.JsonB
+  stale     Boolean                  @default(true)
+  /// Generated from `title` and `body` (migration).
+  tsv       Unsupported("tsvector")? @default(dbgenerated())
+  updatedAt DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  product Product?     @relation(fields: [orgId, productId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  asset   Asset?       @relation(fields: [orgId, assetId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([orgId, productId])
+  @@unique([orgId, assetId])
+  @@index([orgId, stale])
+  @@index([tsv], type: Gin)
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("search_entries")
+}
+
+extend model Organization {
+  searchEntries SearchEntry[]
+}

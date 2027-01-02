@@ -145,6 +145,15 @@ describe('InventoryPage', () => {
     expect(await screen.findByText('Garage, and some with no place')).toBeInTheDocument();
   });
 
+  it('opens the full search with the words on Enter', async () => {
+    renderPage();
+    const box = await screen.findByRole('searchbox');
+    fireEvent.change(box, { target: { value: 'e26 blub' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+
+    expect(address()).toBe('/inventory/search?q=e26+blub');
+  });
+
   it('shows the count, the chips and each thing with where it is and how much', async () => {
     renderPage();
 
