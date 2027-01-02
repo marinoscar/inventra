@@ -90,7 +90,7 @@ export class CapturesService {
       await this.recovery.failAbandonedCapture(tx, sessionId);
       if (placeId) await this.places.lockUsable(tx, placeId);
       if (placeId !== undefined) await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
-      if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose);
+      if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose, placeId === undefined);
     }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
   }
@@ -105,6 +105,7 @@ export class CapturesService {
     orgId: string,
     sessionId: string,
     purpose: CapturePurpose,
+    noPlaceNamed: boolean,
   ): Promise<void> {
     const session = await tx.captureSession.findUniqueOrThrow({
       where: { id: sessionId },
@@ -114,6 +115,11 @@ export class CapturesService {
     const saved = await tx.captureAccept.count({ where: { sessionId, undoneAt: null } });
     if (session.status === 'processing' || saved > 0) throw captureError('CAPTURE_STATE');
     const found = purpose === 'place' ? session.placeResult !== null : session._count.proposals > 0;
+    // Where things were going is not what the photographed place is in (it may be
+    // that very place). A capture already read as a place keeps its parent.
+    if (purpose === 'place' && session.placeResult === null && noPlaceNamed) {
+      await tx.captureSession.update({ where: { id: sessionId }, data: { placeId: null } });
+    }
     await tx.captureSession.update({
       where: { id: sessionId },
       data: found
