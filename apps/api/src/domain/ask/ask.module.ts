@@ -12,6 +12,9 @@ import { AskToolsService } from './ask-tools.service';
 import './ask.settings';
 import { ConversationsController, MessagesController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
+import './proposed-changes.errors';
+import { ProposedChangesController } from './proposed-changes.controller';
+import { ProposedChangesService } from './proposed-changes.service';
 
 const ai = isSliceEnabled('ai');
 
@@ -41,13 +44,14 @@ function aiModules() {
  *
  * Status: the tools (#42) and the conversation (#43): `/api/conversations`,
  * `POST /api/messages/:id/stop`, held to 8 steps, 60 seconds and the
- * `ask.costLimitUsd` setting. No screen yet (#45). Purchases and web lookup have
+ * `ask.costLimitUsd` setting. Proposals are kept and confirmed, edited or
+ * dismissed at `/api/proposed-changes/:id` (#44). No screen or card yet (#45). Purchases and web lookup have
  * no tool until #59 and #61.
  */
 @Module({
   imports: [PlacesModule, CatalogModule, StockModule, SearchModule, EvidenceModule, CaptureModule, ...aiModules()],
-  controllers: ai ? [ConversationsController, MessagesController] : [],
-  providers: [AskToolsService, ...(ai ? [ConversationsService, AskCloseHandler, AskCloseTask] : [])],
+  controllers: ai ? [ConversationsController, MessagesController, ProposedChangesController] : [],
+  providers: [AskToolsService, ...(ai ? [ConversationsService, ProposedChangesService, AskCloseHandler, AskCloseTask] : [])],
   exports: [AskToolsService],
 })
 export class AskModule {}

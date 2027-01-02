@@ -37,6 +37,8 @@ describe('the move rule', () => {
 
   it('reads a request to move', () => {
     expect(parseMoveRequest('Move the drill to the attic')).toEqual({ item: 'drill', to: 'attic' });
+    expect(parseMoveRequest('I moved the drill to the attic')).toEqual({ item: 'drill', to: 'attic' });
+    expect([parseMoveRequest('I moved the drill to the attic?'), parseMoveRequest("I haven't moved the drill to the attic")]).toEqual([null, null]);
     expect(parseMoveRequest('Can you please put my Bosch drill in the tool chest?')).toEqual({ item: 'bosch drill', to: 'tool chest' });
     expect(may('Move the drills to the Attic.', 'the drill', 'Attic')).toBe(true);
   });

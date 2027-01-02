@@ -43,7 +43,7 @@ export class ItemsService {
     private readonly movements: MovementsService,
   ) {}
 
-  create(principal: Principal, input: CreateItemInput): Promise<ItemCreated> {
+  create(principal: Principal, input: CreateItemInput, outer?: Prisma.TransactionClient): Promise<ItemCreated> {
     const { kind, productId: existing, placeId, acquiredOn, quantity, expiresOn, serialNumber, condition, ...product } = input;
     return inHousehold(this.prisma, principal, async (tx) => {
       // The schema guarantees a name without `productId`, and a quantity for stock.
@@ -56,7 +56,7 @@ export class ItemsService {
       const received = { productId, placeId, quantity: quantity!, acquiredOn, expiresOn };
       const done = await this.movements.receive(principal, received, { key: `item:${randomUUID()}` }, tx);
       return { ...made, lotId: done.lots[0]!.id, assetId: null, movementId: done.movement.id };
-    });
+    }, outer);
   }
 
   /**

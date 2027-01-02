@@ -186,6 +186,9 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
     const message = await tx.message.create({
       data: { orgId, conversationId: conversation.id, role: 'assistant', content: `${mark} answer`, status: 'done' },
     });
+    await tx.proposedChange.create({
+      data: { orgId, userId: createdByUserId!, conversationId: conversation.id, messageId: message.id, changes: [], basis: {}, expiresAt: new Date() },
+    });
     await tx.messageStep.create({
       data: { orgId, messageId: message.id, position: 0, tool: 'find_items', label: 'Searched your things', durationMs: 1, outcome: 'ok' },
     });

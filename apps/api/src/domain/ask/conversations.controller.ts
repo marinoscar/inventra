@@ -46,7 +46,7 @@ export class ConversationsController {
     summary: 'Send a message and stream the answer',
     description:
       'The id is yours to choose for a new conversation. Frames (`event:` and `data:` JSON): `start` {conversationId, userMessageId, messageId}, ' +
-      '`step` {index, tool, label, durationMs, outcome}, `proposal` {changes}, `delta` {text}, `error` {code, message}, `done` {message}, last. ' +
+      '`step` {index, tool, label, durationMs, outcome}, `proposal` {id, status, changes, expiresAt}, `delta` {text}, `error` {code, message}, `done` {message}, last. ' +
       '403 AI_DISABLED, before any frame, when AI is off.',
   })
   async send(

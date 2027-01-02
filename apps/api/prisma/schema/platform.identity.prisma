@@ -125,7 +125,8 @@ model User {
   webhookEndpoints WebhookEndpoint[] @relation("WebhookEndpointOwner")
 
   // composed from app:ask.prisma
-  conversations Conversation[]
+  conversations   Conversation[]
+  proposedChanges ProposedChange[]
 
   // composed from app:capture.prisma
   captureSessions  CaptureSession[]
@@ -536,6 +537,7 @@ model Organization {
   webhookEndpoints WebhookEndpoint[]
 
   // composed from app:ask.prisma
+  proposedChanges ProposedChange[]
   conversations Conversation[]
   messages      Message[]
   messageSteps  MessageStep[]

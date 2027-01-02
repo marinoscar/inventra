@@ -71,7 +71,7 @@ describe('a person leaves', () => {
 
     expect(await named()).toEqual([0, 0, 0, 0, 0, 0]);
     // Their conversations were theirs alone, and go with them.
-    expect(await rowsOf(orgId)).toEqual({ ...before, Conversation: 0, Message: 0, MessageStep: 0 });
+    expect(await rowsOf(orgId)).toEqual({ ...before, Conversation: 0, Message: 0, MessageStep: 0, ProposedChange: 0 });
     // The kept file is the household's, not the person's: it is still there.
     const evidence = await system().runAsSystem('migration-tooling', (tx) =>
       tx.evidence.findMany({ where: { orgId }, select: { object: { select: { storageKey: true } } } }),

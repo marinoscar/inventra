@@ -14,6 +14,7 @@ import { AskToolsService } from './ask-tools.service';
 import type { SendMessageInput } from './ask.schemas';
 import { instructions } from './instructions';
 import { answer, type Answer, type Step } from './loop';
+import { proposalView, ProposedChangesService } from './proposed-changes.service';
 
 const HISTORY = 12;
 const HISTORY_CHARS = 600;
@@ -33,10 +34,15 @@ const MESSAGE_SELECT = {
   attachments: true,
   createdAt: true,
   steps: { orderBy: { position: 'asc' }, select: { tool: true, label: true, durationMs: true, outcome: true } },
+  proposals: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.MessageSelect;
 
 type MessageRow = Prisma.MessageGetPayload<{ select: typeof MESSAGE_SELECT }>;
-const messageView = ({ costUsd, ...row }: MessageRow) => ({ ...row, costUsd: costUsd?.toNumber() ?? null });
+const messageView = ({ costUsd, proposals, ...row }: MessageRow) => ({
+  ...row,
+  costUsd: costUsd?.toNumber() ?? null,
+  proposals: proposals.map(proposalView),
+});
 const conversationView = ({ id, title, createdAt, updatedAt }: { id: string; title: string; createdAt: Date; updatedAt: Date }) => ({
   id,
   title,
@@ -64,6 +70,7 @@ export class ConversationsService {
     private readonly settings: SystemSettingsService,
     private readonly ai: AiService,
     private readonly aiConfig: AiConfigService,
+    private readonly proposals: ProposedChangesService,
     @Optional() private readonly evidence?: EvidenceService,
     @Optional() @Inject(AI_PRICING) private readonly pricing?: AiPricing,
   ) {}
@@ -132,12 +139,15 @@ export class ConversationsService {
         stopped: () => this.isStopped(principal, messageId),
         onStep: ({ position, ...step }: Step) => emit('step', { index: position, ...step }),
       });
-      const message = await this.close(principal, messageId, result);
+      const closed = await this.close(principal, messageId, result);
       written = true;
+      // Kept only for an answer that ended well: a stopped one proposes nothing.
+      const proposals = closed.status === 'done' ? await this.proposals.keep(principal, { conversationId, messageId }, result.proposals) : [];
+      const message = { ...closed, proposals };
       this.logger.log(
         `message ${messageId}: ${message.status} code=${message.errorCode ?? '-'} steps=${result.steps.length} sources=${result.sources.length} cost=${result.costUsd ?? 'unknown'} ms=${Date.now() - message.createdAt.getTime()}`,
       );
-      if (result.proposals.length && message.status === 'done') emit('proposal', { changes: result.proposals });
+      for (const proposal of proposals) emit('proposal', proposal);
       if (message.content) emit('delta', { text: message.content });
       if (message.status === 'failed') emit('error', { code: message.errorCode, message: 'That could not be answered.' });
       emit('done', { message });
