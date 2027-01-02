@@ -25,6 +25,8 @@ export const APP_CLI_OPTIONS: CreateCliOptions = {
   identity: { name: CLI_NAME, displayName: `${APP_NAME} CLI`, productName: APP_NAME, repoSlug: REPO_SLUG },
   version: readVersion(),
   extraCommands: [],
+  // Ask's answers are event streams: the server's shared proxy must not buffer them.
+  proxy: { streamPaths: ['/api/conversations'] },
   // The brand in the terminal (docs/branding), and the grouped menu.
   tuiTheme: BRAND_TUI_THEME,
   tuiMenuRoot: BRAND_TUI_MENU_ROOT,

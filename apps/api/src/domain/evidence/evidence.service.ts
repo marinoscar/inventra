@@ -327,6 +327,11 @@ export class EvidenceService {
     }
   }
 
+  /** For another context: the stored file behind each of these, those of the household only. */
+  filesOf(tx: Prisma.TransactionClient, ids: readonly string[]) {
+    return tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: { id: true, storageObjectId: true, mimeType: true } });
+  }
+
   /**
    * For another context: which of these are files of the household, with their
    * type and picture. An id that is not there has no entry.
