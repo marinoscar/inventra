@@ -11,11 +11,13 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Picture } from '../../pictures/Picture';
 import { attributeRows, saveErrors, type FieldErrors } from '../inventory/itemApi';
 import { newKey } from '../inventory/movementApi';
+import { useUploadQueue, type Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
 import { propertyUrl } from '../properties/tree';
 import {
   acceptProposals,
   getCapture,
+  readLabelPhoto,
   rejectProposal,
   retryCapture,
   setCapturePlace,
@@ -27,13 +29,13 @@ import {
   type ProposalPatch,
 } from './api';
 import { Tag } from './Chip';
-import { count, failureText, isOpen, needsYou, placeOf } from './display';
+import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, needsYou, placeOf } from './display';
 import { draftOf, hasChanges, patchOf, type Draft } from './draft';
 import { PhotoWithBoxes } from './PhotoWithBoxes';
 import { PlaceReview } from './PlaceReview';
 import { CategorySelect, PlaceOverride, ProposalEditor, QuantityInput } from './ProposalEditor';
 import { ProposalRow } from './ProposalRow';
-import { QuestionCard } from './QuestionCard';
+import { LabelStatus, QuestionCard, type LabelState } from './QuestionCard';
 import { rememberPlace, usePlaces } from './usePlaces';
 import { WhereField, type WhereValue } from './WhereField';
 
@@ -43,14 +45,18 @@ const card = { p: { xs: 2, sm: 3 }, borderRadius: 3 } as const;
 const PLACE_SAVE_MS = 500;
 const POLL_MS = [1500, 2000, 3000, 5000];
 
-interface Editing {
-  id: string;
-  draft: Draft;
-  /** All the fields are shown. The one-thing form also keeps a draft while they are not. */
-  open: boolean;
+/** What the person typed for one row and has not saved. */
+interface Edits {
+  /** Only the values that differ from the server's, so a later change there is not typed over. */
+  changes: Partial<Draft>;
   /** The person chose "Something else": saving is the answer. */
   other: boolean;
 }
+
+const differing = (proposal: Proposal, draft: Draft): Partial<Draft> => {
+  const server = draftOf(proposal);
+  return Object.fromEntries(Object.entries(draft).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(server[key as keyof Draft])));
+};
 
 /** `/capture/:id`: what was found in the photos, to check and add. The server holds the state. */
 export function ReviewPage() {
@@ -74,10 +80,17 @@ function Review({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [edits, setEdits] = useState<Record<string, Edits>>({});
+  /** The row whose fields are shown. Closing it keeps what was typed. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  /** Why the server would not take a row, by proposal. */
+  const [marked, setMarked] = useState<Record<string, string>>({});
   const [where, setWhere] = useState<WhereValue | null>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
   const keys = useRef<{ of: string; key: string } | null>(null);
+  /** The place typed and not yet sent, and the request that sends it. */
+  const placeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const placeSending = useRef<Promise<void>>(Promise.resolve());
 
   const show = useCallback((next: Capture) => {
     setCapture(next);
@@ -99,8 +112,9 @@ function Review({ id }: { id: string }) {
 
   // Looked at on the server; this screen only asks again.
   const processing = capture?.status === 'processing';
+  const polling = processing || Boolean(capture?.proposals.some((each) => isOpen(each) && each.labelReading === 'reading'));
   useEffect(() => {
-    if (!processing) return;
+    if (!polling) return;
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
@@ -117,28 +131,61 @@ function Review({ id }: { id: string }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [api, id, processing, show]);
+  }, [api, id, polling, show]);
 
   const place: WhereValue = where ?? { placeId: capture?.placeId ?? null, unresolved: false };
 
+  const savePlace = useCallback(
+    (placeId: string | null) => {
+      rememberPlace(placeId);
+      const sent = setCapturePlace(api, id, placeId).then(show);
+      placeSending.current = sent.catch(() => undefined);
+      return sent;
+    },
+    [api, id, show],
+  );
+
   // "Put them in" is kept by the server, so leaving and coming back keeps it.
+  const unsentPlace = where && !where.unresolved && capture && where.placeId !== capture.placeId ? where.placeId : undefined;
   useEffect(() => {
-    if (!where || where.unresolved || !capture || where.placeId === capture.placeId) return;
-    const timer = setTimeout(() => {
-      rememberPlace(where.placeId);
-      setCapturePlace(api, id, where.placeId).then(show, (e: unknown) => setFailure(errorMessage(e)));
+    if (unsentPlace === undefined) return;
+    placeTimer.current = setTimeout(() => {
+      placeTimer.current = undefined;
+      savePlace(unsentPlace).catch((e: unknown) => setFailure(errorMessage(e)));
     }, PLACE_SAVE_MS);
-    return () => clearTimeout(timer);
-  }, [api, id, where, capture, show]);
+    return () => clearTimeout(placeTimer.current);
+  }, [unsentPlace, savePlace]);
+
+  /** Marks the rows an error is about, when it says which. */
+  const mark = (e: unknown, now: Capture | null, message: string) => {
+    if (!isPlatformApiError(e)) return;
+    const details = (e.details ?? {}) as { proposalId?: string; productId?: string; placeId?: string };
+    const about = (now?.proposals ?? []).filter(
+      (each) =>
+        isOpen(each) &&
+        (details.proposalId
+          ? each.id === details.proposalId
+          : details.productId
+            ? each.productId === details.productId
+            : details.placeId
+              ? each.placeId === details.placeId
+              : e.code === 'PRODUCT_ARCHIVED' && isArchived(each)),
+    );
+    setMarked(Object.fromEntries(about.map((each) => [each.id, message])));
+    if (about[0]) setSelected(about[0].id);
+  };
 
   /** A refused change: what is wrong, and the capture as it is now. */
   const refused = async (e: unknown, proposalIds: string[] = []) => {
-    if (isPlatformApiError(e) && (e.code === 'PROPOSAL_STATE' || e.code === 'CAPTURE_STATE')) {
+    const code = isPlatformApiError(e) ? e.code : undefined;
+    if (code === 'PROPOSAL_STATE' || code === 'CAPTURE_STATE' || code === 'PRODUCT_ARCHIVED') {
       const now = await getCapture(api, id).catch(() => null);
       if (now) show(now);
-      const decided = now?.proposals.some((each) => proposalIds.includes(each.id) && !isOpen(each));
-      setEditing(null);
-      setFailure(decided ? 'Someone else already decided this one. This is how it is now.' : errorMessage(e));
+      const decided = proposalIds.filter((each) => now?.proposals.some((found) => found.id === each && !isOpen(found)));
+      setEdits((all) => Object.fromEntries(Object.entries(all).filter(([each]) => !decided.includes(each))));
+      const message = decided.length ? 'Someone else already decided this one. This is how it is now.' : errorMessage(e);
+      setFailure(message);
+      mark(e, now ?? capture, errorMessage(e));
       return;
     }
     const { fields, message } = saveErrors(e);
@@ -146,13 +193,16 @@ function Review({ id }: { id: string }) {
     const listed = Object.entries(fields)
       .map(([path, text]) => `${path}: ${text}`)
       .join('. ');
-    setFailure(message ?? (listed || errorMessage(e)));
+    const text = message ?? (listed || errorMessage(e));
+    setFailure(text);
+    mark(e, capture, text);
   };
 
   const clear = () => {
     setFailure(null);
     setNotice(null);
     setFieldErrors({});
+    setMarked({});
   };
 
   /** Runs one change; true when the server took it. */
@@ -170,31 +220,82 @@ function Review({ id }: { id: string }) {
     return done;
   };
 
+  // ------------------------------------------------------------ Photo of a label
+
+  const [labels, setLabels] = useState<Record<string, { itemId: string; sending: boolean; error?: string }>>({});
+  const itemOf = useRef(new Map<File, string>());
+  const uploads = useUploadQueue({
+    onSaved: (evidence: Evidence, file: File) => {
+      const proposalId = itemOf.current.get(file);
+      itemOf.current.delete(file);
+      if (!proposalId) return;
+      const done = (error?: string) => setLabels((all) => ({ ...all, [proposalId]: { ...all[proposalId]!, sending: false, error } }));
+      readLabelPhoto(api, proposalId, evidence.id).then(
+        (next) => {
+          show(next);
+          done();
+        },
+        (e: unknown) => done(errorMessage(e)),
+      );
+    },
+  });
+
+  const sendLabel = (proposal: Proposal, file: File) => {
+    itemOf.current.set(file, proposal.id);
+    const [itemId] = uploads.add([file]);
+    setLabels((all) => ({ ...all, [proposal.id]: { itemId: itemId!, sending: true } }));
+  };
+
+  // A photo that did not go up is said on its card and dropped: choosing again is the retry.
+  const { items: sent, cancel } = uploads;
+  useEffect(() => {
+    for (const item of sent.filter((each) => each.status === 'failed')) {
+      const message = `The photo was not sent. ${item.error ?? ''}`.trim();
+      setLabels((all) =>
+        Object.fromEntries(Object.entries(all).map(([key, mine]) => [key, mine.itemId === item.id ? { ...mine, sending: false, error: message } : mine])),
+      );
+      cancel(item.id);
+    }
+  }, [sent, cancel]);
+
+  const labelOf = (proposal: Proposal): LabelState => {
+    const mine = labels[proposal.id];
+    if (mine?.sending) return { state: 'sending' };
+    if (mine?.error) return { state: 'failed', message: mine.error };
+    return { state: proposal.labelReading };
+  };
+
+  // ------------------------------------------------------------------ The rows
+
   const proposals = capture?.proposals.filter((each) => each.status !== 'rejected') ?? [];
   const open = proposals.filter(isOpen);
-  const ready = open.filter((each) => each.status === 'ready');
+  // The API takes nothing into an archived item, so those wait for the person too.
+  const ready = open.filter((each) => each.status === 'ready' && !isArchived(each));
   /** One thing found: a filled-in form instead of a list. */
   const single = proposals.length === 1 && open.length === 1;
   const one = single ? open[0]! : null;
 
-  const editingProposal = editing ? open.find((each) => each.id === editing.id) : undefined;
-  const draftFor = (proposal: Proposal) => (editing?.id === proposal.id ? editing.draft : draftOf(proposal));
+  const draftFor = (proposal: Proposal): Draft => ({ ...draftOf(proposal), ...edits[proposal.id]?.changes });
+  const dirty = (proposal: Proposal) => Boolean(edits[proposal.id]) && hasChanges(proposal, draftFor(proposal));
+  const forget = (proposalId: string) => {
+    setEdits(({ [proposalId]: _gone, ...rest }) => rest);
+    setOpenId((now) => (now === proposalId ? null : now));
+  };
   const edit = (proposal: Proposal, other = false) => {
     setFieldErrors({});
     setSelected(proposal.id);
-    setEditing({ id: proposal.id, draft: draftFor(proposal), open: true, other });
+    setOpenId(proposal.id);
+    setEdits((all) => ({ ...all, [proposal.id]: { changes: all[proposal.id]?.changes ?? {}, other: other || Boolean(all[proposal.id]?.other) } }));
   };
-  const change = (proposal: Proposal, draft: Draft) => {
-    const same = editing?.id === proposal.id ? editing : null;
-    setEditing({ id: proposal.id, draft, open: same?.open ?? false, other: same?.other ?? false });
-  };
+  const change = (proposal: Proposal, draft: Draft) =>
+    setEdits((all) => ({ ...all, [proposal.id]: { changes: differing(proposal, draft), other: Boolean(all[proposal.id]?.other) } }));
 
-  const save = async () => {
-    if (!editing || !editingProposal) return;
-    const patch: ProposalPatch = { ...patchOf(editingProposal, editing.draft), ...(editing.other ? { answer: { other: true } as const } : {}) };
-    if (Object.keys(patch).length === 0) return setEditing(null);
-    if (await run(() => updateProposal(api, editing.id, patch), [editing.id])) {
-      setEditing(null);
+  const save = async (proposal: Proposal) => {
+    const other = edits[proposal.id]?.other;
+    const patch: ProposalPatch = { ...patchOf(proposal, draftFor(proposal)), ...(other ? { answer: { other: true } as const } : {}) };
+    if (Object.keys(patch).length === 0) return forget(proposal.id);
+    if (await run(() => updateProposal(api, proposal.id, patch), [proposal.id])) {
+      forget(proposal.id);
       setNotice('Saved.');
     }
   };
@@ -203,9 +304,13 @@ function Review({ id }: { id: string }) {
     if (await run(() => updateProposal(api, proposal.id, { answer: { optionId } }), [proposal.id])) setNotice(`${proposal.name} is ready to add.`);
   };
 
+  const different = async (proposal: Proposal) => {
+    if (await run(() => updateProposal(api, proposal.id, { productId: null }), [proposal.id])) setNotice(`${proposal.name} will be added as a new item.`);
+  };
+
   const reject = async (proposal: Proposal) => {
     if (await run(() => rejectProposal(api, proposal.id), [proposal.id])) {
-      setEditing(null);
+      forget(proposal.id);
       setNotice(`${proposal.name} will not be added.`);
     }
   };
@@ -214,12 +319,24 @@ function Review({ id }: { id: string }) {
     const ids = ready.map((each) => each.id);
     setBusy(true);
     clear();
+    let saving: string | null = null;
     try {
+      // The place goes first: a save still waiting is sent now, one on its way is waited for.
+      if (placeTimer.current !== undefined && unsentPlace !== undefined) {
+        clearTimeout(placeTimer.current);
+        placeTimer.current = undefined;
+        await savePlace(unsentPlace);
+      } else await placeSending.current;
       // What is still being typed is saved first, so nothing is added that was not seen.
-      if (editing && editingProposal && !editing.other && hasChanges(editingProposal, editing.draft)) {
-        show(await updateProposal(api, editing.id, patchOf(editingProposal, editing.draft)));
+      // An answer not yet given stays on its row.
+      for (const proposal of open) {
+        if (edits[proposal.id]?.other || !dirty(proposal)) continue;
+        saving = proposal.id;
+        show(await updateProposal(api, proposal.id, patchOf(proposal, draftFor(proposal))));
+        forget(proposal.id);
       }
-      setEditing(null);
+      saving = null;
+      setOpenId(null);
       const input = { proposalIds: ids, placeId: place.placeId };
       // The same change sent again keeps its key, so a lost answer adds nothing twice.
       const of = JSON.stringify(input);
@@ -233,7 +350,13 @@ function Review({ id }: { id: string }) {
     } catch (e) {
       // An answer was received, so a changed retry is a new change.
       if (isPlatformApiError(e) && e.status < 500) keys.current = null;
-      await refused(e, ids);
+      await refused(e, saving ? [saving] : ids);
+      if (saving) {
+        const message = errorMessage(e);
+        setMarked({ [saving]: message });
+        setSelected(saving);
+        setOpenId(saving);
+      }
     }
     setBusy(false);
   };
@@ -536,10 +659,10 @@ function Review({ id }: { id: string }) {
 
   const savers = (proposal: Proposal) => (
     <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', mt: 2 }}>
-      <Button variant="outlined" disabled={busy} onClick={() => void save()} sx={action}>
-        {editing?.other ? 'Save answer' : 'Save changes'}
+      <Button variant="outlined" disabled={busy} onClick={() => void save(proposal)} sx={action}>
+        {edits[proposal.id]?.other ? 'Save answer' : 'Save changes'}
       </Button>
-      <Button color="inherit" onClick={() => setEditing(null)} sx={action}>
+      <Button color="inherit" onClick={() => forget(proposal.id)} sx={action}>
         Cancel
       </Button>
       <Button color="inherit" disabled={busy} onClick={() => void reject(proposal)} sx={action}>
@@ -550,7 +673,29 @@ function Review({ id }: { id: string }) {
 
   const question = (proposal: Proposal) =>
     proposal.question && (
-      <QuestionCard proposal={proposal} busy={busy} onAnswer={(optionId) => void answer(proposal, optionId)} onOther={() => edit(proposal, true)} />
+      <QuestionCard
+        proposal={proposal}
+        busy={busy}
+        onAnswer={(optionId) => void answer(proposal, optionId)}
+        onOther={() => edit(proposal, true)}
+        label={labelOf(proposal)}
+        onPhoto={canAdd ? (file) => sendLabel(proposal, file) : undefined}
+      />
+    );
+
+  /** A match to look at: say so, one tap from a new item. */
+  const doubt = (proposal: Proposal) =>
+    isDoubtful(proposal) && (
+      <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap' }}>
+        <Button variant="outlined" color="inherit" disabled={busy} aria-label={`It is different: ${proposal.name}`} onClick={() => void different(proposal)} sx={action}>
+          It is different
+        </Button>
+        {isArchived(proposal) && (
+          <Button color="inherit" component={RouterLink} to={`/inventory/products/${proposal.product!.id}`} sx={action}>
+            Open {proposal.product!.name}
+          </Button>
+        )}
+      </Stack>
     );
 
   const bottomBar = phone && (
@@ -570,9 +715,9 @@ function Review({ id }: { id: string }) {
         variant="outlined"
         color="inherit"
         startIcon={<EditOutlinedIcon />}
-        aria-expanded={Boolean(editing?.open)}
+        aria-expanded={Boolean(openId)}
         onClick={() => {
-          if (editing?.open) return setEditing(null);
+          if (openId) return setOpenId(null);
           const target = open.find((each) => each.id === selected) ?? open[0]!;
           edit(target);
         }}
@@ -588,7 +733,7 @@ function Review({ id }: { id: string }) {
 
   if (one) {
     const draft = draftFor(one);
-    const expanded = editing?.id === one.id && editing.open;
+    const expanded = openId === one.id;
     const madeBy = [one.brand, one.model].filter(Boolean).join(' ');
     const rows = [
       { label: 'Brand and model', value: madeBy, edited: one.editedFields.some((field) => field === 'brand' || field === 'model') },
@@ -612,7 +757,7 @@ function Review({ id }: { id: string }) {
                 color="inherit"
                 startIcon={<EditOutlinedIcon />}
                 aria-expanded={expanded}
-                onClick={() => (expanded ? setEditing(null) : edit(one))}
+                onClick={() => (expanded ? setOpenId(null) : edit(one))}
                 sx={action}
               >
                 Edit
@@ -627,6 +772,7 @@ function Review({ id }: { id: string }) {
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             {picture}
             {question(one)}
+            {!one.question && <LabelStatus label={labelOf(one)} />}
           </Stack>
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             {one.productId === null && (
@@ -648,10 +794,13 @@ function Review({ id }: { id: string }) {
             </Box>
             {one.product && (
               <Box>
-                <Tag tone="primary">Known item</Tag>
-                <Typography color="text.secondary" sx={{ mt: 1 }}>
-                  Adds to {one.product.name}. You have {one.product.held}.{one.match?.reason ? ` ${one.match.reason}.` : ''}
+                <Tag tone={isDoubtful(one) ? 'warning' : 'primary'}>{one.product.archived ? 'Archived item' : isLikely(one) ? 'Check' : 'Known item'}</Tag>
+                <Typography color="text.secondary" sx={{ mt: 1, mb: isDoubtful(one) ? 1.5 : 0 }}>
+                  {one.product.archived
+                    ? `${one.product.name} is archived. Restore it, or say it is different.`
+                    : `Adds to ${one.product.name}. You have ${one.product.held}.${one.match?.reason ? ` ${one.match.reason}.` : ''}`}
                 </Typography>
+                {doubt(one)}
               </Box>
             )}
             {expanded ? (
@@ -694,7 +843,7 @@ function Review({ id }: { id: string }) {
   const title = phone ? `${things} found` : `${things} found in ${capture.photos.length > 1 ? 'these photos' : 'this photo'}`;
 
   const under = (proposal: Proposal) => {
-    if (editing?.id === proposal.id) {
+    if (openId === proposal.id) {
       return (
         <Box sx={{ pt: 2 }}>
           {editor(proposal)}
@@ -705,6 +854,7 @@ function Review({ id }: { id: string }) {
     return (
       <Stack spacing={1.5} sx={{ pt: 1.5 }}>
         {phone && question(proposal)}
+        {!proposal.question && <LabelStatus label={labelOf(proposal)} />}
         <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap' }}>
           <Button variant="outlined" color="inherit" startIcon={<EditOutlinedIcon />} aria-label={`Edit ${proposal.name}`} onClick={() => edit(proposal)} sx={action}>
             Edit
@@ -727,6 +877,9 @@ function Review({ id }: { id: string }) {
           selected={selected === proposal.id}
           compact={phone}
           onSelect={() => choose(proposal.id)}
+          error={marked[proposal.id]}
+          unsaved={dirty(proposal) && !(openId === proposal.id && selected === proposal.id)}
+          actions={openId !== proposal.id && doubt(proposal)}
         >
           {under(proposal)}
         </ProposalRow>
@@ -774,7 +927,7 @@ function Review({ id }: { id: string }) {
         <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 6fr) minmax(0, 5fr)' } }}>
           <Stack spacing={3} sx={{ minWidth: 0 }}>
             {picture}
-            {asking && editing?.id !== asking.id && question(asking)}
+            {asking && openId !== asking.id && question(asking)}
           </Stack>
           <Paper variant="outlined" sx={{ ...card, minWidth: 0 }}>
             <Typography variant="h6" component="h2" sx={{ mb: 2 }}>

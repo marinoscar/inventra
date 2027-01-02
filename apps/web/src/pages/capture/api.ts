@@ -90,6 +90,8 @@ export interface Proposal {
   productId: string | null;
   product: { id: string; name: string; held: number; archived: boolean } | null;
   question: Question | null;
+  /** A photo of the label is being read, or could not be. */
+  labelReading: 'reading' | 'failed' | null;
   editedFields: string[];
   accepted: { acceptId: string; productId: string; assetIds: string[] } | null;
   decidedBy: { id: string; name: string | null } | null;
@@ -142,7 +144,11 @@ const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
 
 export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose }) =>
   api.post<Capture>('/captures', input);
-export const listCaptures = (api: PlatformApiClient) => api.get<{ items: Capture[] }>('/captures?pageSize=10');
+/** What still waits for the person; the API decides which those are. */
+export const listOpenCaptures = (api: PlatformApiClient) => api.get<{ items: Capture[] }>('/captures?status=open&pageSize=50');
+/** One photo of the label, to answer a question by; `labelReading` says how it goes. */
+export const readLabelPhoto = (api: PlatformApiClient, id: string, evidenceId: string) =>
+  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId });
 export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id));
 export const setCapturePlace = (api: PlatformApiClient, id: string, placeId: string | null) => api.patch<Capture>(path(id), { placeId });
 export const setCapturePurpose = (api: PlatformApiClient, id: string, purpose: CapturePurpose) => api.patch<Capture>(path(id), { purpose });

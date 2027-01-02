@@ -6,7 +6,7 @@ import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'r
 import { PhotoUploader } from '../../uploads/PhotoUploader';
 import type { Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
-import { createCapture, listCaptures, type Capture, type CapturePurpose } from './api';
+import { createCapture, listOpenCaptures, type Capture, type CapturePurpose } from './api';
 import { count, isOpen } from './display';
 import { takeHandedOver } from './handoff';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
@@ -56,8 +56,8 @@ export function CapturePage() {
 
   const load = useCallback(() => {
     // A help to come back: without it, capturing still works.
-    listCaptures(api).then(
-      ({ items }) => setWaiting(items.filter((each) => each.status !== 'done')),
+    listOpenCaptures(api).then(
+      ({ items }) => setWaiting(items),
       () => undefined,
     );
   }, [api]);

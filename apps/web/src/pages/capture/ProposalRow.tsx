@@ -6,7 +6,7 @@ import { CONTEXT, type Rect } from '../../pictures/framing';
 import { Picture } from '../../pictures/Picture';
 import type { CapturePhoto, Proposal } from './api';
 import { Tag } from './Chip';
-import { chipOf, countLabel, lineOf, needsYou } from './display';
+import { chipOf, countLabel, isDoubtful, lineOf, needsYou } from './display';
 
 export interface ProposalRowProps {
   proposal: Proposal;
@@ -15,6 +15,12 @@ export interface ProposalRowProps {
   /** A phone: no number circle and no chip, and the line says to tap. */
   compact: boolean;
   onSelect: () => void;
+  /** Shown under the row whether or not it is chosen. */
+  actions?: ReactNode;
+  /** Why the server refused it. */
+  error?: string;
+  /** Something typed here is not saved yet. */
+  unsaved?: boolean;
   /** Shown under the row once chosen: its actions, question or fields. */
   children?: ReactNode;
 }
@@ -26,9 +32,9 @@ const tight = ({ x, y, w, h }: Rect): Rect => {
 };
 
 /** One thing found: picture, name, what it matched, count and what the person should know. */
-export function ProposalRow({ proposal, photo, selected, compact, onSelect, children }: ProposalRowProps) {
+export function ProposalRow({ proposal, photo, selected, compact, onSelect, actions, error, unsaved, children }: ProposalRowProps) {
   const chip = chipOf(proposal);
-  const warn = needsYou(proposal);
+  const warn = needsYou(proposal) || isDoubtful(proposal);
   // The thumbnail is the photo, framed on this thing.
   const picture = photo?.picture && proposal.box ? { ...photo.picture, focus: tight(proposal.box) } : photo?.picture;
 
@@ -80,8 +86,18 @@ export function ProposalRow({ proposal, photo, selected, compact, onSelect, chil
             {proposal.name}
           </Typography>
           <Typography component="span" variant="body2" sx={{ display: 'block', color: warn ? 'warning.main' : 'text.secondary' }}>
-            {compact && warn ? `Tap to answer: ${lineOf(proposal)}` : lineOf(proposal)}
+            {compact && needsYou(proposal) && !proposal.labelReading ? `Tap to answer: ${lineOf(proposal)}` : lineOf(proposal)}
           </Typography>
+          {error && (
+            <Typography component="span" variant="body2" sx={{ display: 'block', color: 'error.main', fontWeight: 700 }}>
+              Not added: {error}
+            </Typography>
+          )}
+          {unsaved && (
+            <Typography component="span" variant="body2" sx={{ display: 'block', color: 'text.secondary', fontStyle: 'italic' }}>
+              Changes not saved yet
+            </Typography>
+          )}
         </Box>
         <Typography component="span" sx={{ fontWeight: 800, fontSize: '1.4rem', flexShrink: 0 }}>
           <Box component="span" sx={hidden}>
@@ -95,6 +111,7 @@ export function ProposalRow({ proposal, photo, selected, compact, onSelect, chil
           </Box>
         )}
       </ButtonBase>
+      {actions && <Box sx={{ px: 0.5, pb: 1.5 }}>{actions}</Box>}
       {selected && children && <Box sx={{ pb: 2, px: 0.5 }}>{children}</Box>}
     </Box>
   );

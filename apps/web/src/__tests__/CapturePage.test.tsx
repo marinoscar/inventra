@@ -22,7 +22,7 @@ function Address() {
 
 function renderPage({ ai = true, answers = {} as Record<string, unknown>, path = '/capture' } = {}) {
   const host = uploadHost(
-    { ...responses, 'GET /captures?pageSize=10': { items: [] }, 'POST /captures': capture({ id: 'new' }), ...answers },
+    { ...responses, 'GET /captures?status=open&pageSize=50': { items: [] }, 'POST /captures': capture({ id: 'new' }), ...answers },
     PERMISSIONS,
   );
   vi.spyOn(host.viewer, 'isFeatureEnabled').mockImplementation((feature) => ai && feature === 'ai');
@@ -79,8 +79,15 @@ describe('CapturePage', () => {
   });
 
   it('lists what still waits for the person', async () => {
-    renderPage({ answers: { 'GET /captures?pageSize=10': { items: [capture()] } } });
+    renderPage({ answers: { 'GET /captures?status=open&pageSize=50': { items: [capture()] } } });
     expect(await screen.findByRole('link', { name: /1 photo, Pantry/ })).toHaveTextContent('3 things to check');
+  });
+
+  it('asks the API for what is open, and shows all it answers', async () => {
+    const old = capture({ id: 'old', status: 'failed', proposals: [] });
+    const { host } = renderPage({ answers: { 'GET /captures?status=open&pageSize=50': { items: [capture(), old] } } });
+    expect(await screen.findByText('Could not be looked at')).toBeInTheDocument();
+    expect(host.requests.some((r) => r.path === '/captures?status=open&pageSize=50')).toBe(true);
   });
 
   it('offers adding by hand while AI is off', async () => {
