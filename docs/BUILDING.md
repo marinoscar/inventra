@@ -167,6 +167,8 @@ npm run test:db --workspace=api
 npm run build
 ```
 
+**End to end.** `tests/e2e/` walks from the camera to the answer in a browser, with recorded AI; its [README](../tests/e2e/README.md) says how to run it.
+
 **What CI runs.** `.github/workflows/ci.yml` runs only the jobs whose inputs changed, in parallel; a change to documentation alone runs none. `scripts/ci/changed-areas.mjs` holds the map from files to jobs. A test that reads another workspace's files needs that link in its `RULES`, or a change there will skip the test. A file no rule names runs everything. To run everything by hand, start the CI workflow from the Actions tab.
 
 ## Finish

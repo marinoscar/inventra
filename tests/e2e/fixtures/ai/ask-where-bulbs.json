@@ -1,0 +1,5 @@
+{
+  "feature": "ask",
+  "message": "Where are my bulbs?",
+  "turns": [{ "calls": [["find_items", { "words": "bulb" }]] }, { "text": "Your LED bulbs are in the Garage." }]
+}

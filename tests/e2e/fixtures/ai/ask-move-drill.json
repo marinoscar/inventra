@@ -1,0 +1,5 @@
+{
+  "feature": "ask",
+  "message": "Move the drill to the attic",
+  "turns": [{ "calls": [["move_item", { "item": "drill", "to": "attic" }]] }, { "text": "The drill is now in the Attic." }]
+}
