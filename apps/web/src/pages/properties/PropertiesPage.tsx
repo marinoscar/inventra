@@ -21,6 +21,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { ADD_THINGS_ROOM, AddThings, useAddWays, useBottomBar } from './AddThings';
 import * as client from './api';
 import { PROPERTY_KINDS, type Place, type Property } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -95,6 +96,8 @@ export function PropertiesPage() {
   const location = useLocation();
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
+  const ways = useAddWays();
+  const bottomBar = useBottomBar();
 
   const [properties, setProperties] = useState<Property[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -152,7 +155,7 @@ export function PropertiesPage() {
   };
 
   const page = (children: ReactNode) => (
-    <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 0, sm: 2 } }}>
+    <Container maxWidth="lg" sx={{ pt: { xs: 2, sm: 4 }, px: { xs: 0, sm: 2 }, pb: { xs: 2, sm: 4 }, ...(bottomBar && ways.any ? ADD_THINGS_ROOM : {}) }}>
       <Stack spacing={2}>{children}</Stack>
     </Container>
   );
@@ -366,6 +369,11 @@ export function PropertiesPage() {
   if (!property) return page(<>{heading}<Missing what="property" to="/properties" />{dialogs}</>);
 
   const propertyArchived = property.archivedAt !== null;
+  // The property's own button, while no place is open: its top place, or a choice of them.
+  const topPlaces = !placeId && !propertyArchived ? childrenOf(all, null).filter((item) => item.archivedAt === null) : [];
+  const adds = ways.any && topPlaces.length > 0;
+  // One yellow action on the screen: "Add things", the property's or the open place's.
+  const addsHere = ways.any && place !== undefined && !propertyArchived && !archivedIds.has(place.id);
   const detail = place && (
     <PlaceDetail
       property={property}
@@ -435,10 +443,16 @@ export function PropertiesPage() {
           </Button>
         )}
         {canWrite && !propertyArchived && (
-          <Button variant="contained" startIcon={<AddIcon />} sx={action} onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}>
+          <Button
+            variant={adds || addsHere ? 'outlined' : 'contained'}
+            startIcon={<AddIcon />}
+            sx={action}
+            onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}
+          >
             Add place
           </Button>
         )}
+        {adds && <AddThings key={property.id} targets={topPlaces} name={property.name} />}
       </Stack>
     </Box>
   );
