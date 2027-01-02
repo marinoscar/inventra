@@ -29,7 +29,7 @@ import {
   type ProposalPatch,
 } from './api';
 import { Tag } from './Chip';
-import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, needsYou, placeOf } from './display';
+import { count, failureText, isArchived, isDoubtful, isLikely, isOpen, needsYou, placeOf, onLabel, savedName } from './display';
 import { draftOf, hasChanges, patchOf, type Draft } from './draft';
 import { PhotoWithBoxes } from './PhotoWithBoxes';
 import { PlaceReview } from './PlaceReview';
@@ -577,7 +577,7 @@ function Review({ id }: { id: string }) {
     <Alert key={accept.id} severity="success" sx={{ mb: 2, '& .MuiAlert-message': { minWidth: 0, flex: 1 } }}>
       <Typography sx={{ fontWeight: 700 }}>
         {by ? `${by} added ` : 'Added '}
-        {items.length === 1 ? items[0]!.name : count(items.length, 'item', 'items')}
+        {items.length === 1 ? savedName(items[0]!) : count(items.length, 'item', 'items')}
       </Typography>
       <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
         {items.map((item) => (
@@ -588,7 +588,7 @@ function Review({ id }: { id: string }) {
               color="inherit"
               sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44 }}
             >
-              {item.name}
+              {savedName(item)}
             </Link>
           </li>
         ))}
@@ -741,8 +741,7 @@ function Review({ id }: { id: string }) {
       { label: 'Good for', value: one.usedFor ?? '', edited: one.editedFields.includes('usedFor') },
       ...one.extraDetails.map((row) => ({ label: row.label, value: row.value, edited: one.editedFields.includes('extraDetails') })),
     ].filter((row) => row.value);
-    // Shown as read only where the text on the label says the same.
-    const read = (value: string) => Boolean(one.labelText) && value.split(' ').some((word) => word.length > 1 && one.labelText!.toLowerCase().includes(word.toLowerCase()));
+    const read = (value: string) => onLabel(value, one.labelText);
 
     return (
       <Shell>
