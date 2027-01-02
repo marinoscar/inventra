@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Container, Link, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Container, Link, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { PhotoUploader } from '../../uploads/PhotoUploader';
 import type { Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
-import { createCapture, listCaptures, type Capture } from './api';
+import { createCapture, listCaptures, type Capture, type CapturePurpose } from './api';
 import { count, isOpen } from './display';
 import { takeHandedOver } from './handoff';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
@@ -18,6 +18,7 @@ export const MAX_PHOTOS = 10;
 const action = { minHeight: 44 } as const;
 
 const waitingLine = (capture: Capture) => {
+  if (capture.purpose === 'place' && capture.status === 'ready') return 'A place to name';
   if (capture.status === 'processing') return 'Being looked at';
   if (capture.status === 'failed') return 'Could not be looked at';
   const open = capture.proposals.filter(isOpen).length;
@@ -30,8 +31,18 @@ export function CapturePage() {
   const navigate = useNavigate();
   const ai = viewer.isFeatureEnabled('ai');
   const places = usePlaces();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const canPlace = viewer.hasPermission('places:write');
+  const purpose: CapturePurpose = canPlace && params.get('purpose') === 'place' ? 'place' : 'items';
+  const isPlace = purpose === 'place';
+  // `?place=` is where to start. Things default to the place last used; a new place does not.
+  const asked = params.get('place');
 
-  const [where, setWhere] = useState<WhereValue>(() => ({ placeId: lastPlaceId(), unresolved: false }));
+  const [things, setThings] = useState<WhereValue>(() => ({ placeId: asked ?? lastPlaceId(), unresolved: false }));
+  const [container, setContainer] = useState<WhereValue>(() => ({ placeId: asked, unresolved: false }));
+  const where = isPlace ? container : things;
+  const setWhere = isPlace ? setContainer : setThings;
   const [files] = useState(() => ({ take: takeHandedOver }));
   const [waiting, setWaiting] = useState<Capture[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
@@ -41,7 +52,7 @@ export function CapturePage() {
   const known = places.options.some((option) => option.placeId === where.placeId);
   useEffect(() => {
     if (places.loaded && where.placeId && !known) setWhere({ placeId: null, unresolved: false });
-  }, [places.loaded, where.placeId, known]);
+  }, [places.loaded, where.placeId, known, setWhere]);
 
   const load = useCallback(() => {
     // A help to come back: without it, capturing still works.
@@ -57,9 +68,9 @@ export function CapturePage() {
     setFailure(null);
     try {
       const evidenceIds = [...new Set(saved.map((each) => each.id))];
-      rememberPlace(where.placeId);
-      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}) });
-      navigate(`/capture/${capture.id}`);
+      if (!isPlace) rememberPlace(where.placeId);
+      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : {}) });
+      navigate(`/capture/${capture.id}`, { state: location.state });
     } catch (e) {
       setFailure(errorMessage(e));
       setSending(false);
@@ -72,8 +83,27 @@ export function CapturePage() {
         Capture
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Photograph what you want to add, with the labels in view. Nothing is saved to inventory until you add it.
+        {isPlace
+          ? 'Photograph a room, shelf or cabinet with all of it in view. Nothing is saved until you save it.'
+          : 'Photograph what you want to add, with the labels in view. Nothing is saved to inventory until you add it.'}
       </Typography>
+
+      {canPlace && (
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          color="primary"
+          aria-label="What is in the photos?"
+          value={purpose}
+          onChange={(_, next: CapturePurpose | null) => {
+            if (next) setParams(next === 'place' ? { purpose: 'place' } : {}, { replace: true, state: location.state });
+          }}
+          sx={{ mb: 3, maxWidth: 420, '& .MuiToggleButton-root': { minHeight: 44, textTransform: 'none', fontWeight: 700 } }}
+        >
+          <ToggleButton value="items">Things</ToggleButton>
+          <ToggleButton value="place">A place</ToggleButton>
+        </ToggleButtonGroup>
+      )}
 
       {failure && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -81,17 +111,17 @@ export function CapturePage() {
         </Alert>
       )}
 
-      {ai ? (
+      {ai || isPlace ? (
         <PhotoUploader
           title="Add photos"
           bare
           maxFiles={MAX_PHOTOS}
           takeFiles={files.take}
-          onCancel={() => navigate('/inventory')}
-          primaryAction={{ label: 'Find what is in them', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
+          onCancel={() => navigate(isPlace ? '/properties' : '/inventory')}
+          primaryAction={{ label: !isPlace ? 'Find what is in them' : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
         >
           <Box sx={{ mt: 3 }}>
-            <WhereField label="Where does it go?" places={places} value={where} onChange={setWhere} />
+            <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : 'Where does it go?'} places={places} value={where} onChange={setWhere} />
           </Box>
         </PhotoUploader>
       ) : (

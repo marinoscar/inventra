@@ -49,6 +49,9 @@ export const bulb = proposal('p5', 5, 'Light bulb', {
 
 export const capture = (over: Partial<Capture> = {}): Capture => ({
   id: 'c1',
+  purpose: 'items',
+  suggestedPurpose: null,
+  placeSuggestion: null,
   status: 'ready',
   failureCode: null,
   placeId: 'pantry',

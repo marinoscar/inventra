@@ -6,7 +6,7 @@ import { dateLabel } from '../inventory/itemApi';
 import type { Capture, Proposal } from './api';
 
 export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
-export const needsYou = (proposal: Proposal) => proposal.status === 'needs_answer';
+export const needsYou = (proposal: Pick<Proposal, 'status'>) => proposal.status === 'needs_answer';
 
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 

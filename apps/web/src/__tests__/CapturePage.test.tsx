@@ -20,7 +20,7 @@ function Address() {
   return <div data-testid="address">{useLocation().pathname}</div>;
 }
 
-function renderPage({ ai = true, answers = {} as Record<string, unknown> } = {}) {
+function renderPage({ ai = true, answers = {} as Record<string, unknown>, path = '/capture' } = {}) {
   const host = uploadHost(
     { ...responses, 'GET /captures?pageSize=10': { items: [] }, 'POST /captures': capture({ id: 'new' }), ...answers },
     PERMISSIONS,
@@ -28,7 +28,7 @@ function renderPage({ ai = true, answers = {} as Record<string, unknown> } = {})
   vi.spyOn(host.viewer, 'isFeatureEnabled').mockImplementation((feature) => ai && feature === 'ai');
   render(
     <PlatformHostProvider host={host}>
-      <MemoryRouter initialEntries={['/capture']}>
+      <MemoryRouter initialEntries={[path]}>
         <CapturePage />
         <Address />
       </MemoryRouter>
@@ -87,5 +87,24 @@ describe('CapturePage', () => {
     renderPage({ ai: false });
     expect(screen.getByRole('link', { name: 'Add by hand' })).toHaveAttribute('href', '/inventory/new');
     expect(screen.queryByRole('button', { name: 'Find what is in them' })).not.toBeInTheDocument();
+  });
+
+  it('sends photos of a place with its purpose, and not the place last used', async () => {
+    localStorage.setItem('inventra.capture.lastPlace', 'pantry');
+    const { posted } = renderPage();
+    await screen.findByRole('button', { name: 'Choose photos' });
+    fireEvent.click(screen.getByRole('button', { name: 'A place' }));
+    expect(screen.getByRole('textbox', { name: 'What is it in? (optional)' })).toHaveValue('');
+    choose('room.jpg');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Read this place' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Read this place' }));
+    await waitFor(() => expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], purpose: 'place' }]));
+  });
+
+  it('still takes the photo of a place with AI off', async () => {
+    renderPage({ ai: false, path: '/capture?purpose=place&place=garage' });
+    expect(await screen.findByRole('button', { name: 'Choose photos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'What is it in? (optional)' })).toHaveValue('Hillside house, Garage'));
   });
 });

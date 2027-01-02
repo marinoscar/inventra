@@ -8,7 +8,7 @@ import { needsYou } from './display';
 export interface PhotoWithBoxesProps {
   photo: CapturePhoto;
   /** Those seen on this photo. */
-  proposals: Proposal[];
+  proposals: Array<Pick<Proposal, 'id' | 'position' | 'name' | 'box' | 'status'>>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   /** Read out for the photo itself. */
