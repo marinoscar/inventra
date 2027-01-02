@@ -1,15 +1,34 @@
-// What waits for the person: questions about captures and things without a
-// place. The API decides what those are. Return dates come with purchases (#59).
+// What waits for the person: what expires or runs low, questions about captures
+// and things without a place. The API decides what those are. Return dates come with purchases (#59).
 import { useEffect, useState } from 'react';
 import { Box, Chip, Divider, List, ListItemButton, ListItemText, Paper, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { listToReview } from '../capture/api';
 import { listInventory } from '../inventory/api';
+import { listAlerts, type Alert } from '../inventory/alertsApi';
+
+/** Alerts named here; the rest are counted in one row. */
+const ALERTS_SHOWN = 5;
+
+const shortDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const amount = (quantity: number, unit: string) => (unit === 'each' ? `${quantity}` : `${quantity} ${unit}`);
+
+function alertEntry(alert: Alert): Entry {
+  const to = `/inventory/products/${alert.productId}`;
+  if (alert.kind === 'low') {
+    return { key: alert.id, to, title: `${alert.name} is low`, detail: `${amount(alert.quantity, alert.unit)} left, you keep ${alert.keepAtLeast}`, Icon: Inventory2OutlinedIcon };
+  }
+  const verb = alert.kind === 'expired' ? 'expired' : 'expires';
+  const held = `${amount(alert.quantity, alert.unit)}, ${alert.place ?? 'no place'}`;
+  return { key: alert.id, to, title: `${alert.name} ${verb} ${shortDate(alert.expiresOn!)}`, detail: held, Icon: AccessTimeIcon };
+}
 
 interface Entry {
   key: string;
@@ -31,7 +50,8 @@ export function NeedsAttention({ version = 0 }: { version?: number }) {
     void Promise.all([
       capture ? listToReview(api, 1, 20).catch(() => null) : null,
       read ? listInventory(api, new URLSearchParams({ noPlace: 'true', pageSize: '1' })).catch(() => null) : null,
-    ]).then(([review, unplaced]) => {
+      read ? listAlerts(api).catch(() => null) : null,
+    ]).then(([review, unplaced, alerts]) => {
       if (!current) return;
       const questions: Entry[] = (review?.items ?? [])
         .filter((batch) => batch.counts.questions > 0)
@@ -53,7 +73,18 @@ export function NeedsAttention({ version = 0 }: { version?: number }) {
           Icon: PlaceOutlinedIcon,
         });
       }
-      setEntries(questions);
+      const open = alerts?.items ?? [];
+      const due = open.slice(0, ALERTS_SHOWN).map(alertEntry);
+      if (open.length > ALERTS_SHOWN) {
+        due.push({
+          key: 'more-alerts',
+          to: open.slice(ALERTS_SHOWN).some((alert) => alert.kind === 'low') ? '/inventory?low=true' : `/inventory?expiringWithinDays=${alerts!.daysBefore + 1}`,
+          title: `${open.length - ALERTS_SHOWN} more to look at`,
+          detail: 'Expiring or low',
+          Icon: AccessTimeIcon,
+        });
+      }
+      setEntries([...due, ...questions]);
     });
     return () => {
       current = false;

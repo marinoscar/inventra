@@ -40,6 +40,7 @@ model Product {
   /// "It is different" (capture context).
   matchRejections MatchRejection[]
   searchEntries   SearchEntry[]
+  alerts StockAlert[]
 
   @@unique([orgId, id])
   @@index([orgId, name])

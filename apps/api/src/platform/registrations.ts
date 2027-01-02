@@ -11,6 +11,7 @@ import {
   registerPlatformUserOwnedModels,
 } from '@marinoscar/platform-api/manifest';
 
+import { ALERTS_MODEL_OWNERSHIP } from '../domain/alerts/alerts.ownership';
 import { ASK_MODEL_OWNERSHIP, ASK_USER_OWNED_MODELS } from '../domain/ask/ask.ownership';
 import { CAPTURE_MODEL_OWNERSHIP, CAPTURE_USER_OWNED_MODELS } from '../domain/capture/capture.ownership';
 import { CATALOG_MODEL_OWNERSHIP, CATALOG_USER_OWNED_MODELS } from '../domain/catalog/catalog.ownership';
@@ -37,4 +38,5 @@ registerPlatformModelOwnership([
   ...CAPTURE_MODEL_OWNERSHIP,
   ...SEARCH_MODEL_OWNERSHIP,
   ...ASK_MODEL_OWNERSHIP,
+  ...ALERTS_MODEL_OWNERSHIP,
 ]);

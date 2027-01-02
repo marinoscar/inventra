@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AlertsModule } from './alerts/alerts.module';
 import { AskModule } from './ask/ask.module';
 import { CaptureModule } from './capture/capture.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -18,6 +19,6 @@ import { StockModule } from './stock/stock.module';
  * To fill a context in, copy the shape of `places/` (docs/PLATFORM.md, "Add a feature").
  */
 @Module({
-  imports: [PictureSourceModule, TextMatchModule, PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule],
+  imports: [PictureSourceModule, TextMatchModule, PlacesModule, CatalogModule, StockModule, EvidenceModule, CaptureModule, SearchModule, AskModule, AlertsModule],
 })
 export class DomainModule {}

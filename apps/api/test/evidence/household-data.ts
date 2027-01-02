@@ -179,6 +179,11 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
   const lots = await app.get(PrismaSystemService).runAsSystem('migration-tooling', (tx) =>
     tx.stockLot.findMany({ where: { productId: product.id }, select: { id: true } }),
   );
+  // An alert and the day it was checked, as the job would have made them.
+  await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
+    await tx.stockAlert.create({ data: { orgId, kind: 'low', threshold: 0, productId: product.id } });
+    await tx.stockAlertRun.create({ data: { orgId, timeZone: 'UTC', ranOn: new Date('2026-02-03') } });
+  });
   // A conversation with a step. Written as rows: answering needs a model.
   await app.get(PrismaSystemService).runAsSystem('migration-tooling', async (tx) => {
     const { orgId, createdByUserId } = await tx.property.findUniqueOrThrow({ where: { id: property.id } });

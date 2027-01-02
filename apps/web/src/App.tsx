@@ -42,6 +42,7 @@ import { BrandLockup, LoginBrand } from './brand/Brand';
 import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
+import { InventoryAlertsPage } from './pages/admin/InventoryAlertsPage';
 import { AskPage } from './pages/ask/AskPage';
 import { AddItemPage } from './pages/inventory/AddItemPage';
 import { AssetPage } from './pages/inventory/AssetPage';
@@ -240,6 +241,7 @@ export function AppRoutes() {
           />
           <Route path="admin/settings/jobs" element={<Gate permission="jobs:read"><JobsPage /></Gate>} />
           <Route path="admin/settings/jobs/insights" element={<Gate permission="jobs:read"><JobInsightsPage /></Gate>} />
+          <Route path="admin/settings/inventory-alerts" element={<Gate permission="system_settings:read"><InventoryAlertsPage /></Gate>} />
           <Route path="admin/settings/doctor" element={<Gate permission="system_settings:read"><DoctorPage /></Gate>} />
           <Route path="settings/danger-zone" element={<UserDangerZonePage />} />
           <Route path="admin/settings/factory-reset" element={<Gate permission={factoryResetSettingsPage.card.permission!}><FactoryResetPage /></Gate>} />
