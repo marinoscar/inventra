@@ -1,0 +1,19 @@
+name: Create the ordinary application role
+description: Waits for the server of `postgres-start`, then creates the role the API runs as and gives it the database.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PGPASSWORD: postgres
+      run: |
+        for _ in $(seq 120); do
+          if psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -c 'SELECT 1' > /dev/null 2>&1; then ready=1; break; fi
+          sleep 0.5
+        done
+        if [ -z "${ready:-}" ]; then cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; fi
+        psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
+        CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
+        ALTER DATABASE "$POSTGRES_DB" OWNER TO app;
+        ALTER SCHEMA public OWNER TO app;
+        SQL

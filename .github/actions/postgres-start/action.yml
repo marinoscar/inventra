@@ -1,0 +1,12 @@
+name: Start PostgreSQL
+description: Starts the server in the background, so that its image downloads while the next steps run (a service container blocks the job). `postgres-role` waits for it.
+runs:
+  using: composite
+  steps:
+    # In memory: nothing outlives the job.
+    - shell: bash
+      run: |
+        nohup docker run --detach --name postgres --publish 5432:5432 --tmpfs /var/lib/postgresql/data \
+          --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD --env POSTGRES_DB \
+          postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+          > "$RUNNER_TEMP/postgres.log" 2>&1 &
