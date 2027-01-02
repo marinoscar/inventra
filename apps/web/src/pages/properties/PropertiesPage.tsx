@@ -21,16 +21,17 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { ADD_THINGS_ROOM, AddThings, useAddWays, useBottomBar } from './AddThings';
 import * as client from './api';
 import { PROPERTY_KINDS, type Place, type Property } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { errorMessage } from './errors';
 import { MovePlaceDialog } from './MovePlaceDialog';
 import { PlaceContents } from './PlaceContents';
-import { PlaceDetail, type PlaceActions } from './PlaceDetail';
+import { PlaceDetail, PlaceTools, type PlaceActions } from './PlaceDetail';
 import { PlaceEvidence } from './PlaceEvidence';
 import { PlaceDialog } from './PlaceDialog';
-import { PlaceList } from './PlaceList';
+import { PlaceChips, PlaceList } from './PlaceList';
 import { PlaceTree } from './PlaceTree';
 import { PropertyDialog } from './PropertyDialog';
 import { childrenOf, isArchived, labelsUrl, lineage, placeIndex, placesLabel, propertyUrl } from './tree';
@@ -95,6 +96,8 @@ export function PropertiesPage() {
   const location = useLocation();
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
+  const ways = useAddWays();
+  const bottomBar = useBottomBar();
 
   const [properties, setProperties] = useState<Property[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -152,7 +155,7 @@ export function PropertiesPage() {
   };
 
   const page = (children: ReactNode) => (
-    <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 4 }, px: { xs: 0, sm: 2 } }}>
+    <Container maxWidth="lg" sx={{ pt: { xs: 2, sm: 4 }, px: { xs: 0, sm: 2 }, pb: { xs: 2, sm: 4 }, ...(bottomBar && ways.any ? ADD_THINGS_ROOM : {}) }}>
       <Stack spacing={2}>{children}</Stack>
     </Container>
   );
@@ -366,17 +369,20 @@ export function PropertiesPage() {
   if (!property) return page(<>{heading}<Missing what="property" to="/properties" />{dialogs}</>);
 
   const propertyArchived = property.archivedAt !== null;
+  // The property's own button, while no place is open: its top place, or a choice of them.
+  const topPlaces = !placeId && !propertyArchived ? childrenOf(all, null).filter((item) => item.archivedAt === null) : [];
+  const adds = ways.any && topPlaces.length > 0;
+  // One yellow action on the screen: "Add things", the property's or the open place's.
+  const addsHere = ways.any && place !== undefined && !propertyArchived && !archivedIds.has(place.id);
+  const tools = (of: Place) => ({
+    place: of,
+    archived: propertyArchived || archivedIds.has(of.id),
+    canWrite,
+    canPhotograph,
+    actions: placeActions,
+  });
   const detail = place && (
-    <PlaceDetail
-      property={property}
-      place={place}
-      ancestors={lineage(index, place.id).slice(0, -1)}
-      archived={propertyArchived || archivedIds.has(place.id)}
-      canWrite={canWrite}
-      canPhotograph={canPhotograph}
-      actions={placeActions}
-      headingLevel={isPhone ? 1 : 2}
-    />
+    <PlaceDetail {...tools(place)} property={property} ancestors={lineage(index, place.id).slice(0, -1)} headingLevel={isPhone ? 1 : 2} />
   );
   const contents = place && viewer.hasPermission('inventory:read') && (
     <>
@@ -435,10 +441,16 @@ export function PropertiesPage() {
           </Button>
         )}
         {canWrite && !propertyArchived && (
-          <Button variant="contained" startIcon={<AddIcon />} sx={action} onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}>
+          <Button
+            variant={adds || addsHere ? 'outlined' : 'contained'}
+            startIcon={<AddIcon />}
+            sx={action}
+            onClick={() => setDialog({ type: 'addPlace', propertyId: property.id, parent: null })}
+          >
             Add place
           </Button>
         )}
+        {adds && <AddThings key={property.id} targets={topPlaces} name={property.name} />}
       </Stack>
     </Box>
   );
@@ -502,17 +514,26 @@ export function PropertiesPage() {
     body =
       placeId && !place ? (
         <Missing what="place" to={propertyUrl(property.id)} />
-      ) : (
+      ) : place ? (
+        // A place's own things come first; what can be done to the place follows them.
         <>
           {detail}
-          <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-            <Typography variant="h6" component="h2" gutterBottom>
-              {place ? 'Places inside' : 'Places'}
-            </Typography>
-            <PlaceList label={place ? 'Places inside' : 'Places'} places={children} archivedIds={archivedIds} />
-          </Paper>
+          {children.length > 0 && <PlaceChips label="Places inside" places={children} archivedIds={archivedIds} />}
           {contents}
+          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+            <Button variant="outlined" component={RouterLink} to={labelsUrl(property.id, place.id)} sx={action}>
+              Print labels
+            </Button>
+          </Stack>
+          <PlaceTools {...tools(place)} />
         </>
+      ) : (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+          <Typography variant="h6" component="h2" gutterBottom>
+            Places
+          </Typography>
+          <PlaceList label="Places" places={children} archivedIds={archivedIds} />
+        </Paper>
       );
   } else {
     body = (

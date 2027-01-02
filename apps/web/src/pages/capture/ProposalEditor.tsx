@@ -17,12 +17,14 @@ export interface ProposalEditorProps {
   places: Places;
   /** The one-thing form asks name, category and count itself, and its place is "Where does it go?". */
   without?: 'basics';
+  /** The capture's place: it and what is inside it are offered first. */
+  insideOf?: string | null;
 }
 
 const two = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } } as const;
 
 /** Every value accepting would save, each one changeable. */
-export function ProposalEditor({ proposal, draft, onChange, errors, places, without }: ProposalEditorProps) {
+export function ProposalEditor({ proposal, draft, onChange, errors, places, without, insideOf }: ProposalEditorProps) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const text = (key: 'name' | 'brand' | 'model' | 'description' | 'usedFor' | 'looks' | 'alsoCalled' | 'labelText', label: string, max: number, extra = {}) => (
     <TextField
@@ -109,13 +111,13 @@ export function ProposalEditor({ proposal, draft, onChange, errors, places, with
         )}
       </Box>
 
-      {without !== 'basics' && <PlaceOverride one={proposal} draft={draft} places={places} onChange={onChange} error={errors.placeId} />}
+      {without !== 'basics' && <PlaceOverride one={proposal} draft={draft} places={places} onChange={onChange} error={errors.placeId} insideOf={insideOf} />}
     </Stack>
   );
 }
 
 /** A place for this one alone; without it, it goes with the rest. */
-export function PlaceOverride({ one, draft, places, onChange, error }: { one: Proposal; draft: Draft; places: Places; onChange: (draft: Draft) => void; error?: string }) {
+export function PlaceOverride({ one, draft, places, onChange, error, insideOf }: { one: Proposal; draft: Draft; places: Places; onChange: (draft: Draft) => void; error?: string; insideOf?: string | null }) {
   const own = places.options.find((option) => option.placeId === draft.placeId);
   return (
     <Box>
@@ -124,6 +126,7 @@ export function PlaceOverride({ one, draft, places, onChange, error }: { one: Pr
       </Typography>
       <PlacePicker
         label="Place for this one"
+        firstBranchId={insideOf}
         value={draft.placeId && own ? { propertyId: own.propertyId, placeId: own.placeId } : null}
         onChange={(selection) => onChange({ ...draft, placeId: selection?.placeId ?? '' })}
       />

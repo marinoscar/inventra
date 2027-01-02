@@ -7,14 +7,13 @@ import { inHousehold } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
 import { captureNotFound } from './capture.errors';
-import { CaptureMatching } from './capture.matching';
+import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
-import { CaptureRecovery } from './capture.recovery';
+import { CaptureRepair } from './capture.repair';
 import type { ListCapturesQuery } from './capture.schemas';
-import { LIMITS, lockSession } from './capture.scope';
+import { LIMITS } from './capture.scope';
 import { OPEN } from './capture.sections';
 import { SESSION_INCLUDE, captureView, type CaptureView, type SessionRow } from './capture.view';
-import { OPEN_STATUSES } from './proposal-state';
 
 /** Captures as the screens read them: place and product names, stock held, and pictures. */
 @Injectable()
@@ -23,9 +22,9 @@ export class CaptureReader {
     private readonly prisma: PrismaService,
     private readonly places: PlacesService,
     private readonly known: CaptureProducts,
-    private readonly matching: CaptureMatching,
-    private readonly recovery: CaptureRecovery,
+    private readonly repairs: CaptureRepair,
     private readonly evidence: EvidenceService,
+    private readonly presence: CapturePresence,
   ) {}
 
   async get(principal: Principal, sessionId: string): Promise<CaptureView> {
@@ -54,20 +53,28 @@ export class CaptureReader {
   }
 
   private async views(principal: Principal, read: (tx: Prisma.TransactionClient) => Promise<SessionRow[]>): Promise<CaptureView[]> {
-    const { rows, places, products, directory } = await inHousehold(
+    const { rows, places, products, standings, directory } = await inHousehold(
       this.prisma,
       principal,
       async (tx) => {
         let rows = await read(tx);
-        if (await this.repair(tx, rows)) rows = await read(tx);
+        if (await this.repairs.repair(tx, rows)) rows = await read(tx);
         const proposals = rows.flatMap((row) => row.proposals);
         const places = await this.places.locate(
           tx,
           [...rows.map((row) => row.placeId), ...proposals.map((proposal) => proposal.placeId)].flatMap((id) => id ?? []),
         );
         const products = await this.known.read(tx, proposals.flatMap((proposal) => proposal.productId ?? []));
+        const standings = await this.presence.read(
+          tx,
+          rows.flatMap((row) => {
+            const capture = { rows: row.proposals, looking: row.status === 'processing' };
+            return row.proposals.map((proposal) => ({ proposal, capturePlaceId: row.purpose === 'items' ? row.placeId : null, capture }));
+          }),
+          products,
+        );
         const directory = rows.some((row) => row.purpose === 'place') ? await this.places.directory(tx) : [];
-        return { rows, places, products, directory };
+        return { rows, places, products, standings, directory };
       },
       undefined,
       LIMITS,
@@ -77,30 +84,6 @@ export class CaptureReader {
       principal,
       rows.flatMap((row) => row.photos.map((photo) => photo.evidenceId)),
     );
-    return rows.map((row) => captureView(row, { places, products, pictures, directory }));
-  }
-
-  /**
-   * Before a capture is shown: one whose job is gone is `failed`, and a proposal
-   * pointing at an archived product is matched again. True: read again.
-   */
-  private async repair(tx: Prisma.TransactionClient, rows: readonly SessionRow[]): Promise<boolean> {
-    const isOpen = (proposal: SessionRow['proposals'][number]) => (OPEN_STATUSES as readonly string[]).includes(proposal.status);
-    const archived = await this.matching.staleSessions(tx, rows.flatMap((row) => row.proposals.filter(isOpen)));
-    const abandoned = await this.recovery.abandoned(tx, rows.filter((row) => row.status === 'processing').map((row) => row.id));
-    let changed = false;
-    // Locked in one order, so two readers never wait on each other.
-    for (const row of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
-      const reading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.labelReading === 'reading');
-      const rereading = row.proposals.filter((proposal) => isOpen(proposal) && proposal.photoReading === 'reading');
-      const lost = abandoned.has(row.id);
-      if (!lost && !reading.length && !rereading.length && !archived.has(row.id)) continue;
-      await lockSession(tx, row.id);
-      if (lost) changed = Boolean(await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
-      for (const proposal of reading) changed = (await this.recovery.failAbandonedLabel(tx, proposal.id)) || changed;
-      for (const proposal of rereading) changed = (await this.recovery.failAbandonedPhotoReading(tx, proposal.id)) || changed;
-      if (archived.has(row.id)) changed = (await this.matching.rematchArchived(tx, { sessionId: row.id })) || changed;
-    }
-    return changed;
+    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory }));
   }
 }

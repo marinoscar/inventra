@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 import { CATEGORIES } from '@app/shared';
 
@@ -18,17 +18,24 @@ export class CaptureProducts {
   ) {}
 
   async read(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Map<string, KnownProduct>> {
+    const wanted = [...new Set(ids)];
     const known = new Map<string, KnownProduct>();
-    for (const { id, name, categoryId, archivedAt } of await this.products.brief(tx, [...new Set(ids)])) {
-      const stock = (await this.lots.stockLeft(tx, id)).toNumber();
-      const assets = await this.assets.countLive(tx, id);
-      const trackedAs =
-        assets > 0
-          ? 'asset'
-          : (await this.lots.hasLots(tx, id))
-            ? 'stock'
-            : (CATEGORIES.find((category) => category.id === categoryId)?.trackedAs ?? null);
-      known.set(id, { id, name, held: stock + assets, archived: archivedAt !== null, trackedAs });
+    if (wanted.length === 0) return known;
+    const rows = await this.products.brief(tx, wanted);
+    const lots = await this.lots.byPlace(tx, wanted);
+    const live = await this.assets.liveByPlace(tx, wanted);
+    for (const { id, name, categoryId, archivedAt } of rows) {
+      const stock = lots.filter((each) => each.productId === id);
+      const assets = live.filter((each) => each.productId === id);
+      const places = [
+        ...stock.map((each) => ({ placeId: each.placeId, stock: each.quantity.toNumber(), assets: 0 })),
+        ...assets.map((each) => ({ placeId: each.placeId, stock: 0, assets: each.count })),
+      ];
+      const held = stock.reduce((sum, each) => sum.plus(each.quantity), new Prisma.Decimal(0)).toNumber();
+      const count = assets.reduce((sum, each) => sum + each.count, 0);
+      // An emptied lot still says the household counts it.
+      const trackedAs = count ? 'asset' : stock.length ? 'stock' : (CATEGORIES.find((category) => category.id === categoryId)?.trackedAs ?? null);
+      known.set(id, { id, name, held: held + count, archived: archivedAt !== null, trackedAs, places });
     }
     return known;
   }

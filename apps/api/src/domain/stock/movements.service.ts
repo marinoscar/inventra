@@ -46,6 +46,17 @@ export interface MovementResult {
   total: number | null;
 }
 
+/** What was counted of one product across a place and everything inside it. */
+export interface CountCommand {
+  productId: string;
+  /** The place counted, with every place inside it. */
+  placeIds: readonly string[];
+  /** Where what is found over goes, when a lot is there. */
+  intoPlaceId: string;
+  countedQuantity: number;
+  note?: string | null;
+}
+
 /** Fields a new lot can also arrive with from `POST /api/lots`. */
 export type ReceiveCommand = ReceiveInput & { openedOn?: string | null; state?: 'sealed' | 'open'; checked?: true };
 
@@ -250,6 +261,53 @@ export class MovementsService {
       const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
       return { note: input.note, productId: lot.productId, lines: [{ lotId: lot.id, delta, ...place, balanceAfter: counted }] };
     });
+  }
+
+  /**
+   * One count of a product over several lots, as one `adjust` movement (so one
+   * undo). What is over joins the newest lot, in `intoPlaceId` if one is there;
+   * what is missing comes out of the lots that expire first, then the oldest.
+   */
+  count(principal: Principal, input: CountCommand, options: CommandOptions, tx?: Prisma.TransactionClient) {
+    return this.run(principal, 'adjust', input, options, async ({ tx: own, by }) => {
+      const { productId, placeIds, intoPlaceId, countedQuantity } = input;
+      await lockProduct(own, productId, 'share');
+      await this.places.lockExisting(own, placeIds);
+      const locked = await own.$queryRaw<{ id: string }[]>`
+        SELECT id FROM stock_lots WHERE product_id = ${productId}::uuid AND place_id = ANY(${[...placeIds]}::uuid[]) ORDER BY id FOR UPDATE`;
+      const lots = await own.stockLot.findMany({
+        where: { id: { in: locked.map((row) => row.id) }, quantity: { gt: 0 } },
+        select: LOT_SELECT,
+        orderBy: [{ expiresOn: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }, { id: 'asc' }],
+      });
+      if (lots.length === 0) throw stockError('NOT_ENOUGH_STOCK', { available: 0 });
+      let missing = lots.reduce((sum, lot) => sum.plus(lot.quantity), ZERO).minus(countedQuantity);
+      const newest = [...lots].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+      const joins = newest.find((lot) => lot.placeId === intoPlaceId) ?? newest[0]!;
+      if (missing.isNegative()) await lockActiveProduct(own, productId);
+      const lines: Line[] = [];
+      for (const lot of lots) {
+        let delta = ZERO;
+        if (missing.isNegative()) delta = lot.id === joins.id ? missing.negated() : ZERO;
+        else delta = Prisma.Decimal.min(missing, lot.quantity).negated();
+        if (!missing.isNegative()) missing = missing.plus(delta);
+        const counted = lot.quantity.plus(delta);
+        await this.writeLot(own, lot, { quantity: counted, lastConfirmedAt: new Date() });
+        await this.facts.record(own, by, { lotId: lot.id }, [{ field: 'quantity', changed: !delta.isZero() }], 'observed');
+        const place = delta.isNegative() ? { fromPlaceId: lot.placeId } : { toPlaceId: lot.placeId };
+        lines.push({ lotId: lot.id, delta, ...place, balanceAfter: counted });
+      }
+      return { note: input.note, productId, lines };
+    }, tx);
+  }
+
+  /** Whether this movement is a `receive` that only put this product in. */
+  async isReceiveOf(tx: Prisma.TransactionClient, movementId: string, productId: string): Promise<boolean> {
+    const found = await tx.inventoryMovement.findUnique({
+      where: { id: movementId },
+      select: { kind: true, lines: { select: { lot: { select: { productId: true } } } } },
+    });
+    return found?.kind === 'receive' && found.lines.length > 0 && found.lines.every((line) => line.lot?.productId === productId);
   }
 
   /** Gone for good: thrown away, given away, broken beyond keeping. */

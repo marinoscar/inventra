@@ -7,12 +7,15 @@
  *
  * 1. the same barcode: `match`;
  * 2. the same brand and model number, ignoring case, spaces and dashes: `match`;
- * 3. the same category, equal values for every attribute both have (at least
+ * 3. the same name at the same spot of the very same photo, with no other
+ *    brand, model, category or attribute: `match` (the photo was added before,
+ *    so this is the thing it showed). Of several, the one whose region fits best;
+ * 4. the same category, equal values for every attribute both have (at least
  *    one), and a similar name: `likely`;
- * 4. a similar name alone: `possible`.
+ * 5. a similar name alone: `possible`.
  *
- * A similar name never makes a `match`. A conflicting attribute (E26 against
- * E12) rules a candidate out of rules 3 and 4, whatever the name. A barcode and
+ * A similar name alone never makes a `match`. A conflicting attribute (E26 against
+ * E12) rules a candidate out of rules 3 to 5, whatever the name. A barcode and
  * a model number name one exact product, so rules 1 and 2 do not look at the
  * attributes, which may be the model's guess. An archived product and a pair
  * somebody called different are never offered.
@@ -31,6 +34,8 @@ export interface MatchSubject {
   attributes?: Attributes | null;
   labelText?: string | null;
   extraDetails?: ReadonlyArray<{ label: string; value: string }> | null;
+  /** The stored photos (evidence ids) it was seen on, and where on each. */
+  seenOn?: ReadonlyArray<{ evidenceId: string; box: Box | null }>;
 }
 
 /** A product the household has. */
@@ -45,6 +50,43 @@ export interface MatchCandidate {
   /** Its barcodes and QR codes. */
   codes?: readonly string[];
   archived?: boolean;
+  /** The stored photos already proof of it or of one of its assets, with the regions (null: the whole photo). */
+  shownIn?: ReadonlyMap<string, ReadonlyArray<Box | null>>;
+}
+
+/** Part of a photo, from 0 to 1. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** How much two regions must overlap (intersection over union) to show one thing. */
+const SAME_SPOT = 0.3;
+
+/** 0 to 1; where either is the whole photo, just enough to count and less than a region that fits. */
+function overlap(a: Box | null, b: Box | null): number {
+  if (!a || !b) return SAME_SPOT;
+  const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  const shared = Math.max(0, width) * Math.max(0, height);
+  return shared / (a.w * a.h + b.w * b.h - shared || 1);
+}
+
+/** The best overlap of the subject with what is proof of the candidate, over the photos both have. */
+function spotOf(subject: MatchSubject, candidate: MatchCandidate): number {
+  let best = 0;
+  for (const { evidenceId, box } of subject.seenOn ?? []) {
+    for (const region of candidate.shownIn?.get(evidenceId) ?? []) best = Math.max(best, overlap(box, region));
+  }
+  return best >= SAME_SPOT ? best : 0;
+}
+
+/** Both say a brand, model or category, and another one. */
+function otherThing(subject: MatchSubject, candidate: MatchCandidate): boolean {
+  const differs = (a: string | null | undefined, b: string | null | undefined) => Boolean(tight(a) && tight(b) && tight(a) !== tight(b));
+  return differs(subject.brand, candidate.brand) || differs(subject.model, candidate.model) || differs(subject.categoryId, candidate.categoryId);
 }
 
 /** How alike two names must be: shared words, from 0 to 1 (Dice). */
@@ -193,6 +235,15 @@ export function matchThing(subject: MatchSubject, candidates: readonly MatchCand
     .filter(({ score }) => score >= SIMILAR_NAME)
     .map((each) => ({ ...each, ...compareAttributes(subject, each.candidate) }))
     .filter(({ conflict }) => !conflict);
+  const spotted = named
+    .filter(({ candidate, score }) => score === 1 && !otherThing(subject, candidate))
+    .map((each) => ({ ...each, spot: spotOf(subject, each.candidate) }))
+    .filter(({ spot }) => spot > 0);
+  if (spotted.length) {
+    const best = Math.max(...spotted.map(({ spot }) => spot));
+    const pictured = spotted.filter(({ spot }) => spot > best - 0.1);
+    return answer(pictured.length > 1 ? 'likely' : 'match', 'name', pictured.map(({ candidate, score }) => ({ candidate, score, reason: 'Same photo as before' })), MAX_LIKELY);
+  }
   const likely = named
     .filter(({ candidate, shared }) => subject.categoryId && candidate.categoryId === subject.categoryId && shared.length > 0)
     .map(({ candidate, score, shared }) => ({ candidate, score, reason: `Same ${list(shared.map(inSentence))}`.slice(0, 200) }));

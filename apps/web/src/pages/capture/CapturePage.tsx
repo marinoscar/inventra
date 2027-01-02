@@ -10,6 +10,8 @@ import type { Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
 import { ToReviewLink } from '../review/ToReviewLink';
 import { createCapture, type CapturePurpose, type CaptureSubject } from './api';
+import { rememberFromPlace } from './fromPlace';
+import { GoesInCard } from './GoesInCard';
 import { takeHandedOver } from './handoff';
 import { SubjectChoice } from './SubjectChoice';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
@@ -33,6 +35,8 @@ export function CapturePage() {
 
   const [things, setThings] = useState<WhereValue>(() => ({ placeId: asked ?? lastPlaceId(), unresolved: false }));
   const [container, setContainer] = useState<WhereValue>(() => ({ placeId: asked, unresolved: false }));
+  /** Things begun from a place: it is said, not asked, until the person wants to change it. */
+  const [changing, setChanging] = useState(false);
   const where = isPlace ? container : things;
   const setWhere = isPlace ? setContainer : setThings;
   const [files] = useState(() => ({ take: takeHandedOver }));
@@ -55,6 +59,7 @@ export function CapturePage() {
       const evidenceIds = [...new Set(saved.map((each) => each.id))];
       if (!isPlace) rememberPlace(where.placeId);
       const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : { subject }) });
+      if (!isPlace && asked) rememberFromPlace(capture.id);
       navigate(`/capture/${capture.id}`, { state: location.state });
     } catch (e) {
       setFailure(errorMessage(e));
@@ -63,6 +68,10 @@ export function CapturePage() {
   };
 
   const choice = isPlace ? 'place' : subject;
+  const target = !isPlace && asked ? places.options.find((option) => option.placeId === where.placeId) : undefined;
+  const goesIn = target && !changing && !where.unresolved;
+  // Nothing is asked while the place from the address is still being named.
+  const naming = !isPlace && asked !== null && !places.loaded && !places.error;
   const header = (back: () => void) => (
     <>
       <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, mb: 2 }}>
@@ -72,7 +81,7 @@ export function CapturePage() {
           </IconButton>
         )}
         <Typography variant="h4" component="h1" sx={{ fontSize: { xs: '1.35rem', sm: '2.125rem' } }}>
-          Add from photos
+          {target ? `Add to ${target.name}` : 'Add from photos'}
         </Typography>
       </Stack>
       {!phone && (
@@ -80,12 +89,15 @@ export function CapturePage() {
           Nothing is saved to inventory until you add it.
         </Typography>
       )}
+      {goesIn && (
+        <GoesInCard title={`Everything goes in ${target.name}`} detail={`${target.propertyName}. You can change any item later`} onChange={() => setChanging(true)} />
+      )}
       <SubjectChoice
         value={choice}
         withPlace={canPlace}
         onChange={(next) => {
           if (next !== 'place') setSubject(next);
-          if ((next === 'place') !== isPlace) setParams(next === 'place' ? { purpose: 'place' } : {}, { replace: true, state: location.state });
+          if ((next === 'place') !== isPlace) setParams({ ...(next === 'place' ? { purpose: 'place' } : {}), ...(asked ? { place: asked } : {}) }, { replace: true, state: location.state });
         }}
       />
       {(choice === 'one' || choice === 'place') && (
@@ -111,11 +123,13 @@ export function CapturePage() {
           maxFiles={MAX_PHOTOS}
           takeFiles={files.take}
           onCancel={leave}
-          primaryAction={{ label: !isPlace ? 'Find details' : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
+          primaryAction={{ label: !isPlace ? (target ? 'Find what is in them' : 'Find details') : ai ? 'Read this place' : 'Continue', onClick: (saved) => void find(saved), disabled: sending || where.unresolved, waitForAll: true }}
         >
-          <Box sx={{ mt: 2 }}>
-            <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : subject === 'one' ? 'Where does it go? (optional)' : 'Where do they go? (optional)'} places={places} value={where} onChange={setWhere} />
-          </Box>
+          {!goesIn && !naming && (
+            <Box sx={{ mt: 2 }}>
+              <WhereField key={purpose} label={isPlace ? 'What is it in? (optional)' : subject === 'one' ? 'Where does it go? (optional)' : 'Where do they go? (optional)'} places={places} value={where} onChange={setWhere} />
+            </Box>
+          )}
         </PhotoUploader>
       ) : (
         <>

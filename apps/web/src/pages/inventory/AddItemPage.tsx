@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -18,9 +18,12 @@ import {
 import CheckIcon from '@mui/icons-material/Check';
 import { CATEGORIES } from '@app/shared';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import type { Place } from '../properties/api';
 import { PlacePicker, type PlaceSelection } from '../properties/PlacePicker';
+import { propertyUrl } from '../properties/tree';
+import { leaveAdded } from './added';
 import type { InventoryRow } from './api';
 import { CategoryFields } from './CategoryFields';
 import {
@@ -31,7 +34,9 @@ import {
   saveErrors,
   similarItems,
   toAttributes,
+  undoItem,
   type FieldErrors,
+  type ItemCreated,
   type ItemKind,
 } from './itemApi';
 
@@ -64,10 +69,17 @@ function CardTitle({ title, chip }: { title: string; chip?: ReactNode }) {
   );
 }
 
-/** `/inventory/new`: add something by hand. Nothing here needs AI. */
+/**
+ * `/inventory/new`: add something by hand. Nothing here needs AI. With
+ * `?place=`, it was opened from that place: it goes there, and back there.
+ */
 export function AddItemPage() {
   const { api } = usePlatformHost();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const atPlace = params.get('place');
+  /** The page it was opened from, when that was inside the app. */
+  const from = (useLocation().state as { from?: string } | null)?.from;
 
   const [kind, setKind] = useState<ItemKind>('stock');
   /** The person picked the kind, so the category no longer sets it. */
@@ -75,7 +87,12 @@ export function AddItemPage() {
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [place, setPlace] = useState<PlaceSelection | null>(null);
+  const [place, setPlace] = useState<PlaceSelection | null>(() => (atPlace ? { propertyId: '', placeId: atPlace } : null));
+  /** The place in the address, once the API has named it. */
+  const [start, setStart] = useState<Place | null>(null);
+  const [startMissing, setStartMissing] = useState(false);
+  /** The person asked to choose another place. */
+  const [changing, setChanging] = useState(false);
   const [attributes, setAttributes] = useState<Record<string, string>>({});
   const [bought, setBought] = useState('');
   const [expires, setExpires] = useState('');
@@ -111,6 +128,54 @@ export function AddItemPage() {
       clearTimeout(timer);
     };
   }, [api, query, joining]);
+
+  useEffect(() => {
+    if (!atPlace) return;
+    let stale = false;
+    api.get<Place>(`/places/${encodeURIComponent(atPlace)}`).then(
+      (found) => {
+        if (stale) return;
+        setStart(found);
+        setPlace((now) => (now?.placeId === atPlace ? { propertyId: found.propertyId, placeId: found.id } : now));
+      },
+      () => {
+        if (stale) return;
+        setStartMissing(true);
+        setPlace((now) => (now?.placeId === atPlace ? null : now));
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [api, atPlace]);
+
+  const startUrl = start ? propertyUrl(start.propertyId, start.id) : null;
+  const cancelTo = startUrl ?? (atPlace ? '/properties' : '/inventory');
+  /** Whether the place in the address is still where it goes, said in a line instead of a field. */
+  const fixed = atPlace !== null && !changing && !startMissing && !errors.placeId && place?.placeId === atPlace;
+
+  /** Back to where it was added, with what was added. */
+  const goBack = async (made: ItemCreated, addedName: string, itemUrl: string) => {
+    const placeId = place?.placeId ?? null;
+    const id = placeId ?? atPlace!;
+    // The thing is saved by now; naming the place is only for the way back.
+    const where = start?.id === id ? start : await api.get<Place>(`/places/${encodeURIComponent(id)}`).catch(() => null);
+    if (!where) {
+      navigate(itemUrl);
+      return;
+    }
+    leaveAdded({
+      pageId: where.id,
+      title: `Added ${addedName}`,
+      detail: placeId ? `In ${where.name}.` : 'With no place.',
+      undone: `${addedName} was taken out again.`,
+      undo: () => undoItem(api, made),
+    });
+    const url = propertyUrl(where.propertyId, where.id);
+    // Opened from that very page: step back to it, so Back does not return to the form.
+    if (from === url) navigate(-1);
+    else navigate(url, { replace: true });
+  };
 
   const chooseCategory = (id: string) => {
     setCategoryId(id);
@@ -160,7 +225,8 @@ export function AddItemPage() {
       });
       const to = stock ? `/inventory/products/${made.productId}` : `/inventory/assets/${made.assetId}`;
       if (!another) {
-        navigate(to);
+        if (atPlace) await goBack(made, query, to);
+        else navigate(to);
         return;
       }
       // The place, the category and the kind stay for the next one.
@@ -206,7 +272,18 @@ export function AddItemPage() {
             <Typography color="text.secondary">By hand. Works with AI off.</Typography>
           </Box>
           <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button variant="outlined" color="inherit" component={RouterLink} to="/inventory" sx={action}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              component={RouterLink}
+              to={cancelTo}
+              onClick={(event: MouseEvent) => {
+                if (!from) return;
+                event.preventDefault();
+                navigate(-1);
+              }}
+              sx={action}
+            >
               Cancel
             </Button>
             <Button variant="outlined" color="inherit" onClick={() => void submit(true)} disabled={saving} sx={action}>
@@ -291,7 +368,23 @@ export function AddItemPage() {
                   )}
                 </Box>
                 <Box>
-                  <PlacePicker label="Where" value={place} onChange={setPlace} />
+                  {startMissing && (
+                    <Alert severity="warning" sx={{ mb: 2 }}>
+                      That place could not be opened. Choose where it goes.
+                    </Alert>
+                  )}
+                  {fixed ? (
+                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', border: 1, borderColor: 'divider', borderRadius: 2, px: 2, py: 1 }}>
+                      <Typography role="status" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                        {start ? `Everything goes in ${start.name}` : 'Finding the place...'}
+                      </Typography>
+                      <Button color="inherit" onClick={() => setChanging(true)} sx={{ ...action, flexShrink: 0 }}>
+                        Change
+                      </Button>
+                    </Stack>
+                  ) : (
+                    <PlacePicker label="Where" value={place} onChange={setPlace} autoFocus={changing} />
+                  )}
                   {errors.placeId && <FormHelperText error>{errors.placeId}</FormHelperText>}
                 </Box>
               </Stack>

@@ -140,6 +140,9 @@ model Proposal {
   match             Json?     @db.JsonB
   /// The known product accepting adds to; null: a new one.
   productId         String?   @map("product_id") @db.Uuid
+  /// "It is another": the product this is a further one of although it is already
+  /// here, so that it is not listed as already here again. A plain id.
+  anotherOfProductId String?  @map("another_of_product_id") @db.Uuid
   /// `{ text, detail, options }`, while the status is `needs_answer`.
   question          Json?     @db.JsonB
   /// The label photo (`capture_photos.id`), a plain id: deleting the photo leaves the proposal.

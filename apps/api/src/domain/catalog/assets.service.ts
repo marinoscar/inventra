@@ -180,6 +180,22 @@ export class AssetsService {
     return tx.asset.count({ where: { productId, archivedAt: null } });
   }
 
+  /** How many assets in use each of these products has in each place (null: no place), in one query. */
+  async liveByPlace(tx: Prisma.TransactionClient, productIds: readonly string[]) {
+    const groups = await tx.asset.groupBy({
+      by: ['productId', 'placeId'],
+      where: { productId: { in: [...productIds] }, archivedAt: null },
+      _count: { _all: true },
+    });
+    return groups.map(({ productId, placeId, _count }) => ({ productId, placeId, count: _count._all }));
+  }
+
+  /** Which product each of these assets is one of. */
+  async productsOf(tx: Prisma.TransactionClient, assetIds: readonly string[]): Promise<Map<string, string>> {
+    const rows = await tx.asset.findMany({ where: { id: { in: [...assetIds] } }, select: { id: true, productId: true } });
+    return new Map(rows.map((row) => [row.id, row.productId]));
+  }
+
   /** What each of these places holds, archived assets included: they still point at it. */
   async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await tx.asset.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] } }, _count: { _all: true } });

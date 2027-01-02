@@ -338,6 +338,19 @@ export class EvidenceService {
     return new Map(rows.map((row) => [row.id, { mimeType: row.mimeType, picture: pictures.get(row.id) ?? null }]));
   }
 
+  /** For another context, in its transaction: the products and assets these files are already proof of. */
+  itemsShownBy(tx: Prisma.TransactionClient, evidenceIds: readonly string[]) {
+    return tx.evidenceLink.findMany({
+      where: { evidenceId: { in: [...evidenceIds] }, OR: [{ productId: { not: null } }, { assetId: { not: null } }] },
+      select: { evidenceId: true, productId: true, assetId: true, region: true },
+    });
+  }
+
+  /** For another context, in its transaction: whether any proof was filed since then. */
+  async linkedSince(tx: Prisma.TransactionClient, since: Date): Promise<boolean> {
+    return (await tx.evidenceLink.count({ where: { createdAt: { gte: since } }, take: 1 })) > 0;
+  }
+
   /**
    * For a job of another context that sends a photo to a model: the largest
    * small version (the right way up, no metadata), made from the original when

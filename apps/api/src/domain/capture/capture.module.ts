@@ -7,8 +7,10 @@ import { PlacesModule } from '../places/places.module';
 import { StockModule } from '../stock/stock.module';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureMatching } from './capture.matching';
+import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureRecovery } from './capture.recovery';
+import { CaptureRepair } from './capture.repair';
 import { CaptureReader } from './capture.reader';
 import { CaptureResults } from './capture.results';
 import { CaptureToReview } from './capture.to-review';
@@ -60,6 +62,22 @@ function aiModules() {
  *   make it one, whatever is asked about it; a likely match asks "One or two?",
  *   and "Two" gives the first its own count back. Counts are never added, and
  *   nothing a person decided or typed is lost.
+ * - "Already here" (`already-here.ts`, pure; `capture.presence.ts` reads for it):
+ *   in an items capture with a place, an open proposal whose `match` or `likely`
+ *   product is held in that place or inside it (for one sent outside it: in its
+ *   own). Worked out on every read, never stored, and again under lock when
+ *   accepting, which refuses with `ALREADY_HERE`. Adding to places is one
+ *   command at a time per household, so two presses never both add. "It is
+ *   another" is kept on the proposal. Keeping the photos, setting the count
+ *   (the ledger's count), adding more and leaving it are each recorded as an
+ *   accept, so a repeated key answers the same and undo takes them back.
+ *   Something counted has one number per capture: the rows of one product and
+ *   scope are added up and decided together, and the number the person saw is
+ *   sent and checked.
+ * - What was matched to nothing is matched again when a capture of a place is
+ *   read or accepted, if something added since now fits (`capture.repair.ts`,
+ *   which locks each capture once, in one order, and only when the catalog or
+ *   a photo's links changed).
  * - A capture takes 40 photos and gives at most 200 proposals; what is over is
  *   counted and said (`notShown`).
  * - One notification when the looking ends, by the job that ends it or by the
@@ -121,7 +139,7 @@ function aiModules() {
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureToReview, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

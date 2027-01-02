@@ -3,7 +3,8 @@ import type { Prisma } from '@prisma/client';
 
 import type { PlaceRef } from '../catalog/holdings';
 import type { Picture, Region } from '../picture-source';
-import type { CaptureSubject, Match, Question } from './capture.schemas';
+import { NOT_COMPARED, type PlaceHolding, type Standing } from './already-here';
+import type { AlreadyHereAction, CaptureSubject, Match, Question } from './capture.schemas';
 import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
 import { progressOf, type GroupStatus } from './group-state';
 import type { ProposalStatus } from './proposal-state';
@@ -30,6 +31,8 @@ export interface Lookups {
   places: ReadonlyMap<string, PlaceRef>;
   products: ReadonlyMap<string, KnownProduct>;
   pictures: ReadonlyMap<string, { picture: Picture | null }>;
+  /** "Already here", by proposal id. */
+  standings: ReadonlyMap<string, Standing>;
   /** Read only when a capture is of a place. */
   directory: Directory;
 }
@@ -43,6 +46,8 @@ export interface KnownProduct {
   archived: boolean;
   /** How the household keeps it already; null: nothing says. */
   trackedAs: 'stock' | 'asset' | null;
+  /** Where it is held, and how much. */
+  places: readonly PlaceHolding[];
 }
 
 /**
@@ -93,7 +98,7 @@ function groupViews(row: SessionRow) {
   }));
 }
 
-function proposalView(row: ProposalRow, position: number, { places, products }: Lookups) {
+function proposalView(row: ProposalRow, position: number, { places, products, standings }: Lookups) {
   const open = row.status === 'ready' || row.status === 'needs_answer';
   const product = row.productId ? products.get(row.productId) : undefined;
   return {
@@ -129,6 +134,7 @@ function proposalView(row: ProposalRow, position: number, { places, products }: 
     product: product ? { id: product.id, name: product.name, held: product.held, archived: product.archived } : null,
     labelReading: (open ? row.labelReading : null) as 'reading' | 'failed' | null,
     question: open ? questionView(row.question as Question | null) : null,
+    ...(standings.get(row.id) ?? NOT_COMPARED),
     editedFields: row.editedFields,
     accepted:
       row.status === 'accepted' && row.acceptId && row.acceptedProductId
@@ -179,6 +185,8 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     notShown: row.purpose === 'items' ? row.groups.reduce((sum, group) => sum + group.dropped, 0) : 0,
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
+      action: (Array.isArray(accept.result) ? ((accept.result[0] as { action?: AlreadyHereAction } | undefined)?.action ?? null) : null),
+      quantity: (Array.isArray(accept.result) ? ((accept.result[0] as { quantity?: number } | undefined)?.quantity ?? null) : null),
       proposalIds: Array.isArray(accept.result) ? (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId) : [],
       placeId: Array.isArray(accept.result) ? null : (accept.result as { placeId: string }).placeId,
       createdAt: accept.createdAt,

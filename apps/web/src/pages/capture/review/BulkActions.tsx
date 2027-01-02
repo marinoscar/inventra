@@ -35,7 +35,7 @@ export function BulkActions({ r, ids }: { r: ReviewState; ids: string[] }) {
       <Button variant="outlined" color="inherit" startIcon={<CloseIcon />} disabled={none} onClick={() => setOpen('reject')} sx={button}>
         Do not add
       </Button>
-      {open === 'place' && <PlaceChoice things={things} onClose={close} onChoose={(placeId) => void apply({ placeId })} />}
+      {open === 'place' && <PlaceChoice things={things} insideOf={r.place.placeId} onClose={close} onChoose={(placeId) => void apply({ placeId })} />}
       {open === 'category' && <CategoryChoice things={things} onClose={close} onChoose={(categoryId) => void apply({ categoryId })} />}
       {open === 'reject' && (
         <Choice title={`Do not add ${things}?`} confirm="Do not add" onClose={close} onConfirm={() => void apply({ reject: true })}>
@@ -65,11 +65,11 @@ function Choice({ title, confirm, disabled, onClose, onConfirm, children }: { ti
   );
 }
 
-function PlaceChoice({ things, onClose, onChoose }: { things: string; onClose: () => void; onChoose: (placeId: string | null) => void }) {
+function PlaceChoice({ things, insideOf, onClose, onChoose }: { things: string; insideOf: string | null; onClose: () => void; onChoose: (placeId: string | null) => void }) {
   const [value, setValue] = useState<PlaceSelection | null>(null);
   return (
     <Choice title={`Set a place for ${things}`} confirm="Set place" disabled={!value?.placeId} onClose={onClose} onConfirm={() => onChoose(value!.placeId)}>
-      <PlacePicker label="Place" value={value} onChange={setValue} />
+      <PlacePicker label="Place" firstBranchId={insideOf} value={value} onChange={setValue} />
       <Button color="inherit" onClick={() => onChoose(null)} sx={{ ...action, mt: 1, textDecoration: 'underline', px: 0 }}>
         Put them with the rest
       </Button>

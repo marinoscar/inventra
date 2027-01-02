@@ -68,6 +68,30 @@ export interface ExtraDetail {
   value: string;
 }
 
+/**
+ * The product is already recorded in the capture's place, or inside it. The
+ * server works it out on every read; it is never a stored decision.
+ */
+export interface AlreadyHere {
+  productId: string;
+  productName: string;
+  /** How many are there, places inside included. */
+  held: number;
+  /** Something counted, so a different number can be set or added. */
+  counted: boolean;
+  /** How many the photos show: for something counted, over every thing of the capture that is this one. */
+  seen: number;
+  /** How many of those are not decided yet: what "Add more" adds. */
+  toAdd: number;
+  /** Why the number is not settled yet. */
+  blocked: 'looking' | 'question' | null;
+  /** The place looked in: things of one product and scope are one number. */
+  scopePlaceId: string;
+}
+
+/** What the person says about one that is already here. */
+export type HereAction = 'keep_photos' | 'another' | 'set_count' | 'add_more' | 'leave';
+
 export interface Proposal {
   id: string;
   sessionId: string;
@@ -101,6 +125,9 @@ export interface Proposal {
   match: Match | null;
   productId: string | null;
   product: { id: string; name: string; held: number; archived: boolean } | null;
+  alreadyHere: AlreadyHere | null;
+  /** How many of the same product are outside this place; 0 if none. */
+  heldElsewhere: number;
   question: Question | null;
   /** A photo of the label is being read, or could not be. */
   labelReading: 'reading' | 'failed' | null;
@@ -149,7 +176,8 @@ export interface Capture {
   createdAt: string;
   photos: CapturePhoto[];
   proposals: Proposal[];
-  accepts: Array<{ id: string; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
+  /** `action`: an answer to "already here"; null: an add. */
+  accepts: Array<{ id: string; action: HereAction | null; quantity: number | null; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
   groups: CaptureGroup[];
   progress: CaptureProgress;
   /** Things seen beyond what one capture holds. */
@@ -170,7 +198,8 @@ export interface ReviewBatch {
   cover: PictureData | null;
   /** The first thing's name. */
   title: string | null;
-  counts: { total: number; open: number; ready: number; questions: number; accepted: number };
+  /** `ready` does not count what is already here; `open` does. */
+  counts: { total: number; open: number; ready: number; questions: number; accepted: number; alreadyHere: number };
   progress: CaptureProgress;
   failed: { photos: number; code: string | null } | null;
   /** No group of it has been started. */
@@ -222,8 +251,8 @@ const shown = (capture: Capture): Capture =>
 export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string; purpose?: CapturePurpose; subject?: CaptureSubject }) =>
   api.post<Capture>('/captures', input).then(shown);
 /** What still waits for the person, one entry per batch; the API decides which those are. */
-export const listToReview = (api: PlatformApiClient, page = 1, pageSize = 20) =>
-  api.get<ReviewPageData>(`/captures/to-review?page=${page}&pageSize=${pageSize}`);
+export const listToReview = (api: PlatformApiClient, page = 1, pageSize = 20, placeId?: string) =>
+  api.get<ReviewPageData>(`/captures/to-review?page=${page}&pageSize=${pageSize}${placeId ? `&placeId=${encodeURIComponent(placeId)}` : ''}`);
 /** One more photo of an item, often of its label: kept with it and read. `labelReading` says how it goes. */
 export const readLabelPhoto = (api: PlatformApiClient, id: string, evidenceId: string) =>
   api.post<Capture>(`/proposals/${encodeURIComponent(id)}/label-photo`, { evidenceId }).then(shown);
@@ -249,6 +278,13 @@ export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string)
   api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`).then(shown);
 export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
   api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch).then(shown);
+/**
+ * One press on a thing that is already here. `quantity` is the number shown on
+ * the button, for "Set the count" and "Add more": the server refuses another
+ * one. The same key sent again changes nothing twice.
+ */
+export const decideAlreadyHere = (api: PlatformApiClient, id: string, input: { action: HereAction; quantity?: number }, key: string) =>
+  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/already-here`, input, { headers: { 'Idempotency-Key': key } }).then(shown);
 export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`).then(shown);
 /** Which open items a photo shows. None and no `somethingElse` takes the photo out of the capture. */
 export const movePhoto = (api: PlatformApiClient, id: string, photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) =>

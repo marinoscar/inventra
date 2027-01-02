@@ -28,6 +28,10 @@ import { StockHoldings } from './stock.holdings';
  * - Only `MovementsService` writes a lot's quantity or an existing lot's or
  *   asset's place. An emptied lot is kept as history and holds nothing.
  *
+ * - `POST /api/inventory/items` adds by hand and `POST /api/inventory/items/undo`
+ *   takes that back. One command (`ItemsService.takeBack`) reverses any add, by
+ *   hand or from a capture.
+ * - A count over several lots (`MovementsService.count`) is one `adjust` movement.
  * - `GET /api/inventory` lists everything held: a row per product's stock and per asset.
  * - `POST /api/movements/{receive,use,move,move-all,adjust,dispose}` and
  *   `POST /api/movements/:id/undo`, each with an `Idempotency-Key` header, and
@@ -46,6 +50,6 @@ import { StockHoldings } from './stock.holdings';
   imports: [PlacesModule, CatalogModule],
   controllers: [InventoryController, ItemsController, LotsController, MovementsController],
   providers: [InventoryService, ItemsService, LotsService, MovementsService, StockHoldings],
-  exports: [LotsService, MovementsService],
+  exports: [ItemsService, LotsService, MovementsService],
 })
 export class StockModule {}

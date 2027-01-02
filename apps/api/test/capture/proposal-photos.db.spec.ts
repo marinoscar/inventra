@@ -462,6 +462,14 @@ describe('undo', () => {
     // The same photo, added to the same product by a second capture.
     const second = await capture(1, found);
     await send('PATCH', `/proposals/${second.proposals[0]!.id}`, { productId });
+    // The same photo again, so it is already here until somebody says it is another one.
+    const another = await w.app.inject({
+      method: 'POST',
+      url: `/api/proposals/${second.proposals[0]!.id}/already-here`,
+      headers: { authorization: `Bearer ${w.home}`, 'idempotency-key': randomUUID() },
+      payload: { action: 'another' },
+    });
+    expect(another.statusCode).toBe(200);
     const two = await accept(second.id, [second.proposals[0]!.id]);
     expect(two.items[0]!.productId).toBe(productId);
     expect(two.items[0]).not.toHaveProperty('usedLinkIds');

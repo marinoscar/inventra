@@ -8,20 +8,20 @@ import { batch, toReview } from './reviewFixtures';
 
 const FIRST = 'GET /captures/to-review?page=1&pageSize=20';
 
-const ready = batch('a', { counts: { total: 34, open: 34, ready: 31, questions: 3, accepted: 0 } });
-const started = batch('b', { counts: { total: 24, open: 9, ready: 9, questions: 0, accepted: 15 } });
+const ready = batch('a', { counts: { total: 34, open: 34, ready: 31, questions: 3, accepted: 0, alreadyHere: 0 } });
+const started = batch('b', { counts: { total: 24, open: 9, ready: 9, questions: 0, accepted: 15, alreadyHere: 0 } });
 const working = batch('c', { section: 'working', place: null, photoCount: 36, progress: { donePhotos: 14, totalPhotos: 36, found: 22 } });
 const queued = batch('d', { section: 'working', place: null, photoCount: 3, waiting: true, progress: { donePhotos: 0, totalPhotos: 3, found: 0 } });
-const stuck = batch('e', { section: 'needs_hand', progress: { donePhotos: 10, totalPhotos: 12, found: 9 }, failed: { photos: 2, code: 'UNREADABLE_RESULT' }, counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0 } });
+const stuck = batch('e', { section: 'needs_hand', progress: { donePhotos: 10, totalPhotos: 12, found: 9 }, failed: { photos: 2, code: 'UNREADABLE_RESULT' }, counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0, alreadyHere: 0 } });
 
-function renderPage(answers: Record<string, unknown>) {
+function renderPage(answers: Record<string, unknown>, entry = '/review') {
   const host = createTestPlatformHost({ permissions: ['capture:use'], responses: answers });
   function Address() {
     return <div data-testid="address">{useLocation().search}</div>;
   }
   render(
     <PlatformHostProvider host={host}>
-      <MemoryRouter initialEntries={['/review']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/review" element={<ReviewListPage />} />
         </Routes>
@@ -150,5 +150,13 @@ describe('ReviewListPage', () => {
     expect(await screen.findByText(/The list did not load. The server is busy./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('region', { name: 'Ready for you' })).toBeInTheDocument();
+  });
+
+  it('shows only the batches of the place it was opened from', async () => {
+    const asked = 'GET /captures/to-review?page=1&pageSize=20&placeId=garage';
+    renderPage({ [asked]: toReview([ready]) }, '/review?placeId=garage');
+
+    expect(await screen.findByText('Only what goes in Garage.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Show all' })).toHaveAttribute('href', '/review');
   });
 });

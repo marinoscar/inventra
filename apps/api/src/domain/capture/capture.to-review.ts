@@ -6,9 +6,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
-import { CaptureRecovery } from './capture.recovery';
+import { CapturePresence } from './capture.presence';
+import { CaptureRepair } from './capture.repair';
 import { REVIEW_SECTIONS, type ReviewSection, type ToReviewItem, type ToReviewQuery } from './capture.schemas';
-import { LIMITS, lockSession } from './capture.scope';
+import { LIMITS } from './capture.scope';
 import { SECTIONS } from './capture.sections';
 import { progressOf } from './group-state';
 import { OPEN_STATUSES } from './proposal-state';
@@ -28,8 +29,9 @@ export class CaptureToReview {
   constructor(
     private readonly prisma: PrismaService,
     private readonly places: PlacesService,
-    private readonly recovery: CaptureRecovery,
+    private readonly repairs: CaptureRepair,
     private readonly evidence: EvidenceService,
+    private readonly presence: CapturePresence,
   ) {}
 
   async list(principal: Principal, query: ToReviewQuery) {
@@ -38,8 +40,12 @@ export class CaptureToReview {
       principal,
       async (tx) => {
         let found = await this.page(tx, query);
-        // One whose job is gone is failed before it is shown, and then belongs elsewhere.
-        if (await this.repair(tx, found.sessions)) found = await this.page(tx, query);
+        // Put right before it is shown, as when a capture is opened; one failed here belongs elsewhere.
+        const shown = await tx.captureSession.findMany({
+          where: { id: { in: found.sessions.map((session) => session.id) } },
+          select: { id: true, purpose: true, status: true, placeId: true, proposals: true },
+        });
+        if (await this.repairs.repair(tx, shown)) found = await this.page(tx, query);
         return { ...found, ...(await this.details(tx, found.sessions)) };
       },
       undefined,
@@ -63,6 +69,7 @@ export class CaptureToReview {
           : failedGroups.length
             ? { photos: failedGroups.reduce((sum, group) => sum + photosIn(group.id), 0), code: failedGroups[0]!.failureCode }
             : { photos: photos.length, code: session.failureCode };
+      const here = read.alreadyHere.get(session.id) ?? [];
       return {
         id: session.id,
         section: session.section,
@@ -76,7 +83,8 @@ export class CaptureToReview {
         counts: {
           total,
           open: OPEN_STATUSES.reduce((sum, status) => sum + count(status), 0),
-          ready: count('ready'),
+          ready: count('ready') - here.filter((status) => status === 'ready').length,
+          alreadyHere: here.length,
           questions: count('needs_answer'),
           accepted: count('accepted'),
         },
@@ -118,15 +126,18 @@ export class CaptureToReview {
     return { sessions, total, readyCount };
   }
 
-  /** True when something on the page was abandoned. Only those are locked. */
-  private async repair(tx: Tx, sessions: readonly Session[]): Promise<boolean> {
-    const processing = sessions.filter((session) => session.status === 'processing').map((session) => session.id);
-    const lost = [...(await this.recovery.abandoned(tx, processing)).keys()].sort();
-    for (const id of lost) {
-      await lockSession(tx, id);
-      await this.recovery.failAbandonedCapture(tx, id);
-    }
-    return lost.length > 0;
+  /** The statuses of the open proposals that are already here, per capture. */
+  private async alreadyHere(tx: Tx, sessions: readonly Session[]): Promise<Map<string, string[]>> {
+    const placeOf = new Map(sessions.filter((session) => session.purpose === 'items').map((session) => [session.id, session.placeId]));
+    const proposals = await tx.proposal.findMany({
+      where: { sessionId: { in: [...placeOf.keys()].filter((id) => placeOf.get(id)) }, status: { in: [...OPEN_STATUSES] } },
+    });
+    const standings = await this.presence.read(
+      tx,
+      proposals.map((proposal) => ({ proposal, capturePlaceId: placeOf.get(proposal.sessionId) ?? null })),
+    );
+    const here = proposals.filter((proposal) => standings.get(proposal.id)?.alreadyHere);
+    return new Map([...bySession(here)].map(([id, rows]) => [id, rows.map((row) => row.status)]));
   }
 
   private async details(tx: Tx, sessions: readonly Session[]) {
@@ -154,6 +165,7 @@ export class CaptureToReview {
       counts,
       titles: new Map(first.map((proposal) => [proposal.sessionId, proposal.name])),
       places,
+      alreadyHere: await this.alreadyHere(tx, sessions),
     };
   }
 }

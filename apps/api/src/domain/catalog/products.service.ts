@@ -231,6 +231,11 @@ export class ProductsService {
     }));
   }
 
+  /** Whether any product was added or changed since then, for another context's cache-like checks. */
+  async changedSince(tx: Prisma.TransactionClient, since: Date): Promise<boolean> {
+    return (await tx.product.count({ where: { updatedAt: { gte: since } }, take: 1 })) > 0;
+  }
+
   /** Id, name, category and archive state of these products, for another context's screens. */
   brief(tx: Prisma.TransactionClient, ids: readonly string[]) {
     return tx.product.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true, categoryId: true, archivedAt: true } });

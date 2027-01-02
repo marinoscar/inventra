@@ -10,6 +10,7 @@ import { CaptureReader } from './capture.reader';
 import {
   AcceptDto,
   AcceptPlaceDto,
+  AlreadyHereDto,
   BulkDto,
   CreateCaptureDto,
   LabelPhotoDto,
@@ -26,6 +27,12 @@ import { PlaceAcceptService } from './place-accept.service';
 import { ProposalPhotosService } from './proposal-photos.service';
 
 const uuid = (id: string) => id.toLowerCase();
+
+function requiredKey(header: string | undefined): string {
+  const parsed = idempotencyKeySchema.safeParse(header);
+  if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
+  return parsed.data;
+}
 
 /** `/api/captures`: photos looked at, what was found, and adding it. */
 @ApiTags('Capture')
@@ -118,9 +125,7 @@ export class CapturesController {
     @Headers('idempotency-key') key: string | undefined,
     @Body() body: AcceptDto,
   ) {
-    const parsed = idempotencyKeySchema.safeParse(key);
-    if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
-    return this.accepts.accept(principal, uuid(id), body, parsed.data);
+    return this.accepts.accept(principal, uuid(id), body, requiredKey(key));
   }
 
   @Post(':id/accept-place')
@@ -133,9 +138,7 @@ export class CapturesController {
     @Headers('idempotency-key') key: string | undefined,
     @Body() body: AcceptPlaceDto,
   ) {
-    const parsed = idempotencyKeySchema.safeParse(key);
-    if (!parsed.success) throw stockError('IDEMPOTENCY_KEY_REQUIRED');
-    return this.placeAccepts.accept(principal, uuid(id), body, parsed.data);
+    return this.placeAccepts.accept(principal, uuid(id), body, requiredKey(key));
   }
 
   @Post(':id/accepts/:acceptId/undo')
@@ -158,7 +161,22 @@ export class ProposalsController {
   constructor(
     private readonly captures: CapturesService,
     private readonly photos: ProposalPhotosService,
+    private readonly accepts: CaptureAcceptService,
   ) {}
+
+  @Post(':id/already-here')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use', 'inventory:write'] })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A new value per change; repeat it to retry the same one.' })
+  @ApiOperation({ summary: 'Say what to do with something that is already here' })
+  alreadyHere(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: AlreadyHereDto,
+  ) {
+    return this.accepts.alreadyHere(principal, uuid(id), body, requiredKey(key));
+  }
 
   @Patch(':id/photos')
   @Auth({ permissions: ['capture:use'] })

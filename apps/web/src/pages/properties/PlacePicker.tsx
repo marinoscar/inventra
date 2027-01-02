@@ -23,6 +23,8 @@ export interface PlacePickerProps {
   allowTopLevel?: boolean;
   /** This place and everything inside it cannot be chosen. */
   disabledBranchId?: string;
+  /** This place and what is inside it are listed first. */
+  firstBranchId?: string | null;
   /** Focused as it appears, which lists the places at once. */
   autoFocus?: boolean;
 }
@@ -32,6 +34,7 @@ interface Option {
   label: string;
   selection: PlaceSelection;
   disabled: boolean;
+  first?: boolean;
   /** The "add a place" row, with what was typed. */
   add?: string;
 }
@@ -43,7 +46,7 @@ const optionKey = (selection: PlaceSelection) => `${selection.propertyId}:${sele
  * told apart; add one without leaving the form. Reused by every form that asks
  * "where".
  */
-export function PlacePicker({ value, onChange, label = 'Place', propertyId, allowTopLevel = false, disabledBranchId, autoFocus }: PlacePickerProps) {
+export function PlacePicker({ value, onChange, label = 'Place', propertyId, allowTopLevel = false, disabledBranchId, firstBranchId, autoFocus }: PlacePickerProps) {
   const { api, viewer } = usePlatformHost();
   const canWrite = viewer.hasPermission('places:write');
   const [data, setData] = useState<{ property: Property; places: Place[] }[] | null>(null);
@@ -76,12 +79,16 @@ export function PlacePicker({ value, onChange, label = 'Place', propertyId, allo
             label: fullPath(property, place),
             selection: { propertyId: property.id, placeId: place.id },
             disabled: disabledBranchId !== undefined && isInBranch(index, place.id, disabledBranchId),
+            first: Boolean(firstBranchId) && isInBranch(index, place.id, firstBranchId!),
           })),
         ];
       }),
-    [data, disabledBranchId],
+    [data, disabledBranchId, firstBranchId],
   );
-  const options = useMemo(() => all.filter((option) => allowTopLevel || option.selection.placeId !== null), [all, allowTopLevel]);
+  const options = useMemo(
+    () => all.filter((option) => allowTopLevel || option.selection.placeId !== null).sort((a, b) => Number(Boolean(b.first)) - Number(Boolean(a.first))),
+    [all, allowTopLevel],
+  );
   const selected = value ? (all.find((option) => option.key === optionKey(value)) ?? null) : null;
   const parents = all.filter((option) => !option.disabled);
   const canAdd = canWrite && parents.length > 0;

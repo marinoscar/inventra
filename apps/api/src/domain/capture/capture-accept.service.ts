@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { MAX_PROPOSALS, type Attributes } from '@app/shared';
 import type { Principal } from '@marinoscar/platform-api/core';
 import type { Prisma } from '@prisma/client';
@@ -6,20 +6,23 @@ import { createHash } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AssetsService } from '../catalog/assets.service';
-import { inHousehold, lockActiveProduct } from '../catalog/catalog.scope';
+import { inHousehold, lockActiveProduct, lockProduct } from '../catalog/catalog.scope';
 import { ProductsService } from '../catalog/products.service';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
-import { LotsService } from '../stock/lots.service';
+import { ItemsService } from '../stock/items.service';
 import { MovementsService } from '../stock/movements.service';
 import { stockError } from '../stock/stock.errors';
 import { acceptNotFound, captureError, naming, proposalNotFound, transition } from './capture.errors';
 import { CaptureMatching } from './capture.matching';
+import { CapturePresence } from './capture.presence';
 import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
-import { LIMITS, lockAcceptKey, lockSession, settleSession } from './capture.scope';
-import type { AcceptInput, AcceptedItem } from './capture.schemas';
+import type { ProposalAction } from './proposal-state';
+import { LIMITS, lockAcceptKey, lockPlacing, lockSession, settleSession } from './capture.scope';
+import type { AcceptInput, AcceptedItem, AlreadyHereAction, AlreadyHereInput } from './capture.schemas';
+import { sameThing, scopeOf } from './already-here';
 import { trackAsOf } from './capture.view';
 import { MAX_ASSETS } from './identify.map';
 
@@ -31,17 +34,43 @@ type Region = { x: number; y: number; w: number; h: number };
 /**
  * What an accept stores: also the evidence links it made, and those it found
  * already there, so that undo takes back only what no standing accept relies on.
+ * `action`: it was an answer to "already here", not an add.
  */
-type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[] };
-const answered = (items: Made[]): AcceptedItem[] => items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, ...item }) => item);
+type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction; quantity?: number };
+const answered = (items: Made[]): AcceptedItem[] =>
+  items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, quantity: _quantity, ...item }) => item);
+/** What a command that closes a proposal writes on it. */
+const closed = (principal: Principal, acceptId: string, item: Made) => ({
+  labelReading: null,
+  photoReading: null,
+  acceptId,
+  acceptedProductId: item.productId,
+  acceptedLotId: item.lotId,
+  acceptedAssetIds: item.assetIds,
+  acceptedMovementId: item.movementId,
+  createdProduct: item.createdProduct,
+  decidedByUserId: principal.userId,
+  decidedAt: new Date(),
+});
 const linksOf = (items: Made[]) => items.flatMap((item) => [...(item.linkIds ?? []), ...(item.usedLinkIds ?? [])]);
 type Tx = Prisma.TransactionClient;
+type Target = { productId: string } | { assetId: string } | { movementId: string };
+
+/** What each answer to "already here" does to the proposal. What puts a number in needs its question answered. */
+const ACTION_TRANSITIONS = {
+  keep_photos: 'keep',
+  another: 'edit',
+  set_count: 'accept',
+  add_more: 'accept',
+  leave: 'reject',
+} as const satisfies Record<AlreadyHereAction, ProposalAction>;
 
 /** The product's fields a proposal fills, under the names facts use. */
 const PRODUCT_FACTS = ['name', 'description', 'looks', 'usedFor', 'alsoCalled', 'labelText', 'brand', 'model', 'categoryId', 'extraDetails'];
 
+const hashOf = (request: unknown[]) => createHash('sha256').update(JSON.stringify(request)).digest('hex');
 const requestHashOf = (sessionId: string, { proposalIds, placeId }: AcceptInput) =>
-  createHash('sha256').update(JSON.stringify([sessionId, [...proposalIds].sort(), placeId ?? null])).digest('hex');
+  hashOf([sessionId, [...proposalIds].sort(), placeId ?? null]);
 
 /** One movement per proposal and accept, within the 80 characters a key may have. */
 const movementKey = (what: string, proposalId: string, acceptId: string) => `${what}:${proposalId}:${acceptId.replaceAll('-', '')}`;
@@ -75,13 +104,14 @@ export class CaptureAcceptService {
     private readonly places: PlacesService,
     private readonly products: ProductsService,
     private readonly assets: AssetsService,
-    private readonly lots: LotsService,
+    private readonly items: ItemsService,
     private readonly movements: MovementsService,
     private readonly evidence: EvidenceService,
     private readonly reader: CaptureReader,
     private readonly matching: CaptureMatching,
     private readonly known: CaptureProducts,
     private readonly recovery: CaptureRecovery,
+    private readonly presence: CapturePresence,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptInput, key: string) {
@@ -91,14 +121,17 @@ export class CaptureAcceptService {
       principal,
       async (tx, orgId) => {
         await lockAcceptKey(tx, orgId, key);
-        const first = await tx.captureAccept.findUnique({ where: { orgId_idempotencyKey: { orgId, idempotencyKey: key } } });
-        if (first) {
-          if (first.requestHash !== requestHash) throw stockError('IDEMPOTENCY_KEY_REUSED');
-          return { id: first.id, items: answered(first.result as unknown as Made[]) };
-        }
+        const first = await this.first(tx, orgId, key, requestHash);
+        if (first) return { id: first.id, items: answered(first.result as unknown as Made[]) };
         await lockSession(tx, sessionId);
+        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
+        // The place everything without its own goes to: the one given now, else the capture's.
+        const into = input.placeId === undefined ? session.placeId : input.placeId;
+        // Going into a place, it is compared with what is there, so adding to places is one at a time.
+        if (into) await lockPlacing(tx, orgId);
         // A product archived since the screen was read stops nothing: that row is matched again.
         await this.matching.rematchArchived(tx, { id: { in: input.proposalIds }, sessionId }, { ask: false });
+        if (into) await this.matching.catchUp(tx, { id: { in: input.proposalIds }, sessionId });
         const found = await tx.proposal.findMany({
           where: { id: { in: input.proposalIds }, sessionId },
           include: INCLUDE,
@@ -107,26 +140,35 @@ export class CaptureAcceptService {
         if (found.length !== input.proposalIds.length) throw proposalNotFound();
         for (const proposal of found) {
           transition(proposal, 'accept');
-          // Its values are about to change with its photos; a reading nothing will finish is not waited for.
-          if (proposal.photoReading === 'reading' && !(await this.recovery.failAbandonedPhotoReading(tx, proposal.id))) {
-            throw captureError('PHOTOS_BEING_READ', { proposalId: proposal.id });
-          }
+          await this.assertRead(tx, proposal);
         }
 
-        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
-        const placeOf = (proposal: Proposal) => proposal.placeId ?? (input.placeId === undefined ? session.placeId : input.placeId);
+        const placeOf = (proposal: Proposal) => proposal.placeId ?? into;
         // Products, then places, as everywhere: locked up front and in order, so two accepts never wait on each other.
+        // In a capture of a place for update: nothing else is added to them while "already here" is decided.
         for (const [id, proposalId] of inOrder(found, (proposal) => proposal.productId)) {
-          await naming(proposalId, () => lockActiveProduct(tx, id));
+          await naming(proposalId, async () => {
+            if (into) await lockProduct(tx, id, 'update');
+            await lockActiveProduct(tx, id);
+          });
         }
         for (const [id, proposalId] of inOrder(found, placeOf)) await naming(proposalId, () => this.places.lockUsable(tx, id));
+
+        const known = await this.known.read(tx, found.flatMap((proposal) => proposal.productId ?? []));
+        // Worked out again now: someone may have added it since the list was read.
+        const standings = await this.presence.read(
+          tx,
+          found.map((proposal) => ({ proposal, capturePlaceId: into })),
+          known,
+        );
+        const here = found.find((proposal) => standings.get(proposal.id)?.alreadyHere);
+        if (here) throw captureError('ALREADY_HERE', { proposalId: here.id });
 
         const { id: acceptId } = await tx.captureAccept.create({
           data: { orgId, sessionId, idempotencyKey: key, requestHash },
           select: { id: true },
         });
-        const known = await this.known.read(tx, found.flatMap((proposal) => proposal.productId ?? []));
         const items: Made[] = [];
         for (const proposal of found) {
           const product = proposal.productId ? known.get(proposal.productId) : undefined;
@@ -134,22 +176,7 @@ export class CaptureAcceptService {
             this.add(principal, tx, acceptId, proposal, placeOf(proposal), trackAsOf(proposal, product)),
           );
           items.push(item);
-          await tx.proposal.update({
-            where: { id: proposal.id },
-            data: {
-              status: 'accepted',
-              labelReading: null,
-              photoReading: null,
-              acceptId,
-              acceptedProductId: item.productId,
-              acceptedLotId: item.lotId,
-              acceptedAssetIds: item.assetIds,
-              acceptedMovementId: item.movementId,
-              createdProduct: item.createdProduct,
-              decidedByUserId: principal.userId,
-              decidedAt: new Date(),
-            },
-          });
+          await tx.proposal.update({ where: { id: proposal.id }, data: { status: 'accepted', ...closed(principal, acceptId, item) } });
         }
         await tx.captureAccept.update({ where: { id: acceptId }, data: { result: items } });
         // The place chosen now is where the next things start.
@@ -161,6 +188,170 @@ export class CaptureAcceptService {
       LIMITS,
     );
     return { accept, capture: await this.reader.get(principal, sessionId) };
+  }
+
+  /**
+   * What a person does with something that is already here. Each is recorded as
+   * an accept, so the same key answers the same and `undo` takes it back. For
+   * something counted, setting the count, adding more and leaving it are about
+   * every undecided row that shows it there (`sameThing`), in one record.
+   * `quantity` is the number the person was shown: another one refuses.
+   */
+  async alreadyHere(principal: Principal, proposalId: string, { action, quantity }: AlreadyHereInput, key: string) {
+    const requestHash = hashOf(['already-here', proposalId, action, quantity ?? null]);
+    const sessionId = await inHousehold(
+      this.prisma,
+      principal,
+      async (tx, orgId) => {
+        const seen = await tx.proposal.findUnique({ where: { id: proposalId }, select: { sessionId: true } });
+        if (!seen) throw proposalNotFound();
+        const { sessionId } = seen;
+        await lockAcceptKey(tx, orgId, key);
+        if (await this.first(tx, orgId, key, requestHash)) return sessionId;
+        await lockSession(tx, sessionId);
+        await lockPlacing(tx, orgId);
+        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true, status: true } });
+        if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
+        await this.matching.rematchArchived(tx, { sessionId }, { ask: false });
+        if (session.placeId) await this.matching.catchUp(tx, { sessionId });
+        const rows = await tx.proposal.findMany({ where: { sessionId }, include: INCLUDE, orderBy: { position: 'asc' } });
+        const proposal = rows.find((row) => row.id === proposalId);
+        if (!proposal) throw proposalNotFound();
+        const adds = action === 'set_count' || action === 'add_more';
+        transition(proposal, ACTION_TRANSITIONS[action]);
+
+        if (proposal.productId) await lockProduct(tx, proposal.productId, 'update');
+        const known = await this.known.read(tx, proposal.productId ? [proposal.productId] : []);
+        const capture = { rows, looking: session.status === 'processing' };
+        const standings = await this.presence.read(tx, [{ proposal, capturePlaceId: session.placeId, capture }], known);
+        const here = standings.get(proposal.id)!.alreadyHere;
+        if (!here) throw captureError('NOT_ALREADY_HERE', { proposalId });
+        if (action === 'set_count') {
+          if (!here.counted) throw captureError('CAPTURE_NOT_COUNTED', { proposalId });
+          // More photos may show more of it, and the count would come out short.
+          if (here.blocked === 'looking') throw captureError('CAPTURE_STILL_LOOKING', { proposalId });
+        }
+        if (adds && quantity !== (action === 'set_count' ? here.seen : here.toAdd)) throw captureError('ALREADY_HERE_CHANGED', { proposalId });
+
+        const together = here.counted && (adds || action === 'leave');
+        const targets = together ? await this.sameRows(tx, rows, here, session.placeId!) : [proposal];
+        for (const target of targets) {
+          transition(target, ACTION_TRANSITIONS[action]);
+          if (action !== 'leave') await this.assertRead(tx, target);
+        }
+        const placeOf = (target: Proposal) => target.placeId ?? session.placeId!;
+        if (adds) for (const [id, of] of inOrder(targets, placeOf)) await naming(of, () => this.places.lockUsable(tx, id));
+
+        const { id: acceptId } = await tx.captureAccept.create({
+          data: { orgId, sessionId, idempotencyKey: key, requestHash },
+          select: { id: true },
+        });
+        const nothing = (target: Proposal): Made => ({
+          action,
+          proposalId: target.id,
+          productId: here.productId,
+          lotId: null,
+          assetIds: [],
+          movementId: null,
+          createdProduct: false,
+          ...(adds ? { quantity: quantity! } : {}),
+        });
+        const items: Made[] = [];
+        let counted: string | null = null;
+        for (const target of targets) {
+          let item = nothing(target);
+          if (action === 'add_more') {
+            const kind = trackAsOf(target, known.get(here.productId));
+            item = { ...item, ...(await naming(target.id, () => this.add(principal, tx, acceptId, target, placeOf(target), kind))) };
+          } else if (action === 'set_count') {
+            // One movement sets the number; the photos of every row are its proof.
+            if (!counted) {
+              counted = await this.setCount(principal, tx, acceptId, target, session.placeId!, placeOf(target), quantity!);
+              item.movementId = counted;
+            }
+            item = { ...item, ...(await this.linkPhotos(principal, tx, target, [{ productId: here.productId }, { movementId: counted }])) };
+          } else if (action === 'keep_photos') {
+            item = { ...item, ...(await this.keepPhotos(principal, tx, target, here.productId, session.placeId!)) };
+          }
+          items.push(item);
+        }
+        await tx.captureAccept.update({ where: { id: acceptId }, data: { result: items } });
+
+        if (action === 'another') {
+          await tx.proposal.update({ where: { id: proposalId }, data: { anotherOfProductId: here.productId } });
+        } else {
+          for (const [index, target] of targets.entries()) {
+            const status = transition(target, ACTION_TRANSITIONS[action]);
+            await tx.proposal.update({ where: { id: target.id }, data: { status, ...closed(principal, acceptId, items[index]!) } });
+          }
+          await settleSession(tx, sessionId);
+        }
+        return sessionId;
+      },
+      undefined,
+      LIMITS,
+    );
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** The undecided rows that are one number, as "already here" counts them. */
+  private async sameRows(tx: Tx, rows: readonly Proposal[], here: { productId: string; scopePlaceId: string }, capturePlaceId: string) {
+    const branches = await this.places.branches(tx, [capturePlaceId, ...rows.flatMap((row) => row.placeId ?? [])]);
+    const branchOf = (id: string) => branches.get(id) ?? new Set<string>();
+    const ids = new Set(
+      sameThing(
+        rows.map((row) => ({ ...row, quantity: row.quantity.toNumber() })),
+        here.productId,
+        capturePlaceId,
+        here.scopePlaceId,
+        branchOf,
+      ).map((row) => row.id),
+    );
+    return rows.filter((row) => ids.has(row.id));
+  }
+
+  /** The accept already made with this key, for the same request. */
+  private async first(tx: Tx, orgId: string, key: string, requestHash: string) {
+    const first = await tx.captureAccept.findUnique({ where: { orgId_idempotencyKey: { orgId, idempotencyKey: key } } });
+    if (first && first.requestHash !== requestHash) throw stockError('IDEMPOTENCY_KEY_REUSED');
+    return first;
+  }
+
+  /** Its values are about to change with its photos; a reading nothing will finish is not waited for. */
+  private async assertRead(tx: Tx, proposal: Proposal): Promise<void> {
+    if (proposal.photoReading === 'reading' && !(await this.recovery.failAbandonedPhotoReading(tx, proposal.id))) {
+      throw captureError('PHOTOS_BEING_READ', { proposalId: proposal.id });
+    }
+  }
+
+  /** The ledger's count of the place, and the photos as proof of it. */
+  private async setCount(principal: Principal, tx: Tx, acceptId: string, proposal: Proposal, capturePlaceId: string, intoPlaceId: string, countedQuantity: number) {
+    const productId = proposal.productId!;
+    const placeIds = await this.placesHere(tx, capturePlaceId, proposal);
+    const done = await this.movements.count(
+      principal,
+      { productId, placeIds, intoPlaceId, countedQuantity },
+      { key: movementKey('capture', proposal.id, acceptId), via: 'capture' },
+      tx,
+    );
+    return done.movement.id;
+  }
+
+  /** The new photos join what is already here: the product, and the asset too when just one is here. */
+  private async keepPhotos(principal: Principal, tx: Tx, proposal: Proposal, productId: string, capturePlaceId: string) {
+    const here = await this.placesHere(tx, capturePlaceId, proposal);
+    const assets = (await this.assets.ofProduct(tx, productId)).filter(
+      (asset) => !asset.archivedAt && asset.placeId && here.includes(asset.placeId),
+    );
+    const targets: Target[] = [{ productId }, ...(assets.length === 1 ? [{ assetId: assets[0]!.id }] : [])];
+    return this.linkPhotos(principal, tx, proposal, targets);
+  }
+
+  /** The places "already here" looks in for this proposal. */
+  private async placesHere(tx: Tx, capturePlaceId: string, proposal: Proposal): Promise<string[]> {
+    const branches = await this.places.branches(tx, [capturePlaceId, ...(proposal.placeId ? [proposal.placeId] : [])]);
+    const branchOf = (id: string) => branches.get(id) ?? new Set<string>();
+    return [...branchOf(scopeOf(capturePlaceId, proposal.placeId, branchOf))];
   }
 
   /**
@@ -181,14 +372,27 @@ export class CaptureAcceptService {
         if (accept.undoneAt) return;
         const items = (accept.result as unknown as Made[]).slice(0, MAX_PROPOSALS);
         await this.evidence.removeLinks(principal, await this.ownLinks(tx, sessionId, acceptId, items), tx);
-        for (const item of [...items].reverse()) await this.takeBack(principal, tx, acceptId, item);
+        for (const item of [...items].reverse()) {
+          if (item.action === 'another') {
+            await tx.proposal.updateMany({
+              where: { id: item.proposalId, anotherOfProductId: item.productId },
+              data: { anotherOfProductId: null },
+            });
+          }
+          await this.items.takeBack(principal, item, { key: movementKey('cap-undo', item.proposalId, acceptId), via: 'capture' }, tx);
+        }
         await tx.captureAccept.update({ where: { id: acceptId }, data: { undoneAt: new Date() } });
-        const proposals = await tx.proposal.findMany({ where: { acceptId, status: 'accepted' }, select: { id: true, status: true } });
+        const proposals = await tx.proposal.findMany({
+          where: { acceptId, status: { in: ['accepted', 'rejected'] } },
+          select: { id: true, status: true, question: true },
+        });
         for (const proposal of proposals) {
+          const status = transition(proposal, 'undo');
           await tx.proposal.update({
             where: { id: proposal.id },
             data: {
-              status: transition(proposal, 'undo'),
+              // What was still being asked when it was closed is asked again.
+              status: proposal.question ? transition({ id: proposal.id, status }, 'ask') : status,
               acceptId: null,
               acceptedProductId: null,
               acceptedLotId: null,
@@ -266,7 +470,17 @@ export class CaptureAcceptService {
       }
     }
 
-    // Every photo of it, the main one first, then the photo of its label.
+    const targets: Target[] = [
+      ...(kind === 'stock' || createdProduct ? [{ productId }] : []),
+      ...assetIds.map((assetId) => ({ assetId })),
+      ...(movementId ? [{ movementId }] : []),
+    ];
+    const links = await this.linkPhotos(principal, tx, proposal, targets);
+    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct, ...links };
+  }
+
+  /** Every photo of it, the main one first, then the photo of its label, as proof of each target. */
+  private async linkPhotos(principal: Principal, tx: Tx, proposal: Proposal, targets: readonly Target[]) {
     const main = (photo: { photoId: string }) => Number(photo.photoId === proposal.photoId);
     const proofs: Array<{ evidenceId: string; region: Region | undefined }> = [...proposal.photos]
       .sort((a, b) => main(b) - main(a))
@@ -280,15 +494,12 @@ export class CaptureAcceptService {
     const linkIds: string[] = [];
     const usedLinkIds: string[] = [];
     for (const proof of proofs) {
-      const link = async (target: { productId: string } | { assetId: string } | { movementId: string }) => {
+      for (const target of targets) {
         const made = await this.evidence.linkOnce(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
         (made.created ? linkIds : usedLinkIds).push(made.link.id);
-      };
-      if (kind === 'stock' || createdProduct) await link({ productId });
-      for (const assetId of assetIds) await link({ assetId });
-      if (movementId) await link({ movementId });
+      }
     }
-    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct, linkIds, usedLinkIds };
+    return { linkIds, usedLinkIds };
   }
 
   /**
@@ -317,31 +528,5 @@ export class CaptureAcceptService {
       for (const id of theirs.flatMap((item) => item.linkIds ?? [])) made.add(id);
     }
     return linkIds.filter((id) => !relied.has(id) && made.has(id));
-  }
-
-  private async takeBack(principal: Principal, tx: Tx, acceptId: string, item: Made): Promise<void> {
-    if (item.movementId) {
-      try {
-        await this.movements.undo(principal, item.movementId, { key: movementKey('cap-undo', item.proposalId, acceptId), via: 'capture' }, tx);
-      } catch (error) {
-        // Someone undid this one from the history already: it is gone, which is what was asked.
-        const body = error instanceof HttpException ? (error.getResponse() as { code?: string }) : null;
-        if (body?.code !== 'ALREADY_UNDONE') throw error;
-      }
-    }
-    for (const assetId of item.assetIds) {
-      // Moved or disposed of since: that happened to a real thing, so it is not hidden.
-      if (await this.movements.hasStandingMovements(tx, assetId)) {
-        throw stockError('UNDO_NOT_POSSIBLE', { proposalId: item.proposalId }, 'Something changed since, so this cannot be undone.');
-      }
-      await this.assets.setArchived(principal, assetId, true, tx);
-    }
-    if (item.createdProduct) {
-      const others = (await this.assets.ofProduct(tx, item.productId)).some((asset) => !asset.archivedAt);
-      // Kept when something else has been added to it since.
-      if (!others && (await this.lots.stockLeft(tx, item.productId)).isZero()) {
-        await this.products.setArchived(principal, item.productId, true, {}, tx);
-      }
-    }
   }
 }

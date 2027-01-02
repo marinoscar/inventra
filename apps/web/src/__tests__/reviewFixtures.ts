@@ -13,7 +13,7 @@ export const batch = (id: string, over: Partial<ReviewBatch> = {}): ReviewBatch 
   photoCount: 12,
   cover: picture('e1'),
   title: 'Cordless drill',
-  counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0 },
+  counts: { total: 9, open: 9, ready: 9, questions: 0, accepted: 0, alreadyHere: 0 },
   progress: { donePhotos: 12, totalPhotos: 12, found: 9 },
   failed: null,
   waiting: false,
@@ -45,6 +45,9 @@ export function large(over: Partial<Capture> = {}): Capture {
   const questions = [questionOf('q1', 8, 'paint'), questionOf('q2', 9, 'screws')].map((each, i) => ({ ...each, photoId: `ph${8 + i}`, photos: [{ photoId: `ph${8 + i}`, box: null }] }));
   const done = (from: number, to: number) => photos.slice(from, to).map((each) => each.id);
   return capture({
+    // No place: the list as review-many draws it (one with a place is in AlreadyHere.test).
+    placeId: null,
+    place: null,
     photos,
     proposals: [...ready, ...questions],
     groups: [

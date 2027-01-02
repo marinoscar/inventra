@@ -174,9 +174,9 @@ export function OneThing({ r, one }: { r: ReviewState; one: Proposal }) {
           )}
           {expanded ? (
             <Box>
-              <ProposalEditor proposal={one} draft={draft} onChange={(next) => r.change(one, next)} places={r.places} errors={r.fieldErrors} without="basics" />
+              <ProposalEditor proposal={one} draft={draft} onChange={(next) => r.change(one, next)} places={r.places} errors={r.fieldErrors} without="basics" insideOf={r.place.placeId} />
               <Box sx={{ mt: 2 }}>
-                <PlaceOverride one={one} draft={draft} places={r.places} onChange={(next) => r.change(one, next)} />
+                <PlaceOverride one={one} draft={draft} places={r.places} onChange={(next) => r.change(one, next)} insideOf={r.place.placeId} />
               </Box>
               <Savers r={r} proposal={one} />
             </Box>

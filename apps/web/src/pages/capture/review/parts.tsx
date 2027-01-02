@@ -67,7 +67,7 @@ export function RejectButton({ r, proposal }: { r: ReviewState; proposal: Propos
 export function Fields({ r, proposal }: { r: ReviewState; proposal: Proposal }) {
   return (
     <>
-      <ProposalEditor proposal={proposal} draft={r.draftFor(proposal)} onChange={(draft) => r.change(proposal, draft)} places={r.places} errors={r.fieldErrors} />
+      <ProposalEditor proposal={proposal} draft={r.draftFor(proposal)} onChange={(draft) => r.change(proposal, draft)} places={r.places} errors={r.fieldErrors} insideOf={r.place.placeId} />
       <Savers r={r} proposal={proposal} />
     </>
   );
