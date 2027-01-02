@@ -10,7 +10,7 @@ const OWNER = 'pictures/Picture.tsx';
 // while it uploads, and beside a search by picture.
 const LOCAL_PREVIEWS: Record<string, string> = {
   'uploads/PhotoUploader.tsx': 'component="img" src={item.previewUrl}',
-  'pages/inventory/PhotoFind.tsx': 'component="img" src={uploaded.preview}',
+  'pages/search/PhotoFind.tsx': 'component="img" src={uploaded.preview}',
 };
 
 const sources = (readdirSync(root, { recursive: true }) as string[])

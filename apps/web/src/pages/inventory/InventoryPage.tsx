@@ -210,7 +210,7 @@ function Search({ value, onSearch }: { value: string; onSearch: (q: string) => v
       value={text}
       onChange={(event) => setText(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && text.trim()) navigate(`/inventory/search?${new URLSearchParams({ q: text.trim() })}`);
+        if (event.key === 'Enter' && text.trim()) navigate(`/search?${new URLSearchParams({ q: text.trim() })}`);
       }}
       helperText="Press Enter to search traits, codes and places too"
       fullWidth

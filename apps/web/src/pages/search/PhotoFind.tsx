@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Divider, IconButton, InputAdornment, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { isPlatformApiError, usePlatformHost } from '@marinoscar/platform-web/core';
 import { createStorageObjectsClient } from '@marinoscar/platform-web/storage/headless';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
@@ -11,6 +12,8 @@ import { preparePhoto } from '../../uploads/preparePhoto';
 import { uploadObject, type PutPart } from '../../uploads/uploadObject';
 import { createCapture } from '../capture/api';
 import { errorMessage } from '../properties/errors';
+import { amount, resultHref as href, softYellow, where } from './ResultRow';
+import { fieldSx } from './SearchField';
 import { aiNotice, notThisOne, searchByPhoto, type PhotoMatch, type PhotoResult } from './searchApi';
 
 const ACTION = { minHeight: 44 } as const;
@@ -18,8 +21,6 @@ const STEPS = ['Reading your photo', 'Searching your things', 'Looking again at 
 /** About how long each step takes: the API answers once, at the end. */
 const STEP_MS = 2_500;
 
-const href = (match: PhotoMatch) => (match.assetId ? `/inventory/assets/${match.assetId}` : `/inventory/products/${match.productId}`);
-const where = (match: PhotoMatch) => match.places.map((place) => place.path.join(', ')).join('; ') || 'No place yet';
 const key = (match: PhotoMatch) => `${match.productId}:${match.assetId ?? ''}`;
 
 interface Uploaded {
@@ -101,12 +102,31 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
 
   return (
     <Stack spacing={3}>
-      <Box component="form" onSubmit={submit} sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-        {uploaded?.preview && <Box component="img" src={uploaded.preview} alt="Your photo" sx={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 2 }} />}
-        <TextField label='Add words, such as "the small one"' value={text} onChange={(event) => setText(event.target.value)} fullWidth slotProps={{ htmlInput: { maxLength: 300 } }} />
-        <IconButton aria-label="Close picture search" onClick={onClose} sx={{ width: 44, height: 44 }}>
-          <CloseIcon />
-        </IconButton>
+      <Box component="form" role="search" onSubmit={submit}>
+        <TextField
+          placeholder='Add words, such as "the small one"'
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          fullWidth
+          sx={fieldSx}
+          slotProps={{
+            htmlInput: { maxLength: 300, 'aria-label': 'Add words, such as "the small one"', enterKeyHint: 'search' },
+            input: {
+              startAdornment: uploaded?.preview && (
+                <InputAdornment position="start">
+                  <Box component="img" src={uploaded.preview} alt="Your photo" sx={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 3 }} />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton aria-label="Close picture search" onClick={onClose} sx={{ width: 44, height: 44 }}>
+                    <CloseIcon />
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
       </Box>
       {error && (
         <Alert severity="error" action={<Button color="inherit" onClick={() => setAttempt((n) => n + 1)} sx={ACTION}>Retry</Button>}>
@@ -128,31 +148,44 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
           {aiNotice(result.meaning) && <Alert severity="info">{aiNotice(result.meaning)}</Alert>}
           {same.map((match) => (
             <Box key={key(match)} component="section" aria-label="Same one">
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
                 <Typography variant="h6" component="h2">
                   Looks like your photo
                 </Typography>
-                <Chip color="primary" label="Same one" />
+                <Chip label="Same one" sx={softYellow} />
               </Box>
-              <Paper variant="outlined" sx={{ p: 2 }}>
+              <Paper sx={{ p: 2, borderRadius: 4, bgcolor: 'action.hover', backgroundImage: 'none' }} elevation={0}>
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                  <Picture picture={match.picture} alt={match.name} use="list" categoryId={match.category} />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700 }}>{match.name}</Typography>
+                  <Picture picture={match.picture} alt={match.name} use="list" categoryId={match.category} sx={{ width: { xs: 96, sm: 112 } }} />
+                  <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography variant="h6" component="p">
+                      {match.name}
+                    </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {match.why}
                     </Typography>
-                    <Typography variant="body2">{where(match)}</Typography>
+                  </Box>
+                </Box>
+                <Divider sx={{ my: 2 }} />
+                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                  <Box sx={{ ...softYellow, display: 'grid', p: 1.25, borderRadius: 2 }}>
+                    <PlaceOutlinedIcon />
+                  </Box>
+                  <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography sx={{ fontWeight: 700 }}>{match.places[0]?.path.slice(1).join(', ') || where(match)}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {[match.places[0]?.path[0], match.places.length > 1 && `and ${match.places.length - 1} more`].filter(Boolean).join(', ')}
+                    </Typography>
                   </Box>
                   <Typography variant="h6" component="span">
-                    {match.totalQuantity}
+                    {amount(match)}
                   </Typography>
                 </Box>
-                <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                <Stack direction="row" useFlexGap spacing={1} sx={{ mt: 2, flexWrap: 'wrap' }}>
                   <Button component={RouterLink} to={href(match)} variant="contained" sx={ACTION}>
                     Open
                   </Button>
-                  <Button variant="outlined" onClick={() => reject(match)} sx={ACTION}>
+                  <Button variant="outlined" color="inherit" onClick={() => reject(match)} sx={ACTION}>
                     Not this one
                   </Button>
                 </Stack>
@@ -173,7 +206,7 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
                       {[where(match), match.why].filter(Boolean).join('. ')}
                     </Typography>
                   </Box>
-                  <Typography>{match.totalQuantity}</Typography>
+                  <Typography>{amount(match)}</Typography>
                   <IconButton aria-label={`Not this one: ${match.name}`} onClick={() => reject(match)} sx={{ width: 44, height: 44 }}>
                     <CloseIcon />
                   </IconButton>
@@ -182,14 +215,23 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
             </Box>
           )}
           {same.length === 0 && similar.length === 0 && result.meaning === 'used' && <Alert severity="info">Nothing here looks like it.</Alert>}
-          {viewer.hasPermission('capture:use') && (
+          {(viewer.hasPermission('capture:use') || viewer.hasPermission('inventory:write')) && (
             <Box>
               <Typography color="text.secondary" sx={{ mb: 1 }}>
                 Not here?
               </Typography>
-              <Button variant="outlined" startIcon={<AddIcon />} onClick={() => void add()} sx={ACTION}>
-                Add it from this photo
-              </Button>
+              <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+                {viewer.hasPermission('capture:use') && (
+                  <Button variant="outlined" color="inherit" startIcon={<AddIcon />} onClick={() => void add()} sx={ACTION}>
+                    Add it from this photo
+                  </Button>
+                )}
+                {same.length === 0 && similar.length === 0 && viewer.hasPermission('inventory:write') && (
+                  <Button component={RouterLink} to={words ? `/inventory/new?${new URLSearchParams({ name: words })}` : '/inventory/new'} color="inherit" sx={ACTION}>
+                    Add by hand
+                  </Button>
+                )}
+              </Stack>
             </Box>
           )}
         </>
