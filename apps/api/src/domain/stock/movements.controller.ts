@@ -9,11 +9,15 @@ import {
   ListMovementsQueryDto,
   MoveAllDto,
   MoveDto,
+  PutAwayDto,
+  PutAwayQueryDto,
+  UndoPutAwayDto,
   ReceiveDto,
   UseDto,
   idempotencyKeySchema,
 } from './movements.schemas';
 import { MovementsService, type CommandOptions } from './movements.service';
+import { PutAwayService } from './put-away.service';
 import { stockError } from './stock.errors';
 
 const HEADER = 'Idempotency-Key';
@@ -29,7 +33,30 @@ function command(key: string | undefined): CommandOptions {
 @ApiTags('Movements')
 @Controller('movements')
 export class MovementsController {
-  constructor(private readonly movements: MovementsService) {}
+  constructor(
+    private readonly movements: MovementsService,
+    private readonly waiting: PutAwayService,
+  ) {}
+
+  @Get('put-away')
+  @Auth({ permissions: ['inventory:read'] })
+  waitingList(@CurrentPrincipal() principal: Principal, @Query() query: PutAwayQueryDto) {
+    return this.waiting.list(principal, query);
+  }
+
+  @Post('put-away')
+  @Auth({ permissions: ['inventory:write'] })
+  @ApiHeader(KEY_HEADER)
+  putAway(@CurrentPrincipal() principal: Principal, @Headers('idempotency-key') key: string | undefined, @Body() body: PutAwayDto) {
+    return this.movements.putAway(principal, body, command(key));
+  }
+
+  @Post('put-away/undo')
+  @Auth({ permissions: ['inventory:write'] })
+  @ApiHeader(KEY_HEADER)
+  undoPutAway(@CurrentPrincipal() principal: Principal, @Headers('idempotency-key') key: string | undefined, @Body() body: UndoPutAwayDto) {
+    return this.movements.undoPutAway(principal, body, command(key));
+  }
 
   @Get()
   @Auth({ permissions: ['inventory:read'] })

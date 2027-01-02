@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AssetsService, type AssetView } from '../catalog/assets.service';
-import { catalogConflict } from '../catalog/catalog.errors';
+import { assetNotFound, catalogConflict } from '../catalog/catalog.errors';
 import { inHousehold, lockActiveProduct, lockProduct, nextStamp, toDate } from '../catalog/catalog.scope';
 import { FactsService, suggesting } from '../catalog/facts.service';
 import { given } from '../catalog/fields';
@@ -19,6 +19,8 @@ import type {
   DisposeInput,
   ListMovementsQuery,
   MoveAllInput,
+  PutAwayInput,
+  UndoPutAwayInput,
   MoveInput,
   MovementKind,
   MovementVia,
@@ -126,6 +128,7 @@ const RECEIVED_FIELDS = ['quantity', 'placeId', 'state', 'openedOn', 'expiresOn'
 const VIA_OF_CREDENTIAL: Record<string, MovementVia> = { device: 'cli', pat: 'cli', oauth: 'mcp' };
 
 const decimal = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
+const shortHash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 24);
 const ONE = decimal(1);
 const ZERO = decimal(0);
 
@@ -240,6 +243,81 @@ export class MovementsService {
       if (lines.length === 0) throw stockError('NOTHING_TO_MOVE');
       return { note, lines };
     });
+  }
+
+  /**
+   * Several things with no place, into one: one transaction, one movement each.
+   * One that is no longer waiting stops all of them, by name. The same key
+   * answers the same movements again.
+   */
+  async putAway(principal: Principal, { toPlaceId, items }: PutAwayInput, { key }: CommandOptions) {
+    const prefix = `put:${shortHash(key)}:`;
+    const request = shortHash(JSON.stringify([toPlaceId, items.map((item) => [item.lotId ?? item.assetId, item.quantity ?? null])]));
+    return inHousehold(
+      this.prisma,
+      principal,
+      async (tx, orgId) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:${prefix}`}, 0))`;
+        const first = await tx.inventoryMovement.findMany({
+          where: { idempotencyKey: { startsWith: prefix } },
+          select: { id: true, idempotencyKey: true },
+        });
+        if (first.length) {
+          if (!first[0]!.idempotencyKey.startsWith(`${prefix}${request}:`)) throw stockError('IDEMPOTENCY_KEY_REUSED');
+          const index = (row: { idempotencyKey: string }) => Number(row.idempotencyKey.split(':')[3]);
+          return { movementIds: first.sort((a, b) => index(a) - index(b)).map((row) => row.id) };
+        }
+        await this.places.lockUsable(tx, toPlaceId);
+        // Every lot at once and in id order, so two commands never wait on each other.
+        const lotIds = items.flatMap((item) => item.lotId ?? []);
+        await tx.$queryRaw`
+          SELECT id FROM stock_lots
+          WHERE id = ANY(${lotIds}::uuid[])
+             OR (place_id = ${toPlaceId}::uuid AND product_id IN (SELECT product_id FROM stock_lots WHERE id = ANY(${lotIds}::uuid[])))
+          ORDER BY id FOR UPDATE`;
+        const movementIds: string[] = [];
+        for (const [index, { lotId, assetId, quantity }] of items.entries()) {
+          await this.assertWaiting(tx, { lotId, assetId, quantity });
+          const done = await this.move(principal, { lotId, assetId, toPlaceId, quantity }, { key: `${prefix}${request}:${index}` }, tx);
+          movementIds.push(done.movement.id);
+        }
+        return { movementIds };
+      },
+      undefined,
+      LIMITS,
+    );
+  }
+
+  /** Takes back a whole put-away, last first, all of it or nothing. */
+  undoPutAway(principal: Principal, { movementIds }: UndoPutAwayInput, { key }: CommandOptions) {
+    return inHousehold(
+      this.prisma,
+      principal,
+      async (tx) => {
+        const undone: string[] = [];
+        for (const id of [...movementIds].reverse()) {
+          const done = await this.undo(principal, id.toLowerCase(), { key: `pu:${shortHash(key)}:${id.toLowerCase()}` }, tx);
+          undone.push(done.movement.id);
+        }
+        return { movementIds: undone };
+      },
+      undefined,
+      LIMITS,
+    );
+  }
+
+  /** Still there, with no place, and at least that much of it. */
+  private async assertWaiting(tx: Prisma.TransactionClient, { lotId, assetId, quantity }: PutAwayInput['items'][number]) {
+    const refuse = (name: string) => stockError('NOT_WAITING', { name, lotId, assetId }, `${name} was moved meanwhile. Nothing was put away.`);
+    if (assetId) {
+      const asset = await tx.asset.findUnique({ where: { id: assetId }, select: { name: true, placeId: true, product: { select: { name: true } } } });
+      if (!asset) throw assetNotFound();
+      if (asset.placeId) throw refuse(asset.name ?? asset.product.name);
+      return;
+    }
+    const lot = await tx.stockLot.findUnique({ where: { id: lotId! }, select: { placeId: true, quantity: true, product: { select: { name: true } } } });
+    if (!lot) throw lotNotFound();
+    if (lot.placeId || lot.quantity.lessThan(quantity ?? 0) || lot.quantity.isZero()) throw refuse(lot.product.name);
   }
 
   /** What was counted. Writes the difference, also when it is 0: someone looked. */

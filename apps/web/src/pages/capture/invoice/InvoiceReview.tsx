@@ -1,7 +1,7 @@
 // `/capture/:id` of a receipt or order: the purchase on top, then its lines.
 // Nothing is saved until "Add"; the server decides every rule.
 import { useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, CircularProgress, LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, CircularProgress, LinearProgress, Link, Paper, Stack, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
@@ -199,7 +199,9 @@ export function InvoiceReview({ r }: { r: ReviewState }) {
                 <Typography sx={{ fontWeight: 700 }}>{capture.place ? capture.place.path.join(', ') : 'No place yet'}</Typography>
                 {!capture.place && (
                   <Typography variant="body2" color="text.secondary">
-                    You can store them later.
+                    <Link component={RouterLink} to="/put-away" color="inherit">
+                      Put them away later
+                    </Link>
                   </Typography>
                 )}
               </Box>

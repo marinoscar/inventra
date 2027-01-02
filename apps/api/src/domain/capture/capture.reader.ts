@@ -77,7 +77,7 @@ export class CaptureReader {
           tx,
           rows.flatMap((row) => {
             const capture = { rows: row.proposals, looking: row.status === 'processing' };
-            return row.proposals.map((proposal) => ({ proposal, capturePlaceId: row.purpose === 'items' ? row.placeId : null, capture }));
+            return row.proposals.map((proposal) => ({ proposal, capturePlaceId: row.purpose === 'items' ? row.placeId : null, capture, ask: row.purpose === 'items' }));
           }),
           products,
         );

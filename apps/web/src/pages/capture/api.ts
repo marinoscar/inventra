@@ -91,6 +91,15 @@ export interface AlreadyHere {
 }
 
 /** What the person says about one that is already here. */
+export interface BoughtBefore {
+  waiting: number;
+  move: number;
+  add: number;
+  purchases: Array<{ purchaseId: string | null; seller: string | null; purchasedOn: string | null; quantity: number }>;
+}
+
+export type BoughtAction = 'bought_here' | 'bought_more';
+
 export type HereAction = 'keep_photos' | 'another' | 'set_count' | 'add_more' | 'leave';
 
 /** A line of a receipt or order: what was printed, its total, and how many was worked out. */
@@ -172,6 +181,8 @@ export interface Proposal {
   alreadyHere: AlreadyHere | null;
   /** How many of the same product are outside this place; 0 if none. */
   heldElsewhere: number;
+  /** Some of it has no place yet: asked before it is added. */
+  boughtBefore?: BoughtBefore | null;
   question: Question | null;
   /** What the web says about it; null: not looked up. */
   web?: WebFound | null;
@@ -224,7 +235,7 @@ export interface Capture {
   photos: CapturePhoto[];
   proposals: Proposal[];
   /** `action`: an answer to "already here"; null: an add. */
-  accepts: Array<{ id: string; action: HereAction | null; quantity: number | null; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
+  accepts: Array<{ id: string; action: HereAction | BoughtAction | null; quantity: number | null; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
   groups: CaptureGroup[];
   progress: CaptureProgress;
   /** Things seen beyond what one capture holds. */
@@ -338,6 +349,8 @@ export const setProposalWeb = (api: PlatformApiClient, id: string, body: { choic
  */
 export const decideAlreadyHere = (api: PlatformApiClient, id: string, input: { action: HereAction; quantity?: number }, key: string) =>
   api.post<Capture>(`/proposals/${encodeURIComponent(id)}/already-here`, input, { headers: { 'Idempotency-Key': key } }).then(shown);
+export const answerBought = (api: PlatformApiClient, id: string, input: { answer: 'here' | 'more'; quantity: number; purchaseId?: string | null }, key: string) =>
+  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/bought-before`, input, { headers: { 'Idempotency-Key': key } }).then(shown);
 export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`).then(shown);
 /** Which open items a photo shows. None and no `somethingElse` takes the photo out of the capture. */
 export const movePhoto = (api: PlatformApiClient, id: string, photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) =>

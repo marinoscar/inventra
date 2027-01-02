@@ -1,3 +1,5 @@
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import { countWaiting } from '../putaway/api';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Container, InputAdornment, MenuItem, Paper, Stack, TablePagination, TextField, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -26,6 +28,25 @@ const SEARCH_DEBOUNCE_MS = 300;
 /** Below this width of the table itself, "Last confirmed" folds under the row. */
 const ALL_COLUMNS_FROM_PX = 900;
 /** The address parameters that narrow the list; the same names the API takes. */
+/** "6 things to put away", and nothing when there are none. */
+function ToPutAway() {
+  const { api } = usePlatformHost();
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void countWaiting(api).then((found) => current && setTotal(found));
+    return () => {
+      current = false;
+    };
+  }, [api]);
+  if (!total) return null;
+  return (
+    <Button variant="outlined" color="inherit" startIcon={<PlaceOutlinedIcon />} component={RouterLink} to="/put-away" sx={{ minHeight: 44, alignSelf: 'flex-start' }}>
+      {total === 1 ? '1 thing to put away' : `${total} things to put away`}
+    </Button>
+  );
+}
+
 const FILTERS = ['q', 'kind', 'category', 'propertyId', 'placeId', 'noPlace', 'low', 'expiringWithinDays', 'seller', 'returnable', 'archived'] as const;
 
 /** List or Pictures, remembered on this device. */
@@ -537,6 +558,7 @@ export function InventoryPage() {
         ) : (
           <>
             <Search value={address.get('q') ?? ''} onSearch={search} />
+            <ToPutAway />
             <Box role="group" aria-label="Filters" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
               <FilterChip
                 label="Everything"
