@@ -99,9 +99,9 @@ describe('the answer schema', () => {
       attributes: [], extraDetails: [], quantity: 1, countIsCertain: true, looks: null, usedFor: null,
       alsoCalled: [], labelText: null, expiresOn: null, box: null, confidence: 0.9,
     };
-    const of = (length: number) => identifyResultSchema.safeParse({ objects: Array.from({ length }, () => one) }).success;
+    const of = (length: number) => identifyResultSchema.safeParse({ showsPlace: false, objects: Array.from({ length }, () => one) }).success;
     expect([of(MAX_OBJECTS), of(MAX_OBJECTS + 1)]).toEqual([true, false]);
-    expect(identifyResultSchema.safeParse({ objects: [{ ...one, photo: 1.5 }] }).success).toBe(false);
+    expect(identifyResultSchema.safeParse({ showsPlace: false, objects: [{ ...one, photo: 1.5 }] }).success).toBe(false);
   });
 });
 

@@ -80,6 +80,10 @@ jobs:
       - run: npm run prisma:validate --workspace=api
       - run: npm run typecheck --workspace=api
       - run: npm run build --workspace=api
+      # The identification evaluation (evals/capture) still works: its scoring,
+      # and a run over three pictures with the fake provider. No key, no cost.
+      - run: node --test evals/capture/*.test.mjs
+      - run: node scripts/eval-capture.mjs --provider fake --cases 001-hammer,077-dated-detergent,002-screwdriver --no-store
 
   api-tests:
     name: API unit tests, conformance

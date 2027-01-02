@@ -148,3 +148,11 @@ test('a fall of more than five points is marked, in the direction that is bad fo
   now.cases.pop();
   assert.equal(compareReports(now, before).sameCases, false);
 });
+
+test('whether the matcher knows an object again is scored only when the runner asked it', () => {
+  const cases = [{ id: 'a', objects: [{ names: ['hammer'], category: 'tools', count: 1, shouldAsk: false }] }];
+  const run = (object) => scoreRun(cases, [{ caseId: 'a', objects: [{ name: 'hammer', ...object }] }], { model: 'm', createdAt: 'now' });
+  assert.equal(run({ knownAs: ['hammer'] }).summary.knownAgain, 100);
+  assert.equal(run({ knownAs: [] }).summary.knownAgain, 0);
+  assert.equal(run({}).summary.knownAgain, null);
+});

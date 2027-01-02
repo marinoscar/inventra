@@ -28,6 +28,8 @@ const RULES = [
   // The web's registries test reads each API route's permission from its controller.
   { match: /^apps\/api\/src\/.*\.controller\.ts$/, areas: ['api', 'api_tests', 'web'] },
   { match: /^apps\/api\//, areas: ['api', 'api_tests'] },
+  // The identification evaluation runs the API's built code: job `api`.
+  { match: /^(evals\/|scripts\/eval-capture\.mjs$)/, areas: ['api'] },
   // The API's conformance suite scans the web's sources and manifest (no AI SDK in the browser).
   { match: /^apps\/web\/(src\/|package\.json$)/, areas: ['web', 'api_tests'] },
   { match: /^apps\/web\//, areas: ['web'] },

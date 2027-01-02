@@ -18,6 +18,7 @@ export const MEASURES = [
   { key: 'askedWhenShould', label: 'Asked when it should', higherIsBetter: true },
   { key: 'askedNeedlessly', label: 'Asked without need', higherIsBetter: false },
   { key: 'emptyRight', label: 'Empty pictures left empty', higherIsBetter: true },
+  { key: 'knownAgain', label: 'Known again by the matcher', higherIsBetter: true },
 ];
 
 const singular = (word) => {
@@ -176,6 +177,8 @@ export function scoreCase(testCase, outcome) {
       countWithinOne: counted ? countOff(want, got) <= 1 : null,
       shouldAsk: want.shouldAsk,
       asked: asksPerson(got),
+      // Whether the matcher offered the product this object is; only when the runner asked it.
+      known: got.knownAs ? got.knownAs.includes(want.names[0]) : null,
     });
   });
   const used = new Set(matched);
@@ -225,6 +228,7 @@ export function summarise(scored) {
     askedWhenShould: rate(found.filter((one) => one.shouldAsk === true), (one) => one.asked),
     askedNeedlessly: rate(found.filter((one) => one.shouldAsk === false), (one) => one.asked),
     emptyRight: rate(scored.filter((one) => one.expected === 0), (one) => !one.error && one.extra.length === 0),
+    knownAgain: rate(found.filter((one) => typeof one.known === 'boolean'), (one) => one.known),
     costUsd: sum(costs),
     costUsdPerPhoto: mean(costs),
     secondsPerPhoto: mean(scored.map((one) => one.seconds)),
