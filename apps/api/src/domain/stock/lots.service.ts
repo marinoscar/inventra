@@ -92,6 +92,15 @@ export class LotsService {
     return (await tx.stockLot.count({ where: { productId }, take: 1 })) > 0;
   }
 
+  /**
+   * What each of these products has in each place (null: no place), in one
+   * query. An emptied lot is there with 0: the product was kept as stock.
+   */
+  async byPlace(tx: Prisma.TransactionClient, productIds: readonly string[]) {
+    const groups = await tx.stockLot.groupBy({ by: ['productId', 'placeId'], where: { productId: { in: [...productIds] } }, _sum: { quantity: true } });
+    return groups.map(({ productId, placeId, _sum }) => ({ productId, placeId, quantity: _sum.quantity ?? new Prisma.Decimal(0) }));
+  }
+
   /** Lots that still hold something. An emptied lot is history, not a thing in a place. */
   async countByPlace(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await tx.stockLot.groupBy({ by: ['placeId'], where: { placeId: { in: [...placeIds] }, quantity: { gt: 0 } }, _count: { _all: true } });
