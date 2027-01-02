@@ -7,7 +7,7 @@ import { idempotencyKeySchema } from '../stock/movements.schemas';
 import { stockError } from '../stock/stock.errors';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureReader } from './capture.reader';
-import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
+import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, LabelPhotoDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
 import { CapturesService } from './captures.service';
 import { PlaceAcceptService } from './place-accept.service';
 
@@ -110,6 +110,14 @@ export class ProposalsController {
   @ApiOperation({ summary: 'Correct a value, or answer the question' })
   update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateProposalDto) {
     return this.captures.updateProposal(principal, uuid(id), body);
+  }
+
+  @Post(':id/label-photo')
+  @HttpCode(200)
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Read a photo of the label into this proposal' })
+  labelPhoto(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: LabelPhotoDto) {
+    return this.captures.readLabel(principal, uuid(id), body);
   }
 
   @Post(':id/reject')

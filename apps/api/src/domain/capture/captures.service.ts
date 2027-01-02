@@ -12,17 +12,21 @@ import { PlacesService } from '../places/places.service';
 import { captureError, captureNotFound, proposalNotFound, transition } from './capture.errors';
 import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
-import { lockSession, settleSession } from './capture.scope';
+import { CaptureRecovery } from './capture.recovery';
+import { LIMITS, lockSession, settleSession } from './capture.scope';
 import {
   EDITABLE_FIELDS,
   type CapturePurpose,
   type CreateCaptureInput,
+  type LabelPhotoInput,
   type Match,
   type Question,
   type UpdateCaptureInput,
   type UpdateProposalInput,
 } from './capture.schemas';
 import type { CaptureView } from './capture.view';
+import { followUpQuestion } from './identify.map';
+import { enqueueLabel } from './label.job';
 import { enqueueLook } from './place.job';
 import { isMatchQuestion } from './matcher';
 
@@ -41,6 +45,7 @@ export class CapturesService {
     private readonly evidence: EvidenceService,
     private readonly reader: CaptureReader,
     private readonly matching: CaptureMatching,
+    private readonly recovery: CaptureRecovery,
   ) {}
 
   async create(principal: Principal, { evidenceIds, placeId, purpose }: CreateCaptureInput): Promise<CaptureView> {
@@ -80,11 +85,13 @@ export class CapturesService {
   /** Where the things go before they are added, and what the photos are for. */
   async update(principal: Principal, sessionId: string, { placeId, purpose }: UpdateCaptureInput): Promise<CaptureView> {
     await inHousehold(this.prisma, principal, async (tx, orgId) => {
-      if (placeId) await this.places.lockUsable(tx, placeId);
+      // The capture first, then the place: the order accepting takes them in.
       await lockSession(tx, sessionId);
+      await this.recovery.failAbandonedCapture(tx, sessionId);
+      if (placeId) await this.places.lockUsable(tx, placeId);
       if (placeId !== undefined) await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
       if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose);
-    });
+    }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
   }
 
@@ -117,10 +124,11 @@ export class CapturesService {
     else await enqueueLook(this.jobs, tx, orgId, sessionId, purpose);
   }
 
-  /** Only a failed capture is looked at again. */
+  /** Only a failed capture, or one whose job is gone, is looked at again. */
   async retry(principal: Principal, sessionId: string): Promise<CaptureView> {
     await inHousehold(this.prisma, principal, async (tx, orgId) => {
       await lockSession(tx, sessionId);
+      await this.recovery.failAbandonedCapture(tx, sessionId);
       const { count } = await tx.captureSession.updateMany({
         where: { id: sessionId, status: 'failed' },
         data: { status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
@@ -181,6 +189,20 @@ export class CapturesService {
         }
       }
 
+      // A count given by a person is certain.
+      const countIsCertain = row.countIsCertain || values.quantity !== undefined;
+      const next =
+        answer && row.question
+          ? followUpQuestion(row.question as Question, {
+              name: values.name ?? row.name,
+              categoryId: categoryId ?? null,
+              quantity: values.quantity ?? row.quantity.toNumber(),
+              countIsCertain,
+              confidence: row.confidence ?? 1,
+              editedFields: [...edited],
+            })
+          : null;
+
       const { expiresOn, ...columns } = values;
       const after = await tx.proposal.update({
         where: { id: row.id },
@@ -188,8 +210,9 @@ export class CapturesService {
           ...columns,
           attributes,
           expiresOn: toDate(expiresOn),
-          status,
-          question: answer ? Prisma.DbNull : undefined,
+          status: next ? transition({ id: row.id, status }, 'ask') : status,
+          countIsCertain,
+          question: answer ? (next ?? Prisma.DbNull) : undefined,
           editedFields: [...edited],
         },
       });
@@ -200,7 +223,7 @@ export class CapturesService {
       }
       if (answer || MATCHED_FIELDS.some((field) => values[field] !== undefined)) await this.matching.run(tx, { id: row.id });
       return row.sessionId;
-    });
+    }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
   }
 
@@ -209,10 +232,37 @@ export class CapturesService {
       const row = await this.lockProposal(tx, proposalId);
       await tx.proposal.update({
         where: { id: row.id },
-        data: { status: transition(row, 'reject'), decidedByUserId: principal.userId, decidedAt: new Date() },
+        data: { status: transition(row, 'reject'), labelReading: null, decidedByUserId: principal.userId, decidedAt: new Date() },
       });
       await settleSession(tx, row.sessionId);
       return row.sessionId;
+    });
+    return this.reader.get(principal, sessionId);
+  }
+
+  /**
+   * A photo of the label of one proposal: kept on the capture and read by a job,
+   * which corrects what the person has not.
+   */
+  async readLabel(principal: Principal, proposalId: string, { evidenceId }: LabelPhotoInput): Promise<CaptureView> {
+    const file = (await this.evidence.describe(principal, [evidenceId])).get(evidenceId);
+    if (!file) throw captureNotFound();
+    if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId });
+    const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
+      const row = await this.lockProposal(tx, proposalId);
+      transition(row, 'edit');
+      const { sessionId } = row;
+      let photo = await tx.capturePhoto.findFirst({ where: { sessionId, evidenceId }, select: { id: true } });
+      if (!photo) {
+        const { _max } = await tx.capturePhoto.aggregate({ where: { sessionId }, _max: { position: true } });
+        photo = await tx.capturePhoto.create({
+          data: { orgId, sessionId, evidenceId, position: (_max.position ?? 0) + 1, isLabel: true },
+          select: { id: true },
+        });
+      }
+      await tx.proposal.update({ where: { id: row.id }, data: { labelPhotoId: photo.id, labelReading: 'reading' } });
+      await enqueueLabel(this.jobs, tx, { orgId, sessionId, proposalId: row.id, photoId: photo.id, userId: principal.userId });
+      return sessionId;
     });
     return this.reader.get(principal, sessionId);
   }

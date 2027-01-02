@@ -9,6 +9,7 @@ import { CaptureResults } from '../../src/domain/capture/capture.results';
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
+import { hold } from './hold';
 
 const w = world();
 
@@ -45,7 +46,7 @@ interface Accepted {
 }
 
 beforeAll(async () => {
-  identify = jest.spyOn(CaptureIdentifyHandler.prototype, 'process').mockResolvedValue();
+  identify = hold(CaptureIdentifyHandler);
   photo = await keep(w, w.home, await picture(800, 600));
   const home = await property(w);
   shelf = await place(w, home);
@@ -128,7 +129,7 @@ describe('a capture', () => {
         (each) => each.status !== 'processing',
       );
       expect(failed).toMatchObject({ status: 'failed', failureCode: 'AI_DISABLED' });
-      identify = jest.spyOn(CaptureIdentifyHandler.prototype, 'process').mockResolvedValue();
+      identify = hold(CaptureIdentifyHandler);
       const retried = await call(w, w.home, 'POST', `/captures/${capture.id}/retry`);
       expect(retried.statusCode).toBe(201);
       expect(data<Capture>(retried)).toMatchObject({ status: 'processing', failureCode: null });
@@ -136,7 +137,7 @@ describe('a capture', () => {
       expect([twice.statusCode, codeOf(twice)]).toEqual([409, 'CAPTURE_STATE']);
     } finally {
       identify.mockRestore();
-      identify = jest.spyOn(CaptureIdentifyHandler.prototype, 'process').mockResolvedValue();
+      identify = hold(CaptureIdentifyHandler);
     }
   });
 });

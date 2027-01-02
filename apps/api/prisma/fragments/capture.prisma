@@ -45,6 +45,8 @@ model CapturePhoto {
   sessionId  String   @map("session_id") @db.Uuid
   evidenceId String   @map("evidence_id") @db.Uuid
   position   Int
+  /// A close photo of one proposal's label: not looked at with the others.
+  isLabel    Boolean  @default(false) @map("is_label")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -96,6 +98,10 @@ model Proposal {
   productId         String?   @map("product_id") @db.Uuid
   /// `{ text, detail, options }`, while the status is `needs_answer`.
   question          Json?     @db.JsonB
+  /// The label photo (`capture_photos.id`), a plain id: deleting the photo leaves the proposal.
+  labelPhotoId      String?   @map("label_photo_id") @db.Uuid
+  /// `reading` while `capture.label` is queued or running, `failed`, or null.
+  labelReading      String?   @map("label_reading") @db.VarChar(10)
   /// The fields a person changed: stored as stated, the rest as inferred.
   editedFields      String[]  @default([]) @map("edited_fields")
   /// What accepting made.

@@ -20,12 +20,15 @@ export async function lockAcceptKey(tx: Prisma.TransactionClient, orgId: string,
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`capture:${orgId}:${key}`}, 0))`;
 }
 
-/** `done` once nothing waits for a person; a capture that found nothing stays `ready`. */
+/**
+ * `done` once nothing waits for a person; a capture that found nothing stays
+ * `ready`. Only for items: a place capture is done when the place is saved.
+ */
 export async function settleSession(tx: Prisma.TransactionClient, sessionId: string): Promise<void> {
   const groups = await tx.proposal.groupBy({ by: ['status'], where: { sessionId }, _count: { _all: true } });
   const open = groups.some((group) => group.status === 'ready' || group.status === 'needs_answer');
   await tx.captureSession.updateMany({
-    where: { id: sessionId, status: { in: ['ready', 'done'] } },
+    where: { id: sessionId, purpose: 'items', status: { in: ['ready', 'done'] } },
     data: { status: groups.length > 0 && !open ? 'done' : 'ready' },
   });
 }

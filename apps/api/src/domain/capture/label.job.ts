@@ -1,0 +1,175 @@
+import { Inject, Injectable, Logger, Optional, type OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Attributes } from '@app/shared';
+import { AI_PRICING, AiService, type AiPricing } from '@marinoscar/platform-api/ai';
+import { JobHandlerRegistry, type Job, type JobHandler, type JobsService } from '@marinoscar/platform-api/jobs';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
+import { toDate } from '../catalog/catalog.scope';
+import { EvidenceService } from '../evidence/evidence.service';
+import { askTwice, onAiJobError } from './capture.ai';
+import { transition } from './capture.errors';
+import { CAPTURE_LABEL_JOB } from './capture.job-types';
+import { CaptureMatching } from './capture.matching';
+import { newProposalSchema, type NewProposal, type Question } from './capture.schemas';
+import { LIMITS, lockSession } from './capture.scope';
+import { questionFor, toProposals } from './identify.map';
+import { IDENTIFY_INSTRUCTIONS, identifyInput } from './identify.prompt';
+import { IDENTIFY_SCHEMA_NAME, identifyResultSchema } from './identify.schema';
+import { mergeLabel } from './label.map';
+import { isMatchQuestion } from './matcher';
+import { OPEN_STATUSES } from './proposal-state';
+
+export { CAPTURE_LABEL_JOB };
+
+const payloadSchema = z.object({
+  orgId: z.uuid(),
+  sessionId: z.uuid(),
+  proposalId: z.uuid(),
+  photoId: z.uuid(),
+  /** Who sent the photo: the model is asked as them. */
+  userId: z.uuid(),
+});
+type Payload = z.infer<typeof payloadSchema>;
+
+const LABEL_INSTRUCTIONS = `${IDENTIFY_INSTRUCTIONS}
+
+This time the photo is a close photo of the label of one thing. Answer with exactly that one object.`;
+
+/** Queued in the transaction that marks the proposal `reading`. */
+export function enqueueLabel(jobs: JobsService, tx: Prisma.TransactionClient, payload: Payload) {
+  return jobs.enqueueWithin(tx, {
+    type: CAPTURE_LABEL_JOB,
+    reason: 'upload',
+    subjectType: 'proposal',
+    subjectId: payload.proposalId,
+    // A second photo gets its own job, whatever the first one is doing.
+    skipDedup: true,
+    payload,
+    orgId: payload.orgId,
+  });
+}
+
+/**
+ * Reads one label with AI and corrects that proposal. It ends with
+ * `labelReading` null, or `failed`; it changes no other proposal. Server only.
+ * Nothing read from the label is logged.
+ */
+@Injectable()
+export class CaptureLabelHandler implements JobHandler, OnModuleInit {
+  readonly type = CAPTURE_LABEL_JOB;
+  readonly label = 'Read a label from a photo';
+  readonly profile = { maxRuntimeMs: 5 * 60_000, maxAttempts: 3 };
+  private readonly logger = new Logger(CaptureLabelHandler.name);
+
+  constructor(
+    private readonly registry: JobHandlerRegistry,
+    private readonly prisma: PrismaService,
+    private readonly matching: CaptureMatching,
+    private readonly evidence: EvidenceService,
+    private readonly config: ConfigService,
+    /** Absent when the AI slice is not mounted. */
+    @Optional() private readonly ai?: AiService,
+    @Optional() @Inject(AI_PRICING) private readonly pricing?: AiPricing,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register(this);
+  }
+
+  async process(job: Job): Promise<void> {
+    const payload = payloadSchema.parse(job.payload);
+    const fail = () => this.apply(payload, null);
+    try {
+      await this.look(job, payload);
+    } catch (error) {
+      await onAiJobError({
+        job,
+        sessionId: payload.sessionId,
+        error,
+        fail,
+        config: this.config,
+        logger: this.logger,
+        maxAttempts: this.profile.maxAttempts,
+      });
+    }
+  }
+
+  private async look(job: Job, payload: Payload): Promise<void> {
+    const { orgId, proposalId, photoId, userId } = payload;
+    const photo = await this.prisma.runInOrg(orgId, async (tx) => {
+      // Decided, read already, or another photo was sent since: nothing to ask.
+      const waiting = await tx.proposal.count({ where: { id: proposalId, labelPhotoId: photoId, labelReading: 'reading' } });
+      return waiting ? tx.capturePhoto.findUnique({ where: { id: photoId }, select: { evidenceId: true } }) : null;
+    });
+    if (!photo) return;
+    const pictures = this.ai ? await this.evidence.forModel(orgId, [photo.evidenceId]) : [];
+    if (!this.ai || pictures.length === 0) return this.apply(payload, null);
+
+    const client = this.ai.forUser(userId, { orgId, jobId: job.id, feature: CAPTURE_IDENTIFY_FEATURE_ID });
+    const response = await askTwice(() =>
+      client.respondStructured({
+        schema: identifyResultSchema,
+        schemaName: IDENTIFY_SCHEMA_NAME,
+        instructions: LABEL_INSTRUCTIONS,
+        input: identifyInput(pictures.map(({ mimeType, bytes }) => ({ mimeType, base64: bytes.toString('base64') }))),
+      }),
+    );
+    const [read] = toProposals(response.parsed, [photoId]);
+    await this.apply(payload, read ? newProposalSchema.parse(read) : null);
+  }
+
+  /** Writes what was read, or `failed`, unless the proposal is no longer waiting for this photo. */
+  private async apply({ orgId, sessionId, proposalId, photoId }: Payload, read: NewProposal | null): Promise<void> {
+    await this.prisma.runInOrg(orgId, async (tx) => {
+      // The capture is gone: so is the proposal.
+      if (!(await tx.captureSession.count({ where: { id: sessionId } }))) return;
+      await lockSession(tx, sessionId);
+      const row = await tx.proposal.findUnique({ where: { id: proposalId } });
+      if (!row || row.labelPhotoId !== photoId || row.labelReading !== 'reading') return;
+      const open = (OPEN_STATUSES as readonly string[]).includes(row.status);
+      if (!open || !read) {
+        await tx.proposal.update({ where: { id: row.id }, data: { labelReading: open ? 'failed' : null } });
+        return;
+      }
+      const values = mergeLabel(
+        {
+          ...row,
+          attributes: row.attributes as Attributes,
+          extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
+          expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null,
+        },
+        read,
+      );
+      // What identification still doubts is asked again of the new values. A
+      // count question stays: a label does not say how many there are.
+      const asked = row.question as Question | null;
+      let question = asked;
+      let status = row.status;
+      if (asked && !isMatchQuestion(asked) && !asked.options.some((option) => option.values.quantity !== undefined)) {
+        question = questionFor({
+          name: values.name,
+          categoryId: values.categoryId,
+          quantity: row.quantity.toNumber(),
+          countIsCertain: row.countIsCertain,
+          confidence: row.editedFields.includes('name') ? 1 : (values.confidence ?? 1),
+        });
+        if (!question) status = transition(row, 'withdraw');
+      }
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: {
+          ...values,
+          expiresOn: toDate(values.expiresOn),
+          question: question ?? Prisma.DbNull,
+          status,
+          labelReading: null,
+        },
+      });
+      await this.matching.run(tx, { id: row.id });
+    }, LIMITS);
+  }
+}

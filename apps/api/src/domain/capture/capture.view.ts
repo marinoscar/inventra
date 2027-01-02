@@ -23,15 +23,33 @@ export type SessionRow = Prisma.CaptureSessionGetPayload<{ include: typeof SESSI
 /** What the view needs from the contexts below, already read. */
 export interface Lookups {
   places: ReadonlyMap<string, PlaceRef>;
-  products: ReadonlyMap<string, { id: string; name: string; held: number; archived: boolean }>;
+  products: ReadonlyMap<string, KnownProduct>;
   pictures: ReadonlyMap<string, { picture: Picture | null }>;
   /** Read only when a capture is of a place. */
   directory: Directory;
 }
 
-/** How a proposal is stored when accepted: its own choice, else the category's, else stock. */
-export function trackAsOf(proposal: { trackAs: string | null; categoryId: string | null }): 'stock' | 'asset' {
+/** A product a proposal may add to. */
+export interface KnownProduct {
+  id: string;
+  name: string;
+  /** Stock in its lots plus its assets in use. */
+  held: number;
+  archived: boolean;
+  /** How the household keeps it already; null: nothing says. */
+  trackedAs: 'stock' | 'asset' | null;
+}
+
+/**
+ * How a proposal is stored when accepted: its own choice, else as the known
+ * product is kept, else the category's, else stock.
+ */
+export function trackAsOf(
+  proposal: { trackAs: string | null; categoryId: string | null },
+  product?: KnownProduct | null,
+): 'stock' | 'asset' {
   if (proposal.trackAs) return proposal.trackAs as 'stock' | 'asset';
+  if (product?.trackedAs) return product.trackedAs;
   return CATEGORIES.find((category) => category.id === proposal.categoryId)?.trackedAs ?? 'stock';
 }
 
@@ -40,6 +58,7 @@ const person = (user: { id: string; displayName: string | null; providerDisplayN
 
 function proposalView(row: ProposalRow, { places, products }: Lookups) {
   const open = row.status === 'ready' || row.status === 'needs_answer';
+  const product = row.productId ? products.get(row.productId) : undefined;
   return {
     id: row.id,
     sessionId: row.sessionId,
@@ -60,14 +79,15 @@ function proposalView(row: ProposalRow, { places, products }: Lookups) {
     extraDetails: row.extraDetails as Array<{ label: string; value: string }>,
     quantity: row.quantity.toNumber(),
     countIsCertain: row.countIsCertain,
-    trackAs: trackAsOf(row),
+    trackAs: trackAsOf(row, product),
     placeId: row.placeId,
     place: (row.placeId && places.get(row.placeId)) || null,
     expiresOn: row.expiresOn?.toISOString().slice(0, 10) ?? null,
     confidence: row.confidence,
     match: row.match as Match | null,
     productId: row.productId,
-    product: (row.productId && products.get(row.productId)) || null,
+    product: product ? { id: product.id, name: product.name, held: product.held, archived: product.archived } : null,
+    labelReading: (open ? row.labelReading : null) as 'reading' | 'failed' | null,
     question: open ? (row.question as Question | null) : null,
     editedFields: row.editedFields,
     accepted:
@@ -103,10 +123,11 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     costUsd: row.costUsd?.toNumber() ?? null,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
-    photos: row.photos.map(({ id, evidenceId, position }) => ({
+    photos: row.photos.map(({ id, evidenceId, position, isLabel }) => ({
       id,
       evidenceId,
       position,
+      isLabel,
       picture: lookups.pictures.get(evidenceId)?.picture ?? null,
     })),
     proposals: row.proposals.map((proposal) => proposalView(proposal, lookups)),

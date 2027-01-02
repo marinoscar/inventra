@@ -155,3 +155,18 @@ describe('matching', () => {
     expect(thingKey({ name: 'Wood screws' })).not.toBe(thingKey({ name: 'Wall screws' }));
   });
 });
+
+describe('matching many things', () => {
+  it('compares 40 proposals with 1000 products in well under a transaction', () => {
+    const candidates = Array.from({ length: 1000 }, (_, index) => ({
+      id: `p${index}`,
+      name: `Invented steel shelf bracket ${index}`,
+      alsoCalled: ['wall support', 'angle bracket', 'shelf holder'],
+    }));
+    const started = performance.now();
+    for (let index = 0; index < 40; index += 1) {
+      matchThing({ name: `Invented brass picture hook ${index}`, alsoCalled: ['picture hanger', 'wall hook'] }, candidates);
+    }
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});

@@ -9,14 +9,14 @@ import { z } from 'zod';
 import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
 import { CAPTURE_READY_EVENT } from '../../platform/notifications/capture-ready.notification';
 import { EvidenceService } from '../evidence/evidence.service';
+import { CAPTURE_IDENTIFY_JOB } from './capture.job-types';
 import { askTwice, onAiJobError, usageOf } from './capture.ai';
 import { CaptureResults, type PendingCapture } from './capture.results';
 import { focusByPhoto, toProposals } from './identify.map';
 import { IDENTIFY_INSTRUCTIONS, identifyInput } from './identify.prompt';
 import { IDENTIFY_SCHEMA_NAME, identifyResultSchema, type IdentifyResult } from './identify.schema';
 
-/** The job type. Permanent once jobs of this type exist: never rename it. */
-export const CAPTURE_IDENTIFY_JOB = 'capture.identify';
+export { CAPTURE_IDENTIFY_JOB };
 
 /** A screen that asked for the capture this recently is still open: nobody is notified. */
 export const STILL_WATCHING_MS = 15_000;
@@ -30,6 +30,8 @@ export function enqueueIdentify(jobs: JobsService, tx: Prisma.TransactionClient,
     reason: 'upload',
     subjectType: 'capture_session',
     subjectId: sessionId,
+    // A retry must get its own job, even while the one that failed is still finishing.
+    skipDedup: true,
     payload: { sessionId, orgId },
     orgId,
   });
@@ -68,10 +70,10 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
 
   async process(job: Job): Promise<void> {
     const { sessionId, orgId } = payloadSchema.parse(job.payload);
-    // Already finished (a job that ran before): the model is not asked again.
-    const capture = await this.results.pending(orgId, sessionId);
-    if (!capture) return;
     try {
+      // Already finished (a job that ran before): the model is not asked again.
+      const capture = await this.results.pending(orgId, sessionId);
+      if (!capture) return;
       await this.identify(job, orgId, sessionId, capture);
     } catch (error) {
       const fail = (code: string) => this.results.fail(orgId, sessionId, code);

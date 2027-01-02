@@ -8,6 +8,7 @@ import { CaptureResults } from '../../src/domain/capture/capture.results';
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import { call, get, keep, made, picture, system, world, type Evidence } from '../evidence/harness';
 import { data } from '../places/households';
+import { hold } from './hold';
 
 const w = world();
 
@@ -29,7 +30,7 @@ interface Capture {
 }
 
 beforeAll(async () => {
-  identify = jest.spyOn(CaptureIdentifyHandler.prototype, 'process').mockResolvedValue();
+  identify = hold(CaptureIdentifyHandler);
   photo = await keep(w, w.home, await picture(800, 600));
   otherPhoto = await keep(w, w.other, await picture(800, 600));
 });

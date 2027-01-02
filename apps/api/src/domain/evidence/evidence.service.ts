@@ -330,8 +330,8 @@ export class EvidenceService {
   /**
    * For a job of another context that sends a photo to a model: the largest
    * small version (the right way up, no metadata), made from the original when
-   * the preview job has not run yet. A file that is gone or cannot be decoded
-   * (HEIC) is left out.
+   * the preview job has not run yet. HEIC is decoded too. A file that cannot be
+   * decoded is left out.
    */
   async forModel(orgId: string, ids: readonly string[]): Promise<Array<{ evidenceId: string; mimeType: string; bytes: Buffer }>> {
     const file = { storageKey: true, storageProvider: true, bucket: true, mimeType: true } as const;
