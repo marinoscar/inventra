@@ -52,6 +52,8 @@ Accepting is one transaction with an `Idempotency-Key`: `capture` creates produc
 
 Deleting a photo deletes the capture's rows for it, and what was read from it with them.
 
+The web screens are `/capture` (photos and where they go) and `/capture/:id` (review), in `apps/web/src/pages/capture/`. They hold no state of their own beyond a form being typed: the review polls while the capture is `processing`, and every correction, answer, accept and undo is a call. "Where it goes" is matched by name in the browser against the places it may list, so it works with AI off.
+
 ## Where AI stops
 
 | AI may | Only domain code may |
