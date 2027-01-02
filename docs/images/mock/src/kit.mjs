@@ -45,7 +45,7 @@ export const drawing = (name, x, y, s) => `<g transform="translate(${x} ${y}) sc
 const SHOTS = {
   drill: [400, 300, 'bench', 'drill', 95, 42, 1.85], finder: [300, 420, 'wall', 'finder', 70, 150, 1.35], bulb: [480, 270, 'shelf', 'bulb', 250, 96, 1.05],
   hammer: [420, 300, 'dark', 'hammer', 110, 50, 1.7], bits: [360, 360, 'white', 'bits', 48, 48, 2.2], gloves: [300, 400, 'bench', 'gloves', 45, 90, 1.75],
-  label: [420, 260, 'label'], receipt: [300, 560, 'receipt'],
+  bulbs: [480, 270, 'dark'], label: [420, 260, 'label'], receipt: [300, 560, 'receipt'],
 };
 const BACK = {
   bench: (w, h) => `<path d="M0 0h${w}v${h}H0z" fill="#5a5954"/><path d="M0 0h${w}L0 ${h * 0.5}z" fill="#6a6962"/><path d="M0 ${h * 0.78}h${w}v${h}H0z" fill="#c89a63"/><path d="M0 ${h * 0.93}h${w}v${h}H0z" fill="#9a7444"/>`,
@@ -59,7 +59,7 @@ const BACK = {
 // fit: 'cover' fills the frame, keeping \`at\` (the thing) in view; 'contain' shows all of it.
 export const shot = (name, { fit = 'cover', at = 'xMidYMid', style = '' } = {}) => {
   const [w, h, back, item, x, y, k] = SHOTS[name];
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" style="display:block;${style}" preserveAspectRatio="${at} ${fit === 'cover' ? 'slice' : 'meet'}">${BACK[back](w, h)}${item ? drawing(item, x, y, k) : ''}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" style="display:block;${style}" preserveAspectRatio="${at} ${fit === 'cover' ? 'slice' : 'meet'}">${BACK[back](w, h)}${item ? drawing(item, x, y, k) : ''}${name === 'bulbs' ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => drawing('bulb', 22 + (i % 4) * 108, i < 4 ? 6 : 112, 0.95)).join('') : ''}</svg>`;
 };
 export const frame = (inner, w, h, { r = 14, bg = '#292929', extra = '' } = {}) => `<div style="position:relative;width:${w};height:${h};border-radius:${r}px;overflow:hidden;background:${bg};flex:none;${extra}">${inner}<div style="position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)"></div></div>`;
 
@@ -78,6 +78,11 @@ export const invoice = `<div class="paper"><div class="row"><b style="font-size:
 <hr><div class="row"><span><em>1</em> Halden HD-18 drill, 18 V</span><b>129.00</b></div><div class="row"><span><em>2</em> Drill bit set, 21 pieces</span><b>24.50</b></div><div class="row"><span><em>3</em> Work gloves, large × 2</span><b>18.00</b></div>
 <hr><div class="row dim"><span>Shipping</span><span>6.00</span></div><div class="row dim"><span>Tax</span><span>12.00</span></div><div class="row"><b>Total USD</b><b>189.50</b></div>
 <hr><div class="dim">Returns accepted until <mark>January 30, 2027</mark>.</div></div>`;
+
+export const receipt = `<div class="paper"><div style="text-align:center"><b style="font-size:19px">Northgate Hardware</b><div class="dim"><mark>12/12/2026</mark> 10:42</div><div class="dim">Receipt <mark>NG-8830</mark></div></div>
+<hr><div class="row"><span><em>1</em> HLDN BIT <mark>21PC</mark></span><b>24.50</b></div><div class="row"><span><em>2</em> LED A19 E26 <mark>4PK</mark></span><b>18.00</b></div><div class="row dim"><span style="padding-left:26px"><mark>QTY 2</mark> @ 9.00</span></div><div class="row"><span><em>3</em> WRK GLV LTHR LG</span><b>21.00</b></div><div class="row dim"><span style="padding-left:26px"><mark>QTY 3</mark> @ 7.00</span></div>
+<hr><div class="row dim"><span>Tax</span><span>5.08</span></div><div class="row"><b>Total USD</b><b>68.58</b></div>
+<hr><div class="dim" style="text-align:center">Returns until <mark>01/30/2027</mark></div></div>`;
 
 export const button = (label, { ic, main, small, grow } = {}) => `<span class="btn${main ? ' main' : ''}${small ? ' small' : ''}"${grow ? ' style="flex:1"' : ''}>${ic ? icon(ic, 18) : ''}${label}</span>`;
 export const chip = (label, kind = '') => `<span class="chip ${kind}">${label}</span>`;

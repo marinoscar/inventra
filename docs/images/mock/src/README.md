@@ -33,6 +33,8 @@ It needs Playwright with Chromium on the machine. Names that start with `phone-`
 | `phone-find-photo`, `find` | Find by picture, and by a full sentence | Approved Jan 1, 2027 |
 | `inventory-pictures`, `picture-rules`, `phone-picture-view`, `phone-picture-main` | How photos of any shape are shown: browsing, the rules, the viewer, choosing the main picture | Approved Jan 1, 2027 |
 | `invoice-review` | Things and purchase from an invoice | Approved Jan 1, 2027 |
+| `receipt-review`, `phone-receipt-review`, `phone-receipt-item` | A shop receipt: no place yet, quantities worked out, details from the web | Waiting for approval |
+| `phone-put-away`, `phone-put-away-photo` | Put away what has no place yet, without counting it twice | Waiting for approval |
 | `item-story` | One thing: where it is, where it came from, details found | Approved Jan 1, 2027 |
 | `item-count` | Things you count: how many and where | Approved Jan 1, 2027 |
 | `connected-assistants` | Use Inventra from another assistant (MCP) | Approved Jan 1, 2027 |
