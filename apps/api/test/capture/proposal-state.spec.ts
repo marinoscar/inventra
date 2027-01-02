@@ -8,7 +8,8 @@ const ALLOWED: Record<ProposalAction, Partial<Record<ProposalStatus, ProposalSta
   withdraw: { needs_answer: 'ready' },
   accept: { ready: 'accepted' },
   reject: { ready: 'rejected', needs_answer: 'rejected' },
-  undo: { accepted: 'ready' },
+  keep: { ready: 'accepted', needs_answer: 'accepted' },
+  undo: { accepted: 'ready', rejected: 'ready' },
 };
 
 describe('proposal states', () => {

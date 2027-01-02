@@ -23,6 +23,14 @@ export async function lockAcceptKey(tx: Prisma.TransactionClient, orgId: string,
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`capture:${orgId}:${key}`}, 0))`;
 }
 
+/**
+ * One command at a time per household puts things into a place from a capture,
+ * so that the second sees what the first added and "already here" holds.
+ */
+export async function lockPlacing(tx: Prisma.TransactionClient, orgId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`capture-placing:${orgId}`}, 0))`;
+}
+
 /** What an items capture came to, and whether this change is what ended the looking. */
 export interface Settled {
   status: CaptureStatus;

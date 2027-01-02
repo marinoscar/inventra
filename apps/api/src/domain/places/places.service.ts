@@ -244,6 +244,19 @@ export class PlacesService implements OnModuleInit {
     return start ? branchIds(rows, start.id) : rows.map((row) => row.id);
   }
 
+  /**
+   * For each of these places, its own id and every id inside it, in one query.
+   * An id the household does not have has no entry.
+   */
+  async branches(tx: Prisma.TransactionClient, placeIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
+    const ids = [...new Set(placeIds.map(canonical))];
+    const rows = ids.length
+      ? await tx.place.findMany({ where: { property: { places: { some: { id: { in: ids } } } } }, select: { id: true, parentId: true } })
+      : [];
+    const known = new Set(rows.map((row) => row.id));
+    return new Map(ids.filter((id) => known.has(id)).map((id) => [id, new Set(branchIds(rows, id))]));
+  }
+
   /** Where each of these places is, by name, for another context's screens. */
   async locate(tx: Prisma.TransactionClient, placeIds: readonly string[]) {
     const properties = await tx.property.findMany({

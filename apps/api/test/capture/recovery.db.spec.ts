@@ -241,6 +241,14 @@ describe('a known product kept as assets', () => {
     await made(w, w.home, '/assets', { productId: drill.id, placeId: shelf });
     const capture = await ready([{ name: 'Driver', brand: 'Invented Co', model: 'DR-1', categoryId: 'supplies' }]);
     expect(capture.proposals[0]).toMatchObject({ trackAs: 'asset', product: { id: drill.id, held: 1 } });
+    // One is already on that shelf: a second one is added only when somebody says so.
+    const another = await w.app.inject({
+      method: 'POST',
+      url: `/api/proposals/${capture.proposals[0]!.id}/already-here`,
+      headers: { authorization: `Bearer ${w.home}`, 'idempotency-key': randomUUID() },
+      payload: { action: 'another' },
+    });
+    expect(another.statusCode).toBe(200);
     const done = await accept(capture.id, [capture.proposals[0]!.id]);
     expect(done.accept.items[0]).toMatchObject({ productId: drill.id, lotId: null, assetIds: [expect.any(String)] });
   });
