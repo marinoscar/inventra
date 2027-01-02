@@ -265,6 +265,18 @@ describe('the purpose', () => {
     expect(ids).not.toContain(empty.id);
     expect(open.items.every((each) => ['processing', 'ready', 'failed'].includes(each.status))).toBe(true);
   });
+
+  it('no longer lists a place capture once its photos are gone', async () => {
+    const capture = await ready([]);
+    await call(w, w.home, 'PATCH', `/captures/${capture.id}`, { purpose: 'place' });
+    const seen = { names: ['Shed'], kind: 'room' as const, description: null, extraDetails: [], insideOf: null, storageSpots: [] };
+    await w.app.get(CaptureResults, { strict: false }).place(org(), capture.id, seen);
+    const listed = async () => (await get<{ items: Capture[] }>(w, w.home, '/captures?status=open&pageSize=100')).items.map((each) => each.id);
+    expect(await listed()).toContain(capture.id);
+    // What deleting the photo does: the database takes the capture's rows for it.
+    await system(w).runAsSystem('migration-tooling', (tx) => tx.capturePhoto.deleteMany({ where: { sessionId: capture.id } }));
+    expect(await listed()).not.toContain(capture.id);
+  });
 });
 
 describe('a photo of the label', () => {
