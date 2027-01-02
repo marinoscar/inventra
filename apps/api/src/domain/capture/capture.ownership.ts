@@ -1,6 +1,7 @@
 import type { ModelOwnershipDef, UserOwnedModelDef } from '@marinoscar/platform-api/core';
 
-export const CAPTURE_MODEL_OWNERSHIP: readonly ModelOwnershipDef<'CaptureSession' | 'CaptureGroup' | 'CapturePhoto' | 'Proposal' | 'ProposalPhoto' | 'CaptureAccept' | 'MatchRejection' | 'ItemLookup'>[] = [
+export const CAPTURE_MODEL_OWNERSHIP: readonly ModelOwnershipDef<'CaptureSession' | 'CaptureGroup' | 'CapturePhoto' | 'Proposal' | 'ProposalPhoto' | 'CaptureAccept' | 'MatchRejection' | 'ItemLookup' | 'ItemCompletion'>[] = [
+  { model: 'ItemCompletion', kind: 'org', rationale: 'What a file added to an item of a household says.' },
   { model: 'ItemLookup', kind: 'org', rationale: 'What the web said about a product a household has or may add.' },
   { model: 'CaptureSession', kind: 'org', rationale: "One capture of one household's photos." },
   { model: 'CaptureGroup', kind: 'org', rationale: 'Photos of a capture that are looked at together.' },
@@ -11,7 +12,14 @@ export const CAPTURE_MODEL_OWNERSHIP: readonly ModelOwnershipDef<'CaptureSession
   { model: 'MatchRejection', kind: 'org', rationale: "What a household said is not one of its products." },
 ];
 
-export const CAPTURE_USER_OWNED_MODELS: readonly UserOwnedModelDef<'CaptureSession' | 'Proposal' | 'MatchRejection' | 'ItemLookup'>[] = [
+export const CAPTURE_USER_OWNED_MODELS: readonly UserOwnedModelDef<'CaptureSession' | 'Proposal' | 'MatchRejection' | 'ItemLookup' | 'ItemCompletion'>[] = [
+  {
+    model: 'ItemCompletion',
+    actorFields: ['userId'],
+    purge: 'detach',
+    export: 'include',
+    rationale: 'What a file added to an item says stays with the household; only the link to who added it is cleared.',
+  },
   {
     model: 'ItemLookup',
     actorFields: ['userId'],

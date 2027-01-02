@@ -25,6 +25,11 @@ it.each([
   else expect(counted.reason).toBeNull();
 });
 
+it.each(['MALLET 16OZ', 'WOOD GLUE 8OZ', 'HAMMER 2 LB'])('does not sell %s by weight', (text) => {
+  const counted = countOf(line(text, { name: text, counting: 'weight', unit: null }));
+  expect(counted).toMatchObject({ quantity: 1, unit: null, reason: null, question: null, detail: { label: 'Size' } });
+});
+
 it('keeps the weight as a detail', () => {
   expect(countOf(line('SCREWS 1LB', { counting: 'weight' })).detail).toEqual({ label: 'Weight', value: '1LB' });
 });

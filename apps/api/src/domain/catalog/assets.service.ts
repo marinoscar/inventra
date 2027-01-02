@@ -7,6 +7,7 @@ import type { CreateAssetInput, UpdateAssetInput } from './assets.schemas';
 import { assetNotFound, catalogConflict } from './catalog.errors';
 import { fromDate, inHousehold, lockActiveProduct, nextStamp, toDate } from './catalog.scope';
 import { FactsService, suggesting } from './facts.service';
+import type { FactSource } from './facts.rules';
 import { given, written } from './fields';
 import { HoldingsRegistry, type PlaceRef } from './holdings';
 
@@ -74,7 +75,7 @@ export class AssetsService {
     return inHousehold(this.prisma, principal, (tx) => this.find(tx, assetId));
   }
 
-  update(principal: Principal, assetId: string, input: UpdateAssetInput, outer?: Prisma.TransactionClient): Promise<AssetView> {
+  update(principal: Principal, assetId: string, input: UpdateAssetInput, outer?: Prisma.TransactionClient, source?: FactSource): Promise<AssetView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const before = await this.find(tx, assetId);
       const { updatedAt, acquiredOn, checked, ...columns } = input;
@@ -96,7 +97,7 @@ export class AssetsService {
         { orgId, userId: principal.userId },
         { assetId: before.id },
         written(before, after, fields, checked),
-        checked ? 'observed' : 'stated',
+        source ?? (checked ? 'observed' : 'stated'),
       );
       return after;
     }, outer);

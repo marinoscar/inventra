@@ -9,6 +9,7 @@ import { catalogConflict, productNotFound } from './catalog.errors';
 import { productAttributes, readAttributes } from './categories';
 import { inHousehold, lockProduct, nextStamp } from './catalog.scope';
 import { FactsService, suggesting, type FactWrite } from './facts.service';
+import type { FactSource } from './facts.rules';
 import { given, written } from './fields';
 import { HoldingsRegistry } from './holdings';
 import type { CreateProductInput, ListProductsQueryDto, UpdateProductInput } from './products.schemas';
@@ -205,6 +206,17 @@ export class ProductsService {
    * each came from. One that was stated, read or observed is never replaced.
    */
   addFromWeb(principal: Principal, productId: string, choose: (known: ProductFacts) => WebWrite, outer?: Prisma.TransactionClient): Promise<ProductView> {
+    return this.fill(principal, productId, choose, undefined, outer);
+  }
+
+  /** Values a person accepted from somewhere else, each with its own source (from a file: `read` or `inferred`). */
+  fill(
+    principal: Principal,
+    productId: string,
+    choose: (known: ProductFacts) => WebWrite,
+    sources: ReadonlyMap<string, FactSource> | undefined,
+    outer?: Prisma.TransactionClient,
+  ): Promise<ProductView> {
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       await lockProduct(tx, productId, 'update');
       const before = await this.find(tx, productId);
@@ -223,8 +235,9 @@ export class ProductsService {
       const was = factValues(before);
       const is = factValues(after);
       const by = { orgId, userId: principal.userId };
-      await this.facts.record(tx, by, { productId: before.id }, written(was, is, [...urls.keys()].filter((field) => !field.startsWith('extra:'))), 'inferred');
-      await this.facts.link(tx, by, before.id, urls);
+      const writes = written(was, is, [...urls.keys()].filter((field) => !field.startsWith('extra:')));
+      await this.facts.record(tx, by, { productId: before.id }, sources ? writes.map((write) => ({ ...write, source: sources.get(write.field) })) : writes, 'inferred');
+      if (!sources) await this.facts.link(tx, by, before.id, urls);
       return after;
     }, outer);
   }

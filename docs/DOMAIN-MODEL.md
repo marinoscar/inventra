@@ -64,3 +64,7 @@ Screens name them "Suggested", "You said so", "Read from a document" and "Checke
 ## Sharing into the app
 
 On Android the installed app is in the share menu for pictures and PDFs (the manifest's `share_target`, taken by the service worker, so it needs the notifications slice). On an iPhone a web app cannot be: choose the file or photo in Inventra.
+
+## Files added later
+
+A photo or document added to an item is kept with it at once. Its **details** are read by a job and only offered: a value for an empty field, and a question where the file says something else. A guess never questions what was stated, read or seen. **Still missing** is worked out in code from the category; **Complete my items** lists those with the most missing.

@@ -20,6 +20,8 @@ const QTY = [/\b(?:QTY|QUANTITY)\s*[:.]?\s*(\d+)\b/i, /\b(\d+)\s*@\s*\$?\d/, /(?
 const PACK = /\b(\d+)\s*-?\s*(?:PK|PACK|CT|COUNT)\b/i;
 const PIECES = /\b(\d+)\s*-?\s*(?:PC|PCS|PIECES?)\b/i;
 const WEIGHT = /\b(\d+(?:\.\d+)?)\s*(LBS?|OZ|KG|GAL|ML)\b/i;
+/** What is bought by weight or volume. Any other size or weight in a name is part of what the thing is. */
+const LOOSE = /\b(SCREWS?|NAILS?|BOLTS?|NUTS|WASHERS?|STAPLES?|BRADS?|TACKS?|RIVETS?|ANCHORS?|SEED|SAND|GRAVEL|SOIL|MULCH|GROUT|MORTAR|CEMENT)\b/i;
 const PAIRS = /\b(\d+)\s*-?\s*(?:PR|PAIRS?)\b/i;
 const SET = /\b(SET|KIT|BITS?)\b/i;
 const WORN = /\b(GLV|GLOVES?|SOCKS?|BOOTS?|SHOES?|PAIRS?)\b/i;
@@ -51,12 +53,18 @@ export function countOf(line: Pick<InvoiceLine, 'textOnDocument' | 'name' | 'qua
   if (pieces && (SET.test(text) || line.counting === 'set')) {
     return plain(bought, 'sets', `${PIECES.exec(text)![0]} is what is in the set, not how many you bought.`);
   }
-  const weight = WEIGHT.exec(text)?.[0] ?? (line.counting === 'weight' ? line.packSize : null);
+  const size = WEIGHT.exec(text)?.[0] ?? line.packSize ?? null;
+  const loose = LOOSE.test(text) || LOOSE.test(line.name);
+  const weight = loose ? (WEIGHT.exec(text)?.[0] ?? (line.counting === 'weight' ? line.packSize : null)) : null;
   if (weight && !pack && !pieces) {
     return plain(bought, 'boxes', `Sold by weight: ${weight} is a detail.`, { label: 'Weight', value: weight });
   }
   if (pairs || WORN.test(text) || line.counting === 'pair') return plain(bought * (inside ?? 1), 'pairs');
-  if (!inside || inside === 1) return plain(bought, line.unit);
+  if (!inside || inside === 1) {
+    // "MALLET 16OZ" is one mallet: the size is a detail, and "boxes" is not what is counted.
+    const sized = !loose && size && WEIGHT.test(size) ? { label: 'Size', value: size } : null;
+    return plain(bought, line.counting === 'weight' ? null : line.unit, null, sized);
+  }
   // A printed PK or CT beside "set" with no set or kit in the words can be read both ways.
   if (line.counting === 'set' && (!pack || SET.test(text))) return plain(bought, 'sets', `${inside} is what is in the set, not how many you bought.`);
 
