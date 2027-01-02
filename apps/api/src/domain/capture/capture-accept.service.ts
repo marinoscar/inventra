@@ -17,6 +17,7 @@ import { acceptNotFound, captureError, proposalNotFound, transition } from './ca
 import { CaptureMatching } from './capture.matching';
 import { CaptureProducts } from './capture.products';
 import { CaptureReader } from './capture.reader';
+import { CaptureRecovery } from './capture.recovery';
 import { LIMITS, lockAcceptKey, lockSession, settleSession } from './capture.scope';
 import { MAX_PROPOSALS, type AcceptInput, type AcceptedItem } from './capture.schemas';
 import { trackAsOf } from './capture.view';
@@ -26,9 +27,13 @@ const INCLUDE = {
 } satisfies Prisma.ProposalInclude;
 type Proposal = Prisma.ProposalGetPayload<{ include: typeof INCLUDE }>;
 type Region = { x: number; y: number; w: number; h: number };
-/** What an accept stores: also the evidence links it made, which undo takes back. */
-type Made = AcceptedItem & { linkIds?: string[] };
-const answered = (items: Made[]): AcceptedItem[] => items.map(({ linkIds: _linkIds, ...item }) => item);
+/**
+ * What an accept stores: also the evidence links it made, and those it found
+ * already there, so that undo takes back only what no standing accept relies on.
+ */
+type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[] };
+const answered = (items: Made[]): AcceptedItem[] => items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, ...item }) => item);
+const linksOf = (items: Made[]) => items.flatMap((item) => [...(item.linkIds ?? []), ...(item.usedLinkIds ?? [])]);
 type Tx = Prisma.TransactionClient;
 
 /** The product's fields a proposal fills, under the names facts use. */
@@ -65,6 +70,7 @@ export class CaptureAcceptService {
     private readonly reader: CaptureReader,
     private readonly matching: CaptureMatching,
     private readonly known: CaptureProducts,
+    private readonly recovery: CaptureRecovery,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptInput, key: string) {
@@ -88,7 +94,13 @@ export class CaptureAcceptService {
           orderBy: { position: 'asc' },
         });
         if (found.length !== input.proposalIds.length) throw proposalNotFound();
-        for (const proposal of found) transition(proposal, 'accept');
+        for (const proposal of found) {
+          transition(proposal, 'accept');
+          // Its values are about to change with its photos; a reading nothing will finish is not waited for.
+          if (proposal.photoReading === 'reading' && !(await this.recovery.failAbandonedPhotoReading(tx, proposal.id))) {
+            throw captureError('PHOTOS_BEING_READ', { proposalId: proposal.id });
+          }
+        }
 
         const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
         if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
@@ -153,6 +165,7 @@ export class CaptureAcceptService {
         if (!Array.isArray(accept.result)) throw captureError('CAPTURE_STATE');
         if (accept.undoneAt) return;
         const items = (accept.result as unknown as Made[]).slice(0, MAX_PROPOSALS);
+        await this.evidence.removeLinks(principal, await this.ownLinks(tx, acceptId, items), tx);
         for (const item of [...items].reverse()) await this.takeBack(principal, tx, acceptId, item);
         await tx.captureAccept.update({ where: { id: acceptId }, data: { undoneAt: new Date() } });
         const proposals = await tx.proposal.findMany({ where: { acceptId, status: 'accepted' }, select: { id: true, status: true } });
@@ -250,20 +263,43 @@ export class CaptureAcceptService {
       proofs.push({ evidenceId: label.evidenceId, region: undefined });
     }
     const linkIds: string[] = [];
+    const usedLinkIds: string[] = [];
     for (const proof of proofs) {
       const link = async (target: { productId: string } | { assetId: string } | { movementId: string }) => {
         const made = await this.evidence.linkOnce(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
-        if (made.created) linkIds.push(made.link.id);
+        (made.created ? linkIds : usedLinkIds).push(made.link.id);
       };
       if (kind === 'stock' || createdProduct) await link({ productId });
       for (const assetId of assetIds) await link({ assetId });
       if (movementId) await link({ movementId });
     }
-    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct, linkIds };
+    return { proposalId: proposal.id, productId, lotId, assetIds, movementId, createdProduct, linkIds, usedLinkIds };
+  }
+
+  /**
+   * The links this undo removes: those an accept made (this one, or an earlier
+   * one already undone) that no other standing accept relies on. A link a person
+   * added by hand is no accept's, and stays.
+   */
+  private async ownLinks(tx: Tx, acceptId: string, items: Made[]): Promise<string[]> {
+    const own: string[] = [];
+    for (const linkId of new Set(linksOf(items))) {
+      // Read through the same household as everything here (row-level security).
+      const others = await tx.captureAccept.findMany({
+        where: {
+          id: { not: acceptId },
+          OR: [{ result: { array_contains: [{ linkIds: [linkId] }] } }, { result: { array_contains: [{ usedLinkIds: [linkId] }] } }],
+        },
+        select: { result: true, undoneAt: true },
+      });
+      if (others.some((other) => other.undoneAt === null)) continue;
+      const made = (list: Made[]) => list.some((item) => item.linkIds?.includes(linkId));
+      if (made(items) || others.some((other) => made(other.result as unknown as Made[]))) own.push(linkId);
+    }
+    return own;
   }
 
   private async takeBack(principal: Principal, tx: Tx, acceptId: string, item: Made): Promise<void> {
-    await this.evidence.removeLinks(principal, item.linkIds ?? [], tx);
     if (item.movementId) {
       try {
         await this.movements.undo(principal, item.movementId, { key: movementKey('cap-undo', item.proposalId, acceptId), via: 'capture' }, tx);

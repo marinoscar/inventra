@@ -17,6 +17,7 @@ import { newProposalSchema, type NewProposal } from '../../src/domain/capture/ca
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import { focusByPhoto, toProposals } from '../../src/domain/capture/identify.map';
 import { IDENTIFY_INSTRUCTIONS } from '../../src/domain/capture/identify.prompt';
+import { mergeLabel, mergeReread, type RereadTarget } from '../../src/domain/capture/label.map';
 import { identifyResultSchema, MAX_OBJECTS, type IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CAPTURE_IDENTIFY_FEATURE } from '../../src/platform/ai/capture-identify.feature';
 
@@ -397,5 +398,37 @@ describe('several photos', () => {
     // Both in the same photo are two things; a number that points nowhere is ignored.
     expect(toProposals({ objects: [hammer(1), hammer(1, { maybeSameAs: 1 })] }, ids)).toHaveLength(2);
     expect(toProposals({ objects: [hammer(1), hammer(2, { maybeSameAs: 5 })] }, ids)).toHaveLength(2);
+  });
+});
+
+describe('reading an item again', () => {
+  const typed: RereadTarget = {
+    name: 'Invented bulb',
+    brand: null,
+    model: null,
+    categoryId: 'lighting',
+    attributes: { power: 9 },
+    extraDetails: [],
+    labelText: null,
+    expiresOn: null,
+    confidence: 0.9,
+    description: null,
+    looks: null,
+    usedFor: null,
+    alsoCalled: [],
+    quantity: 1,
+    countIsCertain: true,
+    editedFields: ['attributes.power'],
+  };
+  const other = newProposalSchema.parse({ name: 'Invented drill', categoryId: 'tools' });
+
+  it('keeps the category a typed attribute belongs to, so the attribute is kept', () => {
+    for (const merge of [mergeReread, mergeLabel]) {
+      expect(merge(typed, other)).toMatchObject({ categoryId: 'lighting', attributes: { power: 9 } });
+    }
+  });
+
+  it('takes the category read when nothing of it was typed', () => {
+    expect(mergeReread({ ...typed, editedFields: [] }, other)).toMatchObject({ categoryId: 'tools' });
   });
 });

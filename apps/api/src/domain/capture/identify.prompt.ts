@@ -73,3 +73,10 @@ export function identifyInput(photos: ReadonlyArray<{ mimeType: string; base64: 
     },
   ];
 }
+
+/** The same message with the name the thing has so far ahead of the photos. It is data, so it is not in the instructions. */
+export const calledInput = (input: ReturnType<typeof identifyInput>, name: string) =>
+  input.map((message) => ({
+    ...message,
+    content: [{ type: 'text' as const, text: `The thing is called ${JSON.stringify(name)}.` }, ...message.content],
+  }));
