@@ -112,54 +112,50 @@ jobs:
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # A share of the test files each. When the suite outgrows two machines, add a number here.
+    # A share of the test files each. When the suite outgrows three machines, add a number here.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
-      # In the background, so the image downloads while the dependencies are
-      # restored (a service container blocks the job). In memory: nothing outlives the job.
-      - name: Start PostgreSQL
-        run: |
-          nohup docker run --detach --name postgres --publish 5432:5432 --tmpfs /var/lib/postgresql/data \
-            --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD --env POSTGRES_DB \
-            postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
-            > "$RUNNER_TEMP/postgres.log" 2>&1 &
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/postgres-start
       - uses: ./.github/actions/setup
         with:
           workspace: api
           deps-key: ${{ needs.changes.outputs.deps_key }}
       - run: npm run prisma:generate --workspace=api
-      - name: Create the ordinary application role
-        env:
-          PGPASSWORD: postgres
-        run: |
-          for _ in $(seq 120); do
-            if psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -c 'SELECT 1' > /dev/null 2>&1; then ready=1; break; fi
-            sleep 0.5
-          done
-          if [ -z "${ready:-}" ]; then cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; fi
-          psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
-          CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
-          ALTER DATABASE "$POSTGRES_DB" OWNER TO app;
-          ALTER SCHEMA public OWNER TO app;
-          SQL
+      - uses: ./.github/actions/postgres-role
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
       # In parallel, each worker on its own copy of the database.
       - run: npm run test:db --workspace=api -- --maxWorkers=100% --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The evaluations that need no AI key: the built API against a migrated, seeded database.
+  evals:
+    name: Search and ask evaluations
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/postgres-start
+      - uses: ./.github/actions/setup
+        with:
+          workspace: api
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      - run: npm run prisma:generate --workspace=api
+      - uses: ./.github/actions/postgres-role
+      - run: npm run prisma:migrate --workspace=api
+      - run: npm run prisma:seed --workspace=api
+      - run: npm run build --workspace=api
       # The word and fact searches of the search evaluation, with no AI: the right
       # item in the first three at least 95% of the time. The held third stays out.
-      - if: matrix.shard == 1
-        run: |
-          npm run build --workspace=api
-          node scripts/eval-search.mjs --provider none --split tune --kinds name,facts,absent --require 95 --no-store
+      - run: node scripts/eval-search.mjs --provider none --split tune --kinds name,facts,absent --require 95 --no-store
       # Three questions of the ask evaluation with the fake provider: the script,
-      # the loop and the tools. No key, no cost. Uses the build of the step above.
-      - if: matrix.shard == 1
-        run: node scripts/eval-ask.mjs --provider fake --cases where-1,not-owned-1,change-1 --require 100 --no-store
+      # the loop and the tools. No key, no cost.
+      - run: node scripts/eval-ask.mjs --provider fake --cases where-1,not-owned-1,change-1 --require 100 --no-store
 
   web:
     name: Web ${{ matrix.shard == 1 && 'typecheck, build, tests' || 'tests' }} (${{ matrix.shard }}/2)
@@ -214,43 +210,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Start PostgreSQL and S3
-        run: |
-          nohup docker run --detach --name postgres --publish 5432:5432 --tmpfs /var/lib/postgresql/data \
-            --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD --env POSTGRES_DB \
-            postgres:16-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
-            > "$RUNNER_TEMP/postgres.log" 2>&1 &
-          nohup docker run --detach --name s3 --publish 4566:5000 motoserver/moto:5.2.7 \
-            > "$RUNNER_TEMP/s3.log" 2>&1 &
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/postgres-start
+      - name: Start S3
+        run: nohup docker run --detach --name s3 --publish 4566:5000 motoserver/moto:5.2.7 > "$RUNNER_TEMP/s3.log" 2>&1 &
+      - uses: ./.github/actions/setup
         with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            tests/e2e/package-lock.json
-      # Two workspaces and the browser tool, so not the one-workspace setup action.
-      - run: npm ci --no-audit --no-fund
-      - run: npm ci --no-audit --no-fund
+          workspace: all
+          deps-key: ${{ needs.changes.outputs.deps_key }}
+      # The browser tool has its own lockfile, which also fixes the browser's version.
+      - id: browser
+        uses: actions/cache@v5
+        with:
+          path: |
+            tests/e2e/node_modules
+            ~/.cache/ms-playwright
+          key: e2e-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('tests/e2e/package-lock.json') }}
+      - if: steps.browser.outputs.cache-hit != 'true'
         working-directory: tests/e2e
-      - run: npx playwright install --with-deps chromium
-        working-directory: tests/e2e
+        # The runner's image has the libraries Chromium needs, so no `--with-deps`.
+        run: npm ci --no-audit --no-fund && npx playwright install chromium
       - run: npm run prisma:generate --workspace=api
       - run: npm run build --workspace=api
       - run: npm run build --workspace=web
-      - name: Create the ordinary application role
-        env:
-          PGPASSWORD: postgres
-        run: |
-          for _ in $(seq 120); do
-            if psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -c 'SELECT 1' > /dev/null 2>&1; then ready=1; break; fi
-            sleep 0.5
-          done
-          if [ -z "${ready:-}" ]; then cat "$RUNNER_TEMP/postgres.log"; docker logs postgres; exit 1; fi
-          psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
-          CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
-          SQL
+      - uses: ./.github/actions/postgres-role
       - name: End-to-end test
         env:
           E2E_S3_ENDPOINT: http://127.0.0.1:4566
