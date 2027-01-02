@@ -20,6 +20,8 @@ export const fieldSx = {
   '& .MuiOutlinedInput-root': { borderRadius: 5, minHeight: { xs: 60, md: 64 }, pr: 1, bgcolor: 'action.hover' },
   '& .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
   '& input::-webkit-search-cancel-button': { display: 'none' },
+  // The mock's placeholders stay whole at 360 px.
+  '& input::placeholder': { fontSize: { xs: '0.8125rem', sm: '1rem' } },
 } as const;
 
 const square = { width: 48, height: 48, borderRadius: 3 } as const;

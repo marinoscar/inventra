@@ -108,6 +108,14 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
           value={text}
           onChange={(event) => setText(event.target.value)}
           fullWidth
+          // A textarea, so that the mock's longer placeholder wraps at 360 px instead of being cut.
+          multiline
+          maxRows={3}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            setWords(text.trim());
+          }}
           sx={fieldSx}
           slotProps={{
             htmlInput: { maxLength: 300, 'aria-label': 'Add words, such as "the small one"', enterKeyHint: 'search' },

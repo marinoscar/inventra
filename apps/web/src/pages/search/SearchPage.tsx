@@ -25,9 +25,13 @@ const FRAMED = { p: { xs: 0, md: 3 }, borderRadius: 3, borderWidth: { xs: 0, md:
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** The words a fact was read from; a month keeps its capital. */
+const said = ({ kind, text }: SearchList['understood'][number]) =>
+  kind === 'date' ? text.toLowerCase().replace(/\bin (\w)/, (_, first: string) => `in ${first.toUpperCase()}`) : text;
+
 /** "These fit your words, but were not bought in December." */
 function misses(understood: SearchList['understood']): string {
-  const not = understood.map(({ kind, text }) => (kind === 'date' ? `were not ${text}` : kind === 'quantity' ? `do not have ${text}` : `are not ${text}`));
+  const not = understood.map((fact) => `${fact.kind === 'date' ? 'were not' : fact.kind === 'quantity' ? 'do not have' : 'are not'} ${said(fact)}`);
   return `These fit your words, but ${not.join(' and ')}.`;
 }
 
@@ -287,11 +291,11 @@ export function SearchPage() {
               {found.understood.map((fact) => (
                 <Chip
                   key={fact.text}
-                  label={sentence(fact.text)}
+                  label={sentence(said(fact))}
                   deleteIcon={<CloseIcon />}
                   onDelete={() => change('q', q.replace(fact.text, ' ').replace(/\s+/g, ' ').trim())}
                   onClick={() => change('q', q.replace(fact.text, ' ').replace(/\s+/g, ' ').trim())}
-                  aria-label={`Remove ${sentence(fact.text)}`}
+                  aria-label={`Remove ${sentence(said(fact))}`}
                   sx={{ ...softYellow, ...CHIP, '& .MuiChip-deleteIcon': { color: 'inherit', fontSize: 16 }, '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.28) } }}
                 />
               ))}
