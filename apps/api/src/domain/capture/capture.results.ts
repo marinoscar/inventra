@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { MAX_GROUP_PROPOSALS, MAX_PROPOSALS } from '@app/shared';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { toDate } from '../catalog/catalog.scope';
 import { recordUsage, type AiUsage } from './capture.ai';
 import { CaptureMatching } from './capture.matching';
+import { ItemLookupService } from './lookup.service';
 import { LIMITS, lockSession, settleSession, type Settled } from './capture.scope';
 import { newProposalSchema, type CaptureSubject, type NewProposal, type ParsedProposal } from './capture.schemas';
 import { mergeAcrossGroups } from './group-merge';
@@ -48,6 +49,7 @@ export class CaptureResults {
   constructor(
     private readonly prisma: PrismaService,
     private readonly matching: CaptureMatching,
+    @Optional() private readonly lookups?: ItemLookupService,
   ) {}
 
   /** The group to look at, now `working`; null when it is gone or already read. */
@@ -75,10 +77,16 @@ export class CaptureResults {
     groupId?: string,
   ): Promise<Settled | null> {
     const proposals = newProposalSchema.array().max(MAX_GROUP_PROPOSALS).parse(found);
+    const lookUp = this.lookups ? await this.lookups.automatic(orgId) : false;
     return this.finishGroup(orgId, sessionId, groupId, usage, async (tx, group) => {
       const dropped = await this.save(tx, orgId, sessionId, group, proposals);
       await mergeAcrossGroups(tx, sessionId, group.id);
       await this.matching.run(tx, { sessionId, groupId: group.id });
+      // Only enqueued here: the review never waits for the web.
+      if (lookUp) {
+        const ids = await tx.proposal.findMany({ where: { sessionId, groupId: group.id }, select: { id: true } });
+        await this.lookups!.forProposals(tx, orgId, sessionId, { ids: ids.map((each) => each.id) });
+      }
       // A place only when every group saw one.
       if (suggestedPurpose) {
         await tx.captureSession.updateMany({

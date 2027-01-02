@@ -35,6 +35,7 @@ import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
 import { useEvidenceCard } from './EvidenceCard';
+import { WebCard } from './WebCard';
 import { FindCard } from './FindCard';
 import { proofsFor } from './evidenceApi';
 import { HistoryCard } from './HistoryCard';
@@ -478,6 +479,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
+          {!product.archivedAt && <WebCard productId={product.id} onAdded={() => void reload()} />}
           {evidence.card}
           <HistoryCard subject={{ productId: product.id }} unit={product.unit} refresh={product} onChanged={() => void reload()} />
         </Stack>

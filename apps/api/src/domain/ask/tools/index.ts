@@ -4,6 +4,7 @@ import { getItemTool } from './get-item.tool';
 import { itemHistoryTool } from './item-history.tool';
 import { listPlaceTool } from './list-place.tool';
 import { listPlacesTool } from './list-places.tool';
+import { lookUpItemTool } from './look-up-item.tool';
 import { moveItemTool } from './move-item.tool';
 import { proposeChangesTool } from './propose-changes.tool';
 import { proposeEditTool } from './propose-edit.tool';
@@ -29,6 +30,7 @@ export function buildTools(deps: ToolDeps): AskTool[] {
     listPlacesTool,
     itemHistoryTool,
     readFilesTool,
+    lookUpItemTool,
     proposeItemTool,
     proposePlaceTool,
     proposeEditTool,

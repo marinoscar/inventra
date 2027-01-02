@@ -25,6 +25,7 @@ import {
   type Match,
   type Question,
   type UpdateCaptureInput,
+  type ProposalWebInput,
   type UpdateProposalInput,
 } from './capture.schemas';
 import type { CaptureView } from './capture.view';
@@ -56,7 +57,7 @@ export class CapturesService {
     private readonly photos: ProposalPhotosService,
   ) {}
 
-  async create(principal: Principal, { evidenceIds, placeId, purpose, subject }: CreateCaptureInput): Promise<CaptureView> {
+  async create(principal: Principal, { evidenceIds, placeId, purpose, subject, lookUp }: CreateCaptureInput): Promise<CaptureView> {
     const files = await this.evidence.describe(principal, evidenceIds);
     for (const id of evidenceIds) {
       const file = files.get(id);
@@ -67,7 +68,7 @@ export class CapturesService {
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       if (placeId) await this.places.lockUsable(tx, placeId);
       const { id } = await tx.captureSession.create({
-        data: { orgId, userId: principal.userId, placeId, purpose, subject: purpose === 'items' ? subject : undefined },
+        data: { orgId, userId: principal.userId, placeId, purpose, subject: purpose === 'items' ? subject : undefined, lookUp },
         select: { id: true },
       });
       await tx.capturePhoto.createMany({
@@ -188,6 +189,23 @@ export class CapturesService {
       const { rematch, photoAnswer } = await this.correct(tx, orgId, principal, row, patch);
       if (rematch) await this.matching.run(tx, { id: row.id });
       if (photoAnswer) await this.photos.answer(tx, orgId, principal.userId, row.id, photoAnswer);
+      return row.sessionId;
+    }, undefined, LIMITS);
+    return this.reader.get(principal, sessionId);
+  }
+
+  /** Which product the web found is meant, and which of its details are wanted. Stored with the proposal, added only with it. */
+  async setWeb(principal: Principal, proposalId: string, { choice, picks }: ProposalWebInput): Promise<CaptureView> {
+    const sessionId = await inHousehold(this.prisma, principal, async (tx) => {
+      const row = await this.lockProposal(tx, proposalId);
+      transition(row, 'edit');
+      await tx.proposal.update({
+        where: { id: row.id },
+        data: {
+          ...(choice !== undefined ? { webChoice: choice } : {}),
+          ...(picks ? { webPicks: { ...(row.webPicks as Record<string, boolean>), ...picks } } : {}),
+        },
+      });
       return row.sessionId;
     }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);

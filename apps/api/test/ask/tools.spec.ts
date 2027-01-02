@@ -18,6 +18,7 @@ describe('the tools', () => {
       ['list_places', 'read', 'places:read'],
       ['item_history', 'read', 'inventory:read'],
       ['read_files', 'propose', 'capture:use inventory:write'],
+      ['look_up_item', 'read', 'capture:use'],
       ['propose_item', 'propose', 'inventory:write'],
       ['propose_place', 'propose', 'places:write'],
       ['propose_edit', 'propose', 'inventory:write'],

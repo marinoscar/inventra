@@ -7,6 +7,7 @@ import { isReading, needsYou, photoNumber } from '../display';
 import { framed, PhotoButton } from '../PhotoButton';
 import { LabelStatus } from '../QuestionCard';
 import { Facts } from './Facts';
+import { ProposalWeb } from './ProposalWeb';
 import { Doubt, EditButton, Fields, Question, RejectButton } from './parts';
 import { action } from './Shell';
 import type { ReviewState } from './useReview';
@@ -62,6 +63,7 @@ export function ItemDetail({ r, proposal }: { r: ReviewState; proposal: Proposal
         <>
           <Doubt r={r} proposal={proposal} />
           <Facts capture={capture} proposal={proposal} />
+          <ProposalWeb r={r} proposal={proposal} />
           <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap' }}>
             <EditButton r={r} proposal={proposal} />
             <RejectButton r={r} proposal={proposal} />

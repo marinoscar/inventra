@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Container, IconButton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Container, FormControlLabel, IconButton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import { MAX_MODEL_PHOTOS, MAX_PHOTOS } from '@app/shared';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
@@ -42,6 +42,7 @@ export function CapturePage() {
   const [files] = useState(() => ({ take: takeHandedOver }));
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [lookUp, setLookUp] = useState(true);
   const [subject, setSubject] = useState<CaptureSubject>('several');
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
@@ -58,7 +59,7 @@ export function CapturePage() {
     try {
       const evidenceIds = [...new Set(saved.map((each) => each.id))];
       if (!isPlace) rememberPlace(where.placeId);
-      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : { subject }) });
+      const capture = await createCapture(api, { evidenceIds, ...(where.placeId ? { placeId: where.placeId } : {}), ...(isPlace ? { purpose } : { subject, ...(lookUp ? {} : { lookUp }) }) });
       if (!isPlace && asked) rememberFromPlace(capture.id);
       navigate(`/capture/${capture.id}`, { state: location.state });
     } catch (e) {
@@ -100,6 +101,13 @@ export function CapturePage() {
           if ((next === 'place') !== isPlace) setParams({ ...(next === 'place' ? { purpose: 'place' } : {}), ...(asked ? { place: asked } : {}) }, { replace: true, state: location.state });
         }}
       />
+      {ai && !isPlace && (
+        <FormControlLabel
+          control={<Checkbox checked={lookUp} onChange={(event) => setLookUp(event.target.checked)} />}
+          label="Look these up on the web"
+          sx={{ minHeight: 44 }}
+        />
+      )}
       {(choice === 'one' || choice === 'place') && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Inventra reads the first {MAX_MODEL_PHOTOS} photos. The others are kept with {choice === 'one' ? 'the item' : 'the place'}.

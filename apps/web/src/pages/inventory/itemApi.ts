@@ -50,6 +50,8 @@ export interface Fact {
   lotId: string | null;
   field: string;
   source: FactSource;
+  /** The page it came from, when accepted from the web. */
+  sourceUrl?: string | null;
   /** Who recorded it (null once they are gone), and when. */
   recordedBy?: { id: string; name: string | null } | null;
   recordedAt?: string;

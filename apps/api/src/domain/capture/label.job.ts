@@ -20,6 +20,7 @@ import { questionFor, toProposals } from './identify.map';
 import { IDENTIFY_INSTRUCTIONS, calledInput, identifyInput } from './identify.prompt';
 import { IDENTIFY_SCHEMA_NAME, identifyResultSchema } from './identify.schema';
 import { mergeLabel } from './label.map';
+import { ItemLookupService } from './lookup.service';
 import { isMatchQuestion } from './matcher';
 import { OPEN_STATUSES } from './proposal-state';
 
@@ -75,6 +76,7 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
     /** Absent when the AI slice is not mounted. */
     @Optional() private readonly ai?: AiService,
     @Optional() @Inject(AI_PRICING) private readonly pricing?: AiPricing,
+    @Optional() private readonly lookups?: ItemLookupService,
   ) {}
 
   onModuleInit(): void {
@@ -128,6 +130,7 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
 
   /** Writes what was read, or `failed`, unless the proposal is no longer waiting for this photo. */
   private async apply({ orgId, sessionId, proposalId, photoId }: Payload, read: NewProposal | null, usage: AiUsage = {}): Promise<void> {
+    const lookUp = read && this.lookups ? await this.lookups.automatic(orgId) : false;
     await this.prisma.runInOrg(orgId, async (tx) => {
       // The capture is gone: so is the proposal.
       if (!(await tx.captureSession.count({ where: { id: sessionId } }))) return;
@@ -191,6 +194,8 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
         },
       });
       await this.matching.run(tx, { id: row.id });
+      // The label may have named the brand and model.
+      if (lookUp) await this.lookups!.forProposals(tx, orgId, sessionId, { ids: [row.id] });
     }, LIMITS);
   }
 }

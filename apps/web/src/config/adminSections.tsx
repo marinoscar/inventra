@@ -1,3 +1,4 @@
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import { doctorSettingsPage } from '@marinoscar/platform-web/doctor/ui';
 import { identityAdminSections } from '@marinoscar/platform-web/identity/ui';
 import { jobsAdminSections } from '@marinoscar/platform-web/jobs/ui';
@@ -14,7 +15,18 @@ import { sliceAdminCards } from '../slices/manifest';
  * `Operations`, and add their own groups (AI) before the Danger Zone.
  */
 const CORE_ADMIN_SECTIONS: SettingsSectionDef[] = [
-  { label: 'General', cards: [] },
+  {
+    label: 'General',
+    cards: [
+      {
+        title: 'Household settings',
+        description: 'What this household sets for itself, such as looking new items up on the web.',
+        Icon: HomeOutlinedIcon,
+        path: '/admin/settings/household',
+        permission: 'org_settings:read',
+      },
+    ],
+  },
   {
     label: 'Access',
     // `OAuth clients` (the OAuth server, part of identity) is appended last; the server ships off at run time.

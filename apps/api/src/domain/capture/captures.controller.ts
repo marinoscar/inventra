@@ -17,6 +17,7 @@ import {
   ListCapturesQueryDto,
   MovePhotoDto,
   ProposalPhotosDto,
+  ProposalWebDto,
   ToReviewQueryDto,
   UpdateCaptureDto,
   UpdateProposalDto,
@@ -176,6 +177,13 @@ export class ProposalsController {
     @Body() body: AlreadyHereDto,
   ) {
     return this.accepts.alreadyHere(principal, uuid(id), body, requiredKey(key));
+  }
+
+  @Put(':id/web')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Choose among the details found on the web' })
+  setWeb(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ProposalWebDto) {
+    return this.captures.setWeb(principal, uuid(id), body);
   }
 
   @Patch(':id/photos')
