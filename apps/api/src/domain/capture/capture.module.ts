@@ -57,11 +57,13 @@ function aiModules() {
  *   failed, `done` when nothing is left for a person, else `ready`. What was
  *   found can be reviewed and added while the rest is being looked at.
  * - The same thing in two groups (`group-merge.ts`): a barcode or brand and model
- *   make it one, a likely match asks "One or two?"; counts are never added, and
+ *   make it one, whatever is asked about it; a likely match asks "One or two?",
+ *   and "Two" gives the first its own count back. Counts are never added, and
  *   nothing a person decided or typed is lost.
  * - A capture takes 40 photos and gives at most 200 proposals; what is over is
  *   counted and said (`notShown`).
- * - One notification, by the job that ends the looking, when nobody is watching.
+ * - One notification when the looking ends, by the job that ends it or by the
+ *   recovery of one that was lost (`capture.announce.ts`), when nobody is watching.
  * - "To review" (`capture.to-review.ts`, `capture.sections.ts`) lists one entry
  *   per open capture, paged, in a fixed number of queries.
  * - Identification is a queue job that calls AI on the server, as the person who
@@ -78,7 +80,8 @@ function aiModules() {
  * - A capture says whether its photos are of `one` thing or `several`. A
  *   proposal keeps every photo of its thing; accepting links them all as
  *   evidence, and undo takes those links back.
- * - Photos are moved by a person (`proposal-photos.service.ts`). An item whose
+ * - Photos are moved by a person (`proposal-photos.service.ts`), while the
+ *   capture is still looked at too, except those of a group not yet read. An item whose
  *   photos changed is read again by `capture.identify` (`photo-reread.ts`),
  *   which never replaces an edited field. One left without photos goes away,
  *   unless something was typed in it: then it asks.

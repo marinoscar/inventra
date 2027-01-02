@@ -8,8 +8,8 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { CAPTURE_IDENTIFY_FEATURE_ID } from '../../platform/ai/capture-identify.feature';
-import { CAPTURE_READY_EVENT } from '../../platform/notifications/capture-ready.notification';
 import { EvidenceService } from '../evidence/evidence.service';
+import { announceReady } from './capture.announce';
 import { CAPTURE_IDENTIFY_JOB } from './capture.job-types';
 import { askTwice, onAiJobError, usageOf } from './capture.ai';
 import { CaptureResults, type PendingGroup } from './capture.results';
@@ -20,9 +20,6 @@ import { IDENTIFY_SCHEMA_NAME, identifyResultSchema, type IdentifyResult } from 
 import { CapturePhotoReread } from './photo-reread';
 
 export { CAPTURE_IDENTIFY_JOB };
-
-/** A screen that asked for the capture this recently is still open: nobody is notified. */
-export const STILL_WATCHING_MS = 15_000;
 
 const payloadSchema = z.object({
   sessionId: z.uuid(),
@@ -149,18 +146,15 @@ export class CaptureIdentifyHandler implements JobHandler, OnModuleInit {
     await this.announce(job, orgId, sessionId, settled);
   }
 
-  /**
-   * After the commit, and only by the job that ended the looking: one
-   * notification for a whole capture, when the screen that showed it was left.
-   */
-  private async announce(job: Job, orgId: string, sessionId: string, settled: Settled | null): Promise<void> {
-    if (!settled?.ended || settled.status !== 'ready' || !settled.userId || !this.notifications) return;
-    try {
-      const watchedAt = await this.results.watchedAt(orgId, sessionId);
-      if (watchedAt && Date.now() - watchedAt.getTime() < STILL_WATCHING_MS) return;
-      await this.notifications.notifyNow(CAPTURE_READY_EVENT, settled.userId, { count: settled.found, captureId: sessionId });
-    } catch (error) {
-      this.logger.warn(`job ${job.id}: notifying failed (${error instanceof Error ? error.name : 'unknown'})`);
-    }
+  /** After the commit, and only by the job that ended the looking. */
+  private announce(job: Job, orgId: string, sessionId: string, settled: Settled | null): Promise<void> {
+    return announceReady({
+      notifications: this.notifications,
+      watchedAt: () => this.results.watchedAt(orgId, sessionId),
+      sessionId,
+      settled,
+      jobId: job.id,
+      logger: this.logger,
+    });
   }
 }

@@ -109,16 +109,18 @@ export class CapturePhotoReread {
     );
     const usage = await usageOf(this.pricing, response);
     const [read] = toProposals(response.parsed, photoIds, { subject: 'one' });
-    if (!read) return this.fail(job, payload);
+    // Nothing in the answer, but it was paid for.
+    if (!read) return this.fail(job, payload, usage);
     await this.apply(payload, found.photos.map((each) => each.photoId), newProposalSchema.parse(read), usage);
   }
 
   /** `failed`, unless another job for this item is coming. */
-  private async fail(job: Job, { orgId, sessionId, proposalId }: RereadPayload): Promise<void> {
+  private async fail(job: Job, { orgId, sessionId, proposalId }: RereadPayload, usage: AiUsage = {}): Promise<void> {
     await this.prisma.runInOrg(orgId, async (tx) => {
       // The capture is gone: so is the proposal.
       if (!(await tx.captureSession.count({ where: { id: sessionId } }))) return;
       await lockSession(tx, sessionId);
+      await recordUsage(tx, sessionId, usage);
       await this.recovery.failAbandonedPhotoReading(tx, proposalId, job.id);
     }, LIMITS);
   }

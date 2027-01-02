@@ -96,7 +96,7 @@ export class CaptureReader {
       const lost = abandoned.has(row.id);
       if (!lost && !reading.length && !rereading.length && !archived.has(row.id)) continue;
       await lockSession(tx, row.id);
-      if (lost) changed = (await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
+      if (lost) changed = Boolean(await this.recovery.failAbandonedCapture(tx, row.id)) || changed;
       for (const proposal of reading) changed = (await this.recovery.failAbandonedLabel(tx, proposal.id)) || changed;
       for (const proposal of rereading) changed = (await this.recovery.failAbandonedPhotoReading(tx, proposal.id)) || changed;
       if (archived.has(row.id)) changed = (await this.matching.rematchArchived(tx, { sessionId: row.id })) || changed;
