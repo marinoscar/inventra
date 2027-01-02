@@ -35,6 +35,10 @@ export interface NewAlerts {
   days: number;
 }
 
+/** What makes two lots' alerts the same news: a lot that is split gets a new id. */
+const newsKey = (productId: string, expiresOn: Date, kind: string, threshold: number) =>
+  `${productId}:${day(expiresOn)}:${stageKey(kind, threshold)}`;
+
 const LOT = {
   id: true,
   productId: true,
@@ -102,6 +106,8 @@ export class AlertsService {
   async run(orgId: string, now = new Date()): Promise<NewAlerts> {
     const { daysBefore, hour } = await this.settings.getNamespace('inventoryAlerts');
     return this.prisma.runInOrg(orgId, async (tx) => {
+      // Before closing anything: the lot that was told about may be the one now empty.
+      await this.carry(tx, orgId);
       await this.resolve(tx, now);
 
       const properties = await tx.property.findMany({ where: { archivedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { timeZone: true } });
@@ -123,7 +129,7 @@ export class AlertsService {
         select: LOT,
         orderBy: [{ expiresOn: 'asc' }, { id: 'asc' }],
       });
-      const open = await tx.stockAlert.findMany({ where: { resolvedAt: null } });
+      const open = await tx.stockAlert.findMany({ where: { resolvedAt: null }, include: { lot: { select: { productId: true } } } });
       const superseded: string[] = [];
       for (const lot of lots) {
         const today = due.get(lot.place?.property.timeZone ?? first);
@@ -132,8 +138,11 @@ export class AlertsService {
         const mine = open.filter((alert) => alert.lotId === lot.id);
         if (mine.some((alert) => stageKey(alert.kind, alert.threshold) === stageKey(stage.kind, stage.threshold))) continue;
         superseded.push(...mine.map((alert) => alert.id));
-        names.set(lot.id, lot.product.name);
-        found.push({ orgId, ...stage, lotId: lot.id, expiresOn: lot.expiresOn, openedAt: now });
+        const key = newsKey(lot.productId, lot.expiresOn!, stage.kind, stage.threshold);
+        const told = open.filter((alert) => alert.lot && newsKey(alert.lot.productId, alert.expiresOn!, alert.kind, alert.threshold) === key);
+        if (!told.length) names.set(lot.id, lot.product.name);
+        const dismissedAt = told.find((alert) => alert.dismissedAt)?.dismissedAt;
+        found.push({ orgId, ...stage, lotId: lot.id, expiresOn: lot.expiresOn, openedAt: now, dismissedAt });
       }
       if (due.has(first)) {
         const totals = await this.totals(tx);
@@ -148,9 +157,37 @@ export class AlertsService {
       if (superseded.length) await tx.stockAlert.updateMany({ where: { id: { in: superseded } }, data: { resolvedAt: now } });
       // A run beside this one may have opened the same: the unique index keeps one, and only the winner tells.
       const made = await tx.stockAlert.createManyAndReturn({ data: found, skipDuplicates: true, select: { kind: true, lotId: true, productId: true } });
-      const named = (low: boolean) => [...new Set(made.filter((alert) => (alert.kind === 'low') === low).map((alert) => names.get(alert.lotId ?? alert.productId!)!))];
+      const named = (low: boolean) => [...new Set(made.filter((alert) => (alert.kind === 'low') === low).flatMap((alert) => names.get(alert.lotId ?? alert.productId!) ?? []))];
       return { expiring: named(false), low: named(true), days: daysBefore };
     });
+  }
+
+  /**
+   * Gives a lot without an alert the one already open for the same product and
+   * date (the latest stage), dismissed if that was. Nobody is told again.
+   */
+  private async carry(tx: Prisma.TransactionClient, orgId: string): Promise<void> {
+    const open = await tx.stockAlert.findMany({
+      where: { resolvedAt: null, lotId: { not: null } },
+      include: { lot: { select: { productId: true } } },
+    });
+    if (!open.length) return;
+    const covered = new Set(open.map((alert) => alert.lotId));
+    const lots = await tx.stockLot.findMany({
+      where: { quantity: { gt: 0 }, expiresOn: { not: null }, productId: { in: open.map((alert) => alert.lot!.productId) }, product: { archivedAt: null } },
+      select: { id: true, productId: true, expiresOn: true },
+    });
+    const copies = lots.flatMap(({ id, productId, expiresOn }): Prisma.StockAlertCreateManyInput[] => {
+      if (covered.has(id)) return [];
+      const same = open
+        .filter((alert) => alert.lot!.productId === productId && alert.expiresOn!.getTime() === expiresOn!.getTime())
+        .sort((a, b) => Math.sign(a.threshold) - Math.sign(b.threshold));
+      if (!same.length) return [];
+      const { kind, threshold, openedAt } = same[0]!;
+      const dismissedAt = same.find((alert) => alert.dismissedAt && stageKey(alert.kind, alert.threshold) === stageKey(kind, threshold))?.dismissedAt;
+      return [{ orgId, kind, threshold, lotId: id, expiresOn, openedAt, dismissedAt }];
+    });
+    await tx.stockAlert.createMany({ data: copies, skipDuplicates: true });
   }
 
   private async resolve(tx: Prisma.TransactionClient, now: Date): Promise<void> {
