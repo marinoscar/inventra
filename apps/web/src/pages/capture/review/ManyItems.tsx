@@ -8,7 +8,7 @@ import { alpha } from '@mui/material/styles';
 
 import { Picture } from '../../../pictures/Picture';
 import type { Proposal } from '../api';
-import { count, dayLabel, needsYou, placeOf } from '../display';
+import { count, dayLabel, hereEntries, needsYou, placeOf } from '../display';
 import { AddedList } from './AddedList';
 import { AlreadyHere } from './AlreadyHere';
 import { BulkActions } from './BulkActions';
@@ -96,7 +96,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
       {!target && pill('all', `All ${r.open.length}`, 'text')}
       {pill('ready', `${target ? 'New' : 'Ready'} ${r.addable.length}`, 'primary')}
       {pill('questions', `Questions ${questions.length}`, 'warning')}
-      {r.here.length > 0 && pill('here', `Already here ${r.here.length}`, 'text')}
+      {r.here.length > 0 && pill('here', `Already here ${hereEntries(r.here).length}`, 'text')}
     </Box>
   );
 
@@ -116,7 +116,7 @@ export function ManyItems({ r, onOneByOne }: { r: ReviewState; onOneByOne: () =>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       {selectionBox(`Tick all ${r.addable.length} that are ready`)}
       <Typography role="status" sx={{ flex: 1, fontWeight: 700 }}>
-        {target && allTicked ? `All ${ids.length} new things selected` : `${ids.length} of ${r.addable.length} selected`}
+        {target && allTicked ? (ids.length === 1 ? 'The new thing is selected' : `All ${ids.length} new things selected`) : `${ids.length} of ${r.addable.length} selected`}
       </Typography>
       {!target && (
         <Button disabled={r.addable.length === 0} onClick={r.tickAll} sx={action}>

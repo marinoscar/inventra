@@ -19,10 +19,10 @@ const stillStands = (action: HereAction | null, proposal: Proposal) =>
   (action === 'another' && isOpen(proposal)) || (action === 'leave' && proposal.status === 'rejected');
 
 /** One line for an answer to "already here". */
-const ANSWERED: Record<HereAction, (proposal: Proposal) => string> = {
+const ANSWERED: Record<HereAction, (proposal: Proposal, quantity: number | null) => string> = {
   keep_photos: (p) => `Kept the new photos with ${savedName(p)}`,
-  set_count: (p) => `Set the count of ${savedName(p)} to ${p.quantity}`,
-  add_more: (p) => `Added ${p.quantity} more of ${savedName(p)}`,
+  set_count: (p, quantity) => `Set the count of ${savedName(p)} to ${quantity}`,
+  add_more: (p, quantity) => `Added ${quantity} more of ${savedName(p)}`,
   leave: (p) => `Left ${savedName(p)} as it is`,
   another: (p) => `${savedName(p)} is another one`,
 };
@@ -50,7 +50,7 @@ export function AddedList({ r }: { r: ReviewState }) {
         <Alert key={accept.id} severity="success" sx={{ mb: 2, '& .MuiAlert-message': { minWidth: 0, flex: 1 } }}>
           <Typography sx={{ fontWeight: 700 }}>
             {accept.action ? (
-              ANSWERED[accept.action](items[0]!)
+              ANSWERED[accept.action](items[0]!, accept.quantity)
             ) : (
               <>
                 {by ? `${by} added ` : 'Added '}
@@ -66,7 +66,7 @@ export function AddedList({ r }: { r: ReviewState }) {
               </Button>
             )}
             {r.canAdd && (
-              <Button color="inherit" variant="outlined" disabled={r.busy} aria-label={accept.action ? `Undo: ${ANSWERED[accept.action](items[0]!)}` : undefined} onClick={() => void r.undo(accept.id)} sx={action}>
+              <Button color="inherit" variant="outlined" disabled={r.busy} aria-label={accept.action ? `Undo: ${ANSWERED[accept.action](items[0]!, accept.quantity)}` : undefined} onClick={() => void r.undo(accept.id)} sx={action}>
                 Undo
               </Button>
             )}

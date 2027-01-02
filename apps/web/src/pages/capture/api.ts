@@ -79,8 +79,14 @@ export interface AlreadyHere {
   held: number;
   /** Something counted, so a different number can be set or added. */
   counted: boolean;
-  /** How many the photos show. */
+  /** How many the photos show: for something counted, over every thing of the capture that is this one. */
   seen: number;
+  /** How many of those are not decided yet: what "Add more" adds. */
+  toAdd: number;
+  /** Why the number is not settled yet. */
+  blocked: 'looking' | 'question' | null;
+  /** The place looked in: things of one product and scope are one number. */
+  scopePlaceId: string;
 }
 
 /** What the person says about one that is already here. */
@@ -171,7 +177,7 @@ export interface Capture {
   photos: CapturePhoto[];
   proposals: Proposal[];
   /** `action`: an answer to "already here"; null: an add. */
-  accepts: Array<{ id: string; action: HereAction | null; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
+  accepts: Array<{ id: string; action: HereAction | null; quantity: number | null; proposalIds: string[]; placeId: string | null; createdAt: string; undoneAt: string | null }>;
   groups: CaptureGroup[];
   progress: CaptureProgress;
   /** Things seen beyond what one capture holds. */
@@ -272,9 +278,13 @@ export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string)
   api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`).then(shown);
 export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
   api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch).then(shown);
-/** One press on a thing that is already here. The same key sent again changes nothing twice. */
-export const decideAlreadyHere = (api: PlatformApiClient, id: string, action: HereAction, key: string) =>
-  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/already-here`, { action }, { headers: { 'Idempotency-Key': key } }).then(shown);
+/**
+ * One press on a thing that is already here. `quantity` is the number shown on
+ * the button, for "Set the count" and "Add more": the server refuses another
+ * one. The same key sent again changes nothing twice.
+ */
+export const decideAlreadyHere = (api: PlatformApiClient, id: string, input: { action: HereAction; quantity?: number }, key: string) =>
+  api.post<Capture>(`/proposals/${encodeURIComponent(id)}/already-here`, input, { headers: { 'Idempotency-Key': key } }).then(shown);
 export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`).then(shown);
 /** Which open items a photo shows. None and no `somethingElse` takes the photo out of the capture. */
 export const movePhoto = (api: PlatformApiClient, id: string, photoId: string, input: { proposalIds: string[]; somethingElse?: boolean }) =>

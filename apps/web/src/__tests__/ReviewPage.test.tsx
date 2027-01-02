@@ -49,7 +49,7 @@ const accepted = (over: Partial<Capture> = {}) =>
       { ...batteries, status: 'accepted', accepted: { acceptId: 'a1', productId: 'aa', assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } },
       bulb,
     ],
-    accepts: [{ id: 'a1', action: null, proposalIds: ['p1', 'p3'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }],
+    accepts: [{ id: 'a1', action: null, quantity: null, proposalIds: ['p1', 'p3'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }],
     ...over,
   });
 
@@ -329,7 +329,7 @@ describe('ReviewPage', () => {
 
   it('names what was added after the item it went into', async () => {
     const known = { ...flour, status: 'accepted' as const, productId: 'flour', product: { id: 'flour', name: 'Invented pantry flour', held: 1, archived: false }, accepted: { acceptId: 'a1', productId: 'flour', assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } };
-    renderPage(capture({ proposals: [known], accepts: [{ id: 'a1', action: null, proposalIds: ['p1'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }] }));
+    renderPage(capture({ proposals: [known], accepts: [{ id: 'a1', action: null, quantity: null, proposalIds: ['p1'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }] }));
     expect(await screen.findByText('Added Invented pantry flour')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Invented pantry flour' })).toHaveAttribute('href', '/inventory/products/flour');
     expect(screen.queryByText(/Almond flour/)).not.toBeInTheDocument();
@@ -484,7 +484,7 @@ describe('ReviewPage with many things', () => {
     half.proposals = half.proposals.map((each) =>
       ['r1', 'r2', 'r3'].includes(each.id) ? { ...each, status: 'accepted', accepted: { acceptId: 'a1', productId: each.id, assetIds: [] }, decidedBy: { id: 'test-user', name: 'Sam' } } : each,
     );
-    half.accepts = [{ id: 'a1', action: null, proposalIds: ['r1', 'r2', 'r3'], placeId: 'pantry', createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    half.accepts = [{ id: 'a1', action: null, quantity: null, proposalIds: ['r1', 'r2', 'r3'], placeId: 'pantry', createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
     const { sent } = renderPage(half, { 'POST /captures/c1/accepts/a1/undo': large() });
     await many();
     expect(screen.getByText('Added 3 items')).toBeInTheDocument();
@@ -626,7 +626,7 @@ describe('ReviewPage with many things', () => {
   it('keeps what was added, with its Undo, when all found so far is added and the rest still runs', async () => {
     const { first } = arriving();
     first.proposals = first.proposals.map((each) => ({ ...each, status: 'accepted' as const, question: null, accepted: { acceptId: 'a1', productId: each.id, assetIds: [] } }));
-    first.accepts = [{ id: 'a1', action: null, proposalIds: first.proposals.map((each) => each.id), placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    first.accepts = [{ id: 'a1', action: null, quantity: null, proposalIds: first.proposals.map((each) => each.id), placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
     renderPage(first);
     expect(await screen.findByText('Added 9 items')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();

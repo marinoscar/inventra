@@ -41,9 +41,22 @@ const DECIDED: Record<HereAction, (proposal: Proposal) => string> = {
   keep_photos: (p) => `The new photos are kept with ${p.alreadyHere!.productName}.`,
   another: (p) => `${p.name} is another one. It is ready to add.`,
   set_count: (p) => `${p.alreadyHere!.productName} now counts ${p.alreadyHere!.seen}.`,
-  add_more: (p) => `${p.alreadyHere!.seen} more of ${p.alreadyHere!.productName} added.`,
+  add_more: (p) => `${p.alreadyHere!.toAdd} more of ${p.alreadyHere!.productName} added.`,
   leave: (p) => `${p.alreadyHere!.productName} was left as it is.`,
 };
+
+/** Refusals after which the screen is no longer how things are, so it is read again. */
+const STALE = new Set([
+  'PROPOSAL_STATE',
+  'CAPTURE_STATE',
+  'PRODUCT_ARCHIVED',
+  'PHOTOS_BEING_READ',
+  'ALREADY_HERE',
+  'NOT_ALREADY_HERE',
+  'ALREADY_HERE_CHANGED',
+  'CAPTURE_NOT_COUNTED',
+  'CAPTURE_STILL_LOOKING',
+]);
 
 const JOINED = 'Something here was joined with another thing or removed. This is how it is now.';
 
@@ -128,7 +141,7 @@ export function useCommands({
     const code = isPlatformApiError(e) ? e.code : undefined;
     // One of them is not there: a group that finished may have joined it with another.
     const missing = isPlatformApiError(e) && e.status === 404 && proposalIds.length > 0;
-    if (missing || code === 'PROPOSAL_STATE' || code === 'CAPTURE_STATE' || code === 'PRODUCT_ARCHIVED' || code === 'PHOTOS_BEING_READ' || code === 'ALREADY_HERE') {
+    if (missing || (code !== undefined && STALE.has(code))) {
       const now = await getCapture(api, id).catch(() => null);
       if (now) show(now);
       const gone = now ? proposalIds.filter((each) => !now.proposals.some((found) => found.id === each)) : [];
@@ -269,6 +282,15 @@ export function useCommands({
     return done;
   };
 
+  /** The place goes first: a save still waiting is sent now, one on its way is waited for. */
+  const placeSaved = async () => {
+    if (placeTimer.current !== undefined && unsentPlace !== undefined) {
+      clearTimeout(placeTimer.current);
+      placeTimer.current = undefined;
+      await savePlace(unsentPlace);
+    } else await placeSending.current;
+  };
+
   /** Adds these, all or none; true when the server added them. */
   const add = async (ids: string[]) => {
     setBusy(true);
@@ -276,12 +298,7 @@ export function useCommands({
     let saving: string | null = null;
     let added = false;
     try {
-      // The place goes first: a save still waiting is sent now, one on its way is waited for.
-      if (placeTimer.current !== undefined && unsentPlace !== undefined) {
-        clearTimeout(placeTimer.current);
-        placeTimer.current = undefined;
-        await savePlace(unsentPlace);
-      } else await placeSending.current;
+      await placeSaved();
       await saveDrafts((proposalId) => {
         saving = proposalId;
       });
@@ -297,7 +314,7 @@ export function useCommands({
       setSelected(null);
       show(done.capture);
       added = true;
-      onAdded({ capture: done.capture, acceptId: done.accept.id, things: done.accept.items.length, placeId: input.placeId });
+      onAdded({ capture: done.capture, acceptId: done.accept.id, title: `Added ${count(done.accept.items.length, 'thing', 'things')}`, placeId: input.placeId });
     } catch (e) {
       // An answer was received, so a changed retry is a new change.
       if (isPlatformApiError(e) && e.status < 500) keys.current = null;
@@ -314,12 +331,16 @@ export function useCommands({
 
   /** What the person says about a thing that is already here. */
   const decide = async (proposal: Proposal, action: HereAction) => {
-    const of = `${proposal.id}:${action}`;
+    const here = proposal.alreadyHere!;
+    const quantity = action === 'set_count' ? here.seen : action === 'add_more' ? here.toAdd : undefined;
+    const of = `${proposal.id}:${action}:${quantity ?? ''}`;
     const key = hereKeys.current.get(of) ?? newKey();
     hereKeys.current.set(of, key);
     const work = async () => {
+      // "Already here" is about the place now shown.
+      await placeSaved();
       try {
-        const after = await decideAlreadyHere(api, proposal.id, action, key);
+        const after = await decideAlreadyHere(api, proposal.id, { action, ...(quantity === undefined ? {} : { quantity }) }, key);
         hereKeys.current.delete(of);
         return after;
       } catch (e) {
@@ -328,7 +349,12 @@ export function useCommands({
         throw e;
       }
     };
-    if (await run(work, [proposal.id])) setNotice(DECIDED[action](proposal));
+    const after = await run(work, [proposal.id]);
+    if (!after) return;
+    setNotice(DECIDED[action](proposal));
+    // The record of this press, which Undo on the place's page takes back.
+    const made = [...after.accepts].reverse().find((each) => !each.undoneAt && each.action === action && each.proposalIds.includes(proposal.id));
+    if (made) onAdded({ capture: after, acceptId: made.id, title: DECIDED[action](proposal).replace(/\.$/, ''), placeId: place.placeId });
   };
 
   const undo = async (acceptId: string) => {

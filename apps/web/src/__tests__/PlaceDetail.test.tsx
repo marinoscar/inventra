@@ -235,6 +235,18 @@ describe('What waits for a place', () => {
     expect(await screen.findByRole('link', { name: '12 to review' })).toHaveAttribute('href', '/review?placeId=garage');
   });
 
+  it.each([
+    [{ section: 'working' }, 'Photos being read'],
+    [{ section: 'working', waiting: true }, 'Photos waiting'],
+    [{ section: 'needs_hand' }, 'Photos need a hand'],
+    [{ section: 'ready', purpose: 'place' }, 'Place to review'],
+  ] as const)('says why nothing is counted yet: %o', async (over, words) => {
+    const none = batch('b0', { ...over, counts: { total: 0, open: 0, ready: 0, questions: 0, accepted: 0, alreadyHere: 0 } });
+    renderAt(GARAGE, { answers: { [asking]: toReview([none]) } });
+
+    expect(await screen.findByRole('link', { name: words })).toHaveAttribute('href', '/capture/b0');
+  });
+
   it('says nothing when nothing waits', async () => {
     renderAt(GARAGE, { answers: { [asking]: batches() } });
 

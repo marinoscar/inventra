@@ -12,6 +12,16 @@ import { rememberFromPlace } from '../capture/fromPlace';
 /** One place rarely has more batches than this waiting. */
 const BATCHES = 100;
 
+/** With nothing to count yet, why these batches still wait. */
+function nothingYet(batches: ReviewPageData['items']): string {
+  if (batches.some((batch) => batch.section === 'needs_hand')) return 'Photos need a hand';
+  if (batches.some((batch) => batch.section === 'working')) {
+    return batches.some((batch) => batch.section === 'working' && !batch.waiting) ? 'Photos being read' : 'Photos waiting';
+  }
+  // A place seen in a photo, waiting to be saved.
+  return 'Place to review';
+}
+
 export function PlaceToReview({ placeId }: { placeId: string }) {
   const { api, viewer } = usePlatformHost();
   const allowed = viewer.hasPermission('capture:use');
@@ -52,7 +62,7 @@ export function PlaceToReview({ placeId }: { placeId: string }) {
         bgcolor: alpha(theme.palette.primary.main, 0.18),
       })}
     >
-      {things > 0 ? `${things} to review` : 'Photos being read'}
+      {things > 0 ? `${things} to review` : nothingYet(waiting.items)}
     </Button>
   );
 }

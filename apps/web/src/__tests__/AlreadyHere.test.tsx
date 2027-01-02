@@ -12,9 +12,12 @@ import { responses } from './propertiesFixtures';
 
 // A review of a capture that has a place, with things already in it.
 
-const here = (productName: string, over: Partial<AlreadyHere> = {}): AlreadyHere => ({ productId: 'x', productName, held: 1, counted: false, seen: 1, ...over });
+const here = (productName: string, over: Partial<AlreadyHere> = {}): AlreadyHere => {
+  const found = { productId: 'x', productName, held: 1, counted: false, seen: 1, blocked: null, scopePlaceId: 'pantry', ...over };
+  return { toAdd: found.seen, ...found };
+};
 const drill = proposal('d', 1, 'Drill', { productId: 'x', alreadyHere: here('Halden drill') });
-const gloves = proposal('g', 2, 'Gloves', { productId: 'y', quantity: 8, alreadyHere: here('Work gloves', { held: 3, counted: true, seen: 8 }) });
+const gloves = proposal('g', 2, 'Gloves', { productId: 'y', quantity: 8, alreadyHere: here('Work gloves', { productId: 'y', held: 3, counted: true, seen: 8 }) });
 const bulbs = proposal('b', 3, 'LED bulb', { heldElsewhere: 10 });
 const three = (over: Partial<Capture> = {}) => capture({ proposals: [drill, gloves, bulbs], ...over });
 
@@ -65,6 +68,14 @@ describe('Already here', () => {
     expect(screen.getByRole('button', { name: 'Add 1 to Pantry' })).toBeEnabled();
   });
 
+  it('words one new thing as one, on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
+    renderPage(three());
+
+    expect(await screen.findByText('The new thing is selected')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('filters to new things and to what is already here', async () => {
     renderPage(three());
     const filters = within(await screen.findByRole('group', { name: 'Filter' }));
@@ -79,19 +90,19 @@ describe('Already here', () => {
   });
 
   it.each([
-    ['It is another: Halden drill', 'd', 'another'],
-    ['Keep the new photos: Halden drill', 'd', 'keep_photos'],
-    ['Set the count to 8: Work gloves', 'g', 'set_count'],
-    ['Add 8 more: Work gloves', 'g', 'add_more'],
-    ['Leave it: Work gloves', 'g', 'leave'],
-  ])('sends "%s" with a key', async (name, id, action) => {
+    ['It is another: Halden drill', 'd', { action: 'another' }],
+    ['Keep the new photos: Halden drill', 'd', { action: 'keep_photos' }],
+    ['Set the count to 8: Work gloves', 'g', { action: 'set_count', quantity: 8 }],
+    ['Add 8 more: Work gloves', 'g', { action: 'add_more', quantity: 8 }],
+    ['Leave it: Work gloves', 'g', { action: 'leave' }],
+  ])('sends "%s" with a key', async (name, id, body) => {
     const { posts } = renderPage(three(), { [`POST /proposals/${id}/already-here`]: three() });
     const section = await block();
 
     fireEvent.click(section.getByRole('button', { name }));
 
     await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(posts()[0]!.body).toEqual({ action });
+    expect(posts()[0]!.body).toEqual(body);
     expect(posts()[0]!.headers?.['Idempotency-Key']).toBeTruthy();
   });
 
@@ -120,14 +131,55 @@ describe('Already here', () => {
     expect(screen.queryByRole('button', { name: /^Add \d/ })).not.toBeInTheDocument();
   });
 
+  it('asks once about a counted thing shown by two rows, with the numbers of both', async () => {
+    const found = { productId: 'y', held: 1, counted: true, seen: 5, toAdd: 3 };
+    const rows = ['g', 'h'].map((id, at) => proposal(id, at + 1, 'Washers', { productId: 'y', alreadyHere: here('Washers', found) }));
+    const { posts } = renderPage(capture({ proposals: rows }), { 'POST /proposals/g/already-here': capture({ proposals: rows }) });
+    const section = await block();
+
+    expect(section.getByText('1 thing is already in Pantry')).toBeInTheDocument();
+    expect(section.getAllByText('You have 1 here, the photos show 5.')).toHaveLength(1);
+    expect(section.getByRole('button', { name: 'Add 3 more: Washers' })).toBeInTheDocument();
+    fireEvent.click(section.getByRole('button', { name: 'Set the count to 5: Washers' }));
+
+    await waitFor(() => expect(posts()[0]?.body).toEqual({ action: 'set_count', quantity: 5 }));
+  });
+
+  it.each([
+    ['looking', 'Still looking at photos. The count can be set when they are done.', ['Add 8 more: Work gloves']],
+    ['question', 'Answer the question about it first.', []],
+  ] as const)('offers no count while %s', async (blocked, words, offered) => {
+    renderPage(three({ proposals: [{ ...gloves, alreadyHere: { ...gloves.alreadyHere!, blocked } }] }));
+    const section = await block();
+
+    expect(section.getByText(words)).toBeInTheDocument();
+    expect(section.queryByRole('button', { name: /^Set the count/ })).not.toBeInTheDocument();
+    expect(section.queryAllByRole('button', { name: /^Add/ }).map((each) => each.getAttribute('aria-label'))).toEqual(offered);
+  });
+
+  it.each(['NOT_ALREADY_HERE', 'CAPTURE_NOT_COUNTED', 'ALREADY_HERE_CHANGED'])('reads the capture again when refused with %s', async (code) => {
+    let asked = 0;
+    renderPage(three(), {
+      'GET /captures/c1': () => ((asked += 1) === 1 ? three() : three({ proposals: [drill, { ...gloves, alreadyHere: null }, bulbs] })),
+      'POST /proposals/g/already-here': () => {
+        throw createTestApiError(409, 'Check it again.', code, { proposalId: 'g' });
+      },
+    });
+
+    fireEvent.click((await block()).getByRole('button', { name: 'Set the count to 8: Work gloves' }));
+
+    expect(await screen.findByText('1 thing is already in Pantry')).toBeInTheDocument();
+    expect(screen.getByText('Check it again.')).toBeInTheDocument();
+  });
+
   it('says what was answered, each with its Undo', async () => {
     const left = { ...gloves, status: 'rejected' as const };
     const kept = { ...drill, status: 'accepted' as const, accepted: { acceptId: 'a1', productId: 'x', assetIds: [] } };
     const done = capture({
       proposals: [kept, left, bulbs],
       accepts: [
-        { id: 'a1', action: 'keep_photos', proposalIds: ['d'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null },
-        { id: 'a2', action: 'leave', proposalIds: ['g'], placeId: null, createdAt: '2027-01-01T10:02:00.000Z', undoneAt: null },
+        { id: 'a1', action: 'keep_photos', quantity: null, proposalIds: ['d'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null },
+        { id: 'a2', action: 'leave', quantity: null, proposalIds: ['g'], placeId: null, createdAt: '2027-01-01T10:02:00.000Z', undoneAt: null },
       ],
     });
     const { posts } = renderPage(done, { 'POST /captures/c1/accepts/a2/undo': three() });
@@ -167,7 +219,7 @@ describe('Already here', () => {
 describe('Back to the place after adding', () => {
   const added = () => {
     const done = { ...bulbs, status: 'accepted' as const, accepted: { acceptId: 'a9', productId: 'z', assetIds: [] } };
-    const accepts = [{ id: 'a9', action: null, proposalIds: ['b'], placeId: 'pantry', createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
+    const accepts = [{ id: 'a9', action: null, quantity: null, proposalIds: ['b'], placeId: 'pantry', createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }];
     return { accept: { id: 'a9', items: [{ proposalId: 'b' }] }, capture: capture({ proposals: [done], accepts }) };
   };
   const answers = () => ({ 'POST /captures/c1/accept': added(), 'POST /captures/c1/accepts/a9/undo': capture() });
@@ -184,6 +236,23 @@ describe('Back to the place after adding', () => {
     expect(message).toMatchObject({ title: 'Added 1 thing', detail: 'In Pantry.' });
     await message.undo();
     expect(posts().at(-1)!.path).toBe('/captures/c1/accepts/a9/undo');
+  });
+
+  it('returns also when the last thing is decided as already here', async () => {
+    rememberFromPlace('c1');
+    const left = capture({
+      proposals: [{ ...gloves, status: 'rejected' }],
+      accepts: [{ id: 'a7', action: 'leave', quantity: null, proposalIds: ['g'], placeId: null, createdAt: '2027-01-01T10:01:00.000Z', undoneAt: null }],
+    });
+    const { posts } = renderPage(capture({ proposals: [gloves] }), { 'POST /proposals/g/already-here': left, 'POST /captures/c1/accepts/a7/undo': capture() });
+
+    fireEvent.click((await block()).getByRole('button', { name: 'Leave it: Work gloves' }));
+
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/properties/h/places/pantry'));
+    const message = peekAdded('pantry')!;
+    expect(message).toMatchObject({ title: 'Work gloves was left as it is', detail: 'In Pantry.' });
+    await message.undo();
+    expect(posts().at(-1)!.path).toBe('/captures/c1/accepts/a7/undo');
   });
 
   it('stays on the review for any other capture', async () => {

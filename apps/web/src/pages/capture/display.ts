@@ -3,7 +3,7 @@
 import { CATEGORIES } from '@app/shared';
 
 import { attributeRows, dateLabel } from '../inventory/itemApi';
-import type { Capture, Proposal } from './api';
+import type { AlreadyHere, Capture, Proposal } from './api';
 
 export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
 export const needsYou = (proposal: Pick<Proposal, 'status'>) => proposal.status === 'needs_answer';
@@ -30,6 +30,20 @@ export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null
   if (!proposal.countIsCertain && !proposal.editedFields.includes('quantity')) return { label: 'Check count', tone: 'primary' };
   if (proposal.labelText) return { label: 'Label read', tone: 'primary' };
   return null;
+}
+
+/** Counted, and the photos show another number than is kept there. */
+export const differs = (here: AlreadyHere) => here.counted && here.seen !== here.held;
+
+/** What is already here as it is listed: a counted thing whose number differs is asked about once. */
+export function hereEntries(here: readonly Proposal[]): Proposal[] {
+  const asked = new Set<string>();
+  return here.filter((proposal) => {
+    const found = proposal.alreadyHere!;
+    if (!differs(found)) return true;
+    const thing = `${found.productId}:${found.scopePlaceId}`;
+    return asked.has(thing) ? false : Boolean(asked.add(thing));
+  });
 }
 
 /** The same product kept somewhere else says where the rest is, not that it is here. */
