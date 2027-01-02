@@ -41,8 +41,8 @@ import { api, platformApi } from './api';
 import { BrandLockup, LoginBrand } from './brand/Brand';
 import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
-import { PLANNED_PAGES } from './config/plannedPages';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
+import { AskPage } from './pages/ask/AskPage';
 import { AddItemPage } from './pages/inventory/AddItemPage';
 import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
@@ -54,7 +54,6 @@ import { CapturePage } from './pages/capture/CapturePage';
 import { ReviewPage } from './pages/capture/ReviewPage';
 import { ReviewListPage } from './pages/review/ReviewListPage';
 import { NotesPage } from './pages/NotesPage';
-import { PlannedPage } from './pages/PlannedPage';
 import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
 import { LabelsPage } from './pages/properties/LabelsPage';
 import { PropertiesPage } from './pages/properties/PropertiesPage';
@@ -199,7 +198,7 @@ export function AppRoutes() {
         {/* OAuth consent: signed in, full screen, outside the shell, like /activate. */}
         <Route path="oauth/consent" element={<OAuthConsentPage />} />
         <Route element={shell}>
-          <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
+          <Route index element={<AskPage />} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
           <Route path="search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
           {/* The address it had at first: kept for links already shared. */}

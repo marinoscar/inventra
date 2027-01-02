@@ -16,6 +16,8 @@ export const INVENTORY_SORTS = [
   '-lastConfirmed',
   'expiry',
   '-expiry',
+  'added',
+  '-added',
 ] as const;
 
 const flag = z

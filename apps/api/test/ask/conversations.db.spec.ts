@@ -101,6 +101,20 @@ it('changes nothing because a record or a file says so', async () => {
   expect(await movements()).toBe(before);
 });
 
+it('reads an attached photo for "this goes in the garage", and takes a file with no words', async () => {
+  turnOn();
+  const photo = await made<{ id: string }>(w, w.home, '/evidence', { storageObjectId: await upload(w, w.home, await picture(320, 240)), kind: 'photo' });
+  ai.play(calls(['read_files', { placeId: garage }]), says('I am reading your photo. Review what it shows.'));
+  const { message } = await send(randomUUID(), { text: 'This goes in the garage', evidenceIds: [photo.id] });
+  expect(message.status).toBe('done');
+  expect(message.sources).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'capture' })]));
+
+  ai.play(says('Where should it go?'));
+  const wordless = await send(randomUUID(), { text: '', evidenceIds: [photo.id] });
+  expect(wordless.message.status).toBe('done');
+  expect((await send(randomUUID(), { text: '' })).res.statusCode).toBe(400);
+});
+
 it('moves at once when asked to, and says what to undo', async () => {
   turnOn();
   ai.play(calls(['move_item', { item: 'drill', to: 'attic' }]), says('Moved from Garage to Attic.'));
