@@ -14,13 +14,14 @@ import { CaptureReader } from './capture.reader';
 import { lockSession, settleSession } from './capture.scope';
 import {
   EDITABLE_FIELDS,
+  type CapturePurpose,
   type CreateCaptureInput,
   type Question,
   type UpdateCaptureInput,
   type UpdateProposalInput,
 } from './capture.schemas';
 import type { CaptureView } from './capture.view';
-import { enqueueIdentify } from './identify.job';
+import { enqueueLook } from './place.job';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -35,7 +36,7 @@ export class CapturesService {
     private readonly reader: CaptureReader,
   ) {}
 
-  async create(principal: Principal, { evidenceIds, placeId }: CreateCaptureInput): Promise<CaptureView> {
+  async create(principal: Principal, { evidenceIds, placeId, purpose }: CreateCaptureInput): Promise<CaptureView> {
     const files = await this.evidence.describe(principal, evidenceIds);
     for (const id of evidenceIds) {
       const file = files.get(id);
@@ -46,13 +47,13 @@ export class CapturesService {
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       if (placeId) await this.places.lockUsable(tx, placeId);
       const { id } = await tx.captureSession.create({
-        data: { orgId, userId: principal.userId, placeId },
+        data: { orgId, userId: principal.userId, placeId, purpose },
         select: { id: true },
       });
       await tx.capturePhoto.createMany({
         data: evidenceIds.map((evidenceId, index) => ({ orgId, sessionId: id, evidenceId, position: index + 1 })),
       });
-      await enqueueIdentify(this.jobs, tx, orgId, id);
+      await enqueueLook(this.jobs, tx, orgId, id, purpose);
       return id;
     });
     return this.reader.get(principal, sessionId);
@@ -69,14 +70,44 @@ export class CapturesService {
     return this.reader.get(principal, sessionId);
   }
 
-  /** Where the things go, before they are added. */
-  async update(principal: Principal, sessionId: string, { placeId }: UpdateCaptureInput): Promise<CaptureView> {
-    await inHousehold(this.prisma, principal, async (tx) => {
+  /** Where the things go before they are added, and what the photos are for. */
+  async update(principal: Principal, sessionId: string, { placeId, purpose }: UpdateCaptureInput): Promise<CaptureView> {
+    await inHousehold(this.prisma, principal, async (tx, orgId) => {
       if (placeId) await this.places.lockUsable(tx, placeId);
       await lockSession(tx, sessionId);
-      await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
+      if (placeId !== undefined) await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
+      if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose);
     });
     return this.reader.get(principal, sessionId);
+  }
+
+  /**
+   * The person says the photos are for something else. What was already found for
+   * that purpose is kept and shown again; else the photos are looked at.
+   */
+  private async changePurpose(
+    principal: Principal,
+    tx: Prisma.TransactionClient,
+    orgId: string,
+    sessionId: string,
+    purpose: CapturePurpose,
+  ): Promise<void> {
+    const session = await tx.captureSession.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: { purpose: true, status: true, placeResult: true, _count: { select: { proposals: true } } },
+    });
+    if (session.purpose === purpose) return;
+    const saved = await tx.captureAccept.count({ where: { sessionId, undoneAt: null } });
+    if (session.status === 'processing' || saved > 0) throw captureError('CAPTURE_STATE');
+    const found = purpose === 'place' ? session.placeResult !== null : session._count.proposals > 0;
+    await tx.captureSession.update({
+      where: { id: sessionId },
+      data: found
+        ? { purpose, status: 'ready', failureCode: null }
+        : { purpose, status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
+    });
+    if (found) await settleSession(tx, sessionId);
+    else await enqueueLook(this.jobs, tx, orgId, sessionId, purpose);
   }
 
   /** Only a failed capture is looked at again. */
@@ -88,7 +119,8 @@ export class CapturesService {
         data: { status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId },
       });
       if (count === 0) throw captureError('CAPTURE_STATE');
-      await enqueueIdentify(this.jobs, tx, orgId, sessionId);
+      const { purpose } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true } });
+      await enqueueLook(this.jobs, tx, orgId, sessionId, purpose as CapturePurpose);
     });
     return this.reader.get(principal, sessionId);
   }

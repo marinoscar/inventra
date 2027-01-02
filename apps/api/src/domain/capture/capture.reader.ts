@@ -49,7 +49,7 @@ export class CaptureReader {
   }
 
   private async views(principal: Principal, read: (tx: Prisma.TransactionClient) => Promise<SessionRow[]>): Promise<CaptureView[]> {
-    const { rows, places, products } = await inHousehold(this.prisma, principal, async (tx) => {
+    const { rows, places, products, directory } = await inHousehold(this.prisma, principal, async (tx) => {
       const rows = await read(tx);
       const proposals = rows.flatMap((row) => row.proposals);
       const places = await this.places.locate(
@@ -62,13 +62,14 @@ export class CaptureReader {
         const held = await this.lots.stockLeft(tx, id);
         products.set(id, { id, name, held: held.toNumber(), archived: archivedAt !== null });
       }
-      return { rows, places, products };
+      const directory = rows.some((row) => row.purpose === 'place') ? await this.places.directory(tx) : [];
+      return { rows, places, products, directory };
     });
     // Outside the transaction: signing links reads the store.
     const pictures = await this.evidence.describe(
       principal,
       rows.flatMap((row) => row.photos.map((photo) => photo.evidenceId)),
     );
-    return rows.map((row) => captureView(row, { places, products, pictures }));
+    return rows.map((row) => captureView(row, { places, products, pictures, directory }));
   }
 }

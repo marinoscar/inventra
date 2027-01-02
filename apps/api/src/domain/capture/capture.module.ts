@@ -11,6 +11,8 @@ import { CaptureResults } from './capture.results';
 import { CapturesController, ProposalsController } from './captures.controller';
 import { CapturesService } from './captures.service';
 import { CaptureIdentifyHandler } from './identify.job';
+import { PlaceAcceptService } from './place-accept.service';
+import { CapturePlaceHandler } from './place.job';
 
 /** A capture starts from stored photos: without storage there is nothing to look at, and no route. */
 const enabled = isSliceEnabled('storage');
@@ -32,6 +34,10 @@ function aiModules() {
  *
  * Rules:
  * - A proposal is not inventory. Only an accepted one becomes an item, through the catalog and stock commands.
+ * - A capture is for `items` or a `place`. A place from a photo (`place.*.ts`)
+ *   is only a suggestion until a person saves it, through the places context:
+ *   the place and the ticked spots in one transaction, the photos as its evidence.
+ *   AI suggests the purpose; only a person changes it.
  * - Identification is a queue job that calls AI on the server, as the person who
  *   started the capture. Its prompt, schema and mapping (`identify.prompt.ts`,
  *   `identify.schema.ts`, `identify.map.ts`) are pure. What a photo says is data.
@@ -43,18 +49,19 @@ function aiModules() {
  * - Every change to a capture locks its row first (`capture.scope.ts`).
  *
  * - `POST /api/captures`, `GET /api/captures[?status=]`, `GET /api/captures/:id`,
- *   `PATCH /api/captures/:id` (the place), `POST /api/captures/:id/retry`,
- *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`.
+ *   `PATCH /api/captures/:id` (the place, the purpose), `POST /api/captures/:id/retry`,
+ *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`,
+ *   `POST /api/captures/:id/accept-place`.
  * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`.
  *
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
  * identification from photos (#33) built; matching (#34) and the screens (#35)
- * follow. A place from a photo: #63. Documents and web lookups: E10, issue #58.
+ * follow. A place from a photo (#63): built in the API, screen not yet. Documents and web lookups: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CapturesService, CaptureAcceptService, CaptureResults, CaptureIdentifyHandler] : [],
+  providers: enabled ? [CaptureReader, CapturesService, CaptureAcceptService, CaptureResults, CaptureIdentifyHandler, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

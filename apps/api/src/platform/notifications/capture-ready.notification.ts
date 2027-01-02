@@ -11,11 +11,16 @@ import type { BrowserNotificationTemplate, NotificationRegistration } from '@mar
 export const CAPTURE_READY_EVENT = 'capture.ready';
 
 const browserTemplate: BrowserNotificationTemplate = (data) => {
-  const { count, captureId } = data as { count?: unknown; captureId?: unknown };
+  const { count, captureId, purpose } = data as { count?: unknown; captureId?: unknown; purpose?: unknown };
   const found = typeof count === 'number' ? count : 0;
   return {
     title: 'Your photos were looked at',
-    body: found === 0 ? 'Nothing was found in them.' : `${found} ${found === 1 ? 'thing is' : 'things are'} ready to review.`,
+    body:
+      found === 0
+        ? 'Nothing was found in them.'
+        : purpose === 'place'
+          ? 'A place is ready to review.'
+          : `${found} ${found === 1 ? 'thing is' : 'things are'} ready to review.`,
     link: typeof captureId === 'string' ? `/capture/${captureId}` : '/',
   };
 };

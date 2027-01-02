@@ -24,6 +24,8 @@ What to list:
 - A shelf, drawer or box gives one object per kind of thing on it. List separate household objects; group identical ones with a count.
 - Leave out furniture or walls that only hold the things. At most ${MAX_OBJECTS} objects. If there is nothing, answer with an empty list.
 
+showsPlace: true only when the photos are mainly of a room, a storage area or a piece of storage furniture as a whole, so that a person would record it as a place; false when they are of particular things.
+
 For each object:
 - photo: the number of the photo the box is on.
 - name: short and specific, the way a person would say it.

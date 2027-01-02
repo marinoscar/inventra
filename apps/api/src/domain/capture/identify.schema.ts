@@ -35,7 +35,11 @@ export const identifiedObjectSchema = z.object({
   confidence: z.number(),
 });
 
-export const identifyResultSchema = z.object({ objects: z.array(identifiedObjectSchema).max(MAX_OBJECTS) });
+export const identifyResultSchema = z.object({
+  /** The photos are of a room or a piece of storage as a whole, not of particular things. */
+  showsPlace: z.boolean(),
+  objects: z.array(identifiedObjectSchema).max(MAX_OBJECTS),
+});
 
 export type IdentifiedObject = z.infer<typeof identifiedObjectSchema>;
 export type IdentifyResult = z.infer<typeof identifyResultSchema>;

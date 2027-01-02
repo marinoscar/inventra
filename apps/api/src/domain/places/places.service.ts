@@ -16,6 +16,8 @@ const SELECT = {
   parentId: true,
   name: true,
   kind: true,
+  description: true,
+  extraDetails: true,
   sortOrder: true,
   archivedAt: true,
   labelCode: true,
@@ -91,8 +93,9 @@ export class PlacesService implements OnModuleInit {
     });
   }
 
-  create(principal: Principal, input: CreatePlaceDto): Promise<PlaceView> {
-    return this.run(principal, async (tx, orgId) => {
+  /** `outer`: the transaction of a command in another context (a place from a photo). */
+  create(principal: Principal, input: CreatePlaceDto, outer?: Prisma.TransactionClient): Promise<PlaceView> {
+    const work = async (tx: Prisma.TransactionClient, orgId: string) => {
       const propertyId = canonical(input.propertyId);
       const parentId = input.parentId ? canonical(input.parentId) : null;
       await lockProperties(tx, [propertyId]);
@@ -106,13 +109,16 @@ export class PlacesService implements OnModuleInit {
           parentId,
           name: input.name,
           kind: input.kind,
+          description: input.description,
+          extraDetails: input.extraDetails,
           labelCode: newLabelCode(),
           createdByUserId: principal.userId,
         },
         select: SELECT,
       });
       return this.view(tx, row.id, propertyId);
-    });
+    };
+    return outer ? work(outer, householdOf(principal)) : this.run(principal, work);
   }
 
   update(principal: Principal, placeId: string, patch: UpdatePlaceDto): Promise<PlaceView> {
@@ -256,6 +262,33 @@ export class PlacesService implements OnModuleInit {
           });
       }),
     );
+  }
+
+  /**
+   * The properties and places that take new things, by name, for another
+   * context that matches a name a person or a model gave.
+   */
+  async directory(tx: Prisma.TransactionClient) {
+    const properties = await tx.property.findMany({
+      where: { archivedAt: null },
+      select: { id: true, name: true, places: { select: SELECT } },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+    return properties.map(({ id, name, places }) => {
+      const map = byId(places);
+      return {
+        id,
+        name,
+        places: treeOrder(places)
+          .filter((place) => lineage(map, place.id).every((node) => !node.archivedAt))
+          .map((place) => ({
+            id: place.id,
+            parentId: place.parentId,
+            name: place.name,
+            path: lineage(map, place.id).map((node) => node.name),
+          })),
+      };
+    });
   }
 
   /** The time zone of the property a place is in; UTC when there is no such place. */

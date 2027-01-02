@@ -9,6 +9,7 @@ const CODES = {
   CAPTURE_NOT_A_PHOTO: { status: 400, message: 'Only photos can be captured.' },
   CAPTURE_UNKNOWN_ANSWER: { status: 400, message: 'That is not one of the choices.' },
   CAPTURE_ASSET_QUANTITY: { status: 400, message: 'Things tracked one by one need a whole number from 1 to 40.' },
+  CAPTURE_PLACE_EXISTS: { status: 409, message: 'You already have a place with this name. Add the photo to it?' },
 } as const;
 
 export type CaptureErrorCode = keyof typeof CODES;
