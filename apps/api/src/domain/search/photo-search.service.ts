@@ -48,8 +48,11 @@ export interface PhotoResult {
 
 type Bytes = { mimeType: string; bytes: Buffer };
 
-/** The model's answer against what was sent: an id it was not given, or given twice, says nothing. */
-export function judged<T extends { id: string }>(candidates: readonly T[], { matches }: Compared) {
+/**
+ * The model's answer against what was sent: an id it was not given, or given
+ * twice, says nothing, and what was sent without a picture is never the same one.
+ */
+export function judged<T extends { id: string; pictured: boolean }>(candidates: readonly T[], { matches }: Compared) {
   const left = new Map(candidates.map((each) => [each.id, each]));
   const same: (T & { why: string })[] = [];
   const similar: (T & { why: string })[] = [];
@@ -57,7 +60,7 @@ export function judged<T extends { id: string }>(candidates: readonly T[], { mat
     const candidate = left.get(id);
     if (!candidate) continue;
     left.delete(id);
-    if (relation !== 'different') (relation === 'same' ? same : similar).push({ ...candidate, why: why.slice(0, 120) });
+    if (relation !== 'different') (relation === 'same' && candidate.pictured ? same : similar).push({ ...candidate, why: why.slice(0, 120) });
   }
   return { same, similar };
 }
@@ -167,12 +170,15 @@ export class PhotoSearchService {
     const { activeOrgId: orgId, userId } = principal;
     const shown = found.flatMap((each) => each.picture?.evidenceId ?? []);
     const bytes = new Map((await this.evidence!.forModel(orgId!, shown)).map((each) => [each.evidenceId, each]));
-    const sent = found.map((item, at) => ({ id: `C${at + 1}`, item }));
+    const sent = found.map((item, at) => {
+      const picture = bytes.get(item.picture?.evidenceId ?? '') ?? null;
+      return { id: `C${at + 1}`, item, picture, pictured: picture !== null };
+    });
     const answer = await this.ai.ask(userId, orgId!, SEARCH_PHOTO_FEATURE_ID, {
       schema: compareSchema,
       schemaName: COMPARE_SCHEMA_NAME,
       instructions: COMPARE_INSTRUCTIONS,
-      input: compareInput(photo, text, sent.map(({ id, item }) => ({ id, name: item.name, picture: bytes.get(item.picture?.evidenceId ?? '') ?? null }))),
+      input: compareInput(photo, text, sent.map(({ id, item, picture }) => ({ id, name: item.name, picture }))),
     });
     const { same, similar } = judged(sent, answer);
     const match = ({ item, why }: (typeof same)[number]): PhotoMatch => ({ ...item, why });

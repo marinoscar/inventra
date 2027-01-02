@@ -205,7 +205,7 @@ describe('InventoryPage', () => {
 
     await screen.findByRole('link', { name: 'AA batteries' });
     expect(asked()).toEqual([query]);
-    expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('drill');
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('drill');
     expect(chip('Assets')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(chip('Hillside house')).toHaveAttribute('aria-pressed', 'true'));
     expect(chip('Everything')).toHaveAttribute('aria-pressed', 'false');

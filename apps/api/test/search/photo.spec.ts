@@ -2,7 +2,7 @@
 import { judged } from '../../src/domain/search/photo-search.service';
 import { compareInput, compareSchema } from '../../src/domain/search/search.ai';
 
-const sent = [{ id: 'C1' }, { id: 'C2' }, { id: 'C3' }];
+const sent = ['C1', 'C2', 'C3'].map((id) => ({ id, pictured: true }));
 
 describe('the second look', () => {
   it('splits the same one from similar things and drops different ones', () => {
@@ -13,8 +13,8 @@ describe('the second look', () => {
         { id: 'C3', relation: 'different', why: '' },
       ],
     });
-    expect(same).toEqual([{ id: 'C2', why: 'Same shape and screen' }]);
-    expect(similar).toEqual([{ id: 'C1', why: 'Also a handheld tool' }]);
+    expect(same).toEqual([{ id: 'C2', pictured: true, why: 'Same shape and screen' }]);
+    expect(similar).toEqual([{ id: 'C1', pictured: true, why: 'Also a handheld tool' }]);
   });
 
   it('ignores an id that was not sent, and one given twice', () => {
@@ -25,6 +25,11 @@ describe('the second look', () => {
         { id: 'C1', relation: 'same', why: 'y' },
       ],
     });
+    expect([same, similar.map((each) => each.id)]).toEqual([[], ['C1']]);
+  });
+
+  it('never calls the same one what was sent without a picture', () => {
+    const { same, similar } = judged([{ id: 'C1', pictured: false }], { matches: [{ id: 'C1', relation: 'same', why: 'Same name' }] });
     expect([same, similar.map((each) => each.id)]).toEqual([[], ['C1']]);
   });
 

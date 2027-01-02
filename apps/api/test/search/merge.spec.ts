@@ -5,7 +5,7 @@ import { readFacts, terms } from '../../src/domain/search/query-parse';
 import { addFilters } from '../../src/domain/search/search.service';
 import { decodeVector, embeddingKey, encodeVector, nearest, partsHash, partsOf } from '../../src/domain/search/vectors';
 
-const empty = { pinned: [], words: [], partial: [], near: [], otherWords: [], otherNear: [] };
+const empty = { pinned: [], words: [], partial: [], near: [], weak: [], otherWords: [], otherNear: [] };
 
 describe('merge', () => {
   it('ranks by both lists, each thing once', () => {
@@ -18,10 +18,10 @@ describe('merge', () => {
     expect(related).toEqual(['p']);
   });
 
-  it('claims no Best match by meaning alone unless something is close, and keeps the order', () => {
-    const lists = { ...empty, near: ['saw', 'knife'], partial: ['p'], close: false };
+  it('lists what is only somewhat near under Also related, words or not', () => {
+    const lists = { ...empty, weak: ['saw', 'knife'], partial: ['p'] };
     expect(merge(lists)).toEqual({ best: [], related: ['saw', 'knife', 'p'] });
-    expect(merge({ ...lists, words: ['saw'] }).best).toEqual(['saw', 'knife']);
+    expect(merge({ ...lists, words: ['hammer'], near: ['mallet'] })).toEqual({ best: ['hammer', 'mallet'], related: ['saw', 'knife', 'p'] });
   });
 
   it('lists under Also related what does not fit the facts', () => {

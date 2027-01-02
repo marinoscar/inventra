@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert, Box, Button, Chip, Divider, IconButton, InputAdornment, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -28,8 +28,26 @@ interface Uploaded {
   preview: string | null;
 }
 
+interface PhotoFindProps {
+  file: File;
+  onClose: () => void;
+  putPart?: PutPart;
+}
+
+const fileKeys = new WeakMap<File, number>();
+let files = 0;
+function fileKey(file: File) {
+  if (!fileKeys.has(file)) fileKeys.set(file, (files += 1));
+  return fileKeys.get(file);
+}
+
 /** Find by picture: the photo is uploaded, searched, and dropped unless the item is added from it. */
-export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () => void; putPart?: PutPart }) {
+export function PhotoFind(props: PhotoFindProps) {
+  // Nothing of one photo's search (result, rejections, words) is shown for another.
+  return <PhotoSearch key={fileKey(props.file)} {...props} />;
+}
+
+function PhotoSearch({ file, onClose, putPart }: PhotoFindProps) {
   const { api, viewer } = usePlatformHost();
   const navigate = useNavigate();
   const [uploaded, setUploaded] = useState<Uploaded | null>(null);
@@ -40,6 +58,8 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
   const [error, setError] = useState<string | null>(null);
   const [rejected, setRejected] = useState<ReadonlySet<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
+  /** The upload a search was asked for: the API removes that one later by itself. */
+  const searched = useRef<string | null>(null);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -47,13 +67,24 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
     setUploaded(null);
     setError(null);
     const storage = createStorageObjectsClient(api);
+    let object: string | null = null;
+    // A photo left before it was searched has no one to remove it.
+    const discard = () => {
+      if (object && searched.current !== object) void storage.remove(object).catch(() => undefined);
+    };
     preparePhoto(file)
       .then((prepared) => uploadObject(storage, prepared, { signal: abort.signal, onProgress: () => undefined, putPart }))
-      .then((object) => storage.waitForReady(object, { timeoutMs: 60_000 }))
+      .then((uploaded) => {
+        object = uploaded.id;
+        // Closed while it was being completed.
+        if (abort.signal.aborted) discard();
+        return storage.waitForReady(uploaded, { timeoutMs: 60_000 });
+      })
       .then((object) => !abort.signal.aborted && setUploaded({ objectId: object.id, preview }))
       .catch((e: unknown) => !abort.signal.aborted && setError(errorMessage(e)));
     return () => {
       abort.abort();
+      discard();
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [api, file, putPart, attempt]);
@@ -65,6 +96,7 @@ export function PhotoFind({ file, onClose, putPart }: { file: File; onClose: () 
     setError(null);
     setStep(0);
     const timer = setInterval(() => setStep((at) => Math.min(at + 1, STEPS.length - 1)), STEP_MS);
+    searched.current = uploaded.objectId;
     searchByPhoto(api, uploaded.objectId, words)
       .then((found) => current && setResult(found))
       .catch((e: unknown) => current && setError(isPlatformApiError(e) && e.status === 404 ? 'The photo is gone. Choose it again.' : errorMessage(e)))

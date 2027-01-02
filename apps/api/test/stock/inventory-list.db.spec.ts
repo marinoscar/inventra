@@ -145,6 +145,11 @@ describe('GET /api/inventory', () => {
     ['q=DRILL', ['Cordless drill', 'Old drill']],
     ['q=%25', []],
     ['q=_', []],
+    // Found by the search service: a trait, a typing mistake, and the archived ones.
+    ['q=tools', ['Cordless drill', 'Old drill']],
+    ['q=dril', ['Cordless drill', 'Old drill']],
+    ['q=tools&noPlace=true', ['Old drill']],
+    ['q=heatr&archived=true', ['Sold heater']],
     ['q=drill&noPlace=true', ['Old drill']],
     ['kind=stock&low=true&q=aa', ['AA batteries']],
   ])('filters by %s', async (query, expected) => {

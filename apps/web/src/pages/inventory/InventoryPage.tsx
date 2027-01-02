@@ -206,13 +206,13 @@ function Search({ value, onSearch }: { value: string; onSearch: (q: string) => v
   return (
     <TextField
       type="search"
-      label="Search by name"
+      label="Search"
       value={text}
       onChange={(event) => setText(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && text.trim()) navigate(`/search?${new URLSearchParams({ q: text.trim() })}`);
       }}
-      helperText="Press Enter to search traits, codes and places too"
+      helperText="Names, traits, codes and places. Press Enter for best matches."
       fullWidth
       slotProps={{
         htmlInput: { maxLength: 200 },

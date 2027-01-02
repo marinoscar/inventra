@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
+import { TextMatchRegistry } from '../text-match';
 import { PlacesService } from '../places/places.service';
 import type { ListInventoryQuery } from './inventory.schemas';
 
@@ -124,13 +125,16 @@ export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly places: PlacesService,
+    private readonly matches: TextMatchRegistry,
   ) {}
 
-  list(principal: Principal, query: ListInventoryQuery) {
-    const { page, pageSize, propertyId, placeId } = query;
+  async list(principal: Principal, query: ListInventoryQuery) {
+    const { page, pageSize, propertyId, placeId, q, archived } = query;
+    // Words also find by trait, code, place and with a typing mistake, as search does.
+    const matched = q ? await this.matches.matching(principal, q, archived) : [];
     return inHousehold(this.prisma, principal, async (tx, orgId) => {
       const within = propertyId || placeId ? await this.places.within(tx, { propertyId, placeId }) : null;
-      const found = await this.find(tx, orgId, query, within);
+      const found = await this.find(tx, orgId, query, within, matched);
       const total = found[0]?.total ?? 0;
       const items = await this.rows(
         tx,
@@ -144,7 +148,7 @@ export class InventoryService {
    * One statement: groups lots by product, adds the assets, filters, counts and
    * cuts the page. An empty page still returns one row, holding the count.
    */
-  private find(tx: Prisma.TransactionClient, orgId: string, query: ListInventoryQuery, within: string[] | null): Promise<Found[]> {
+  private find(tx: Prisma.TransactionClient, orgId: string, query: ListInventoryQuery, within: string[] | null, matched: string[]): Promise<Found[]> {
     const { kind, category, noPlace, low, expiringWithinDays, archived, q, sort, page, pageSize } = query;
     const inside = within ?? [];
     const filters = [Prisma.sql`archived = ${archived}`];
@@ -154,7 +158,7 @@ export class InventoryService {
     if (noPlace) filters.push(Prisma.sql`unplaced`);
     if (low) filters.push(Prisma.sql`low`);
     if (expiringWithinDays !== undefined) filters.push(Prisma.sql`next_expiry <= ${daysFromToday(expiringWithinDays)}::date`);
-    if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)})`);
+    if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)} OR coalesce(asset_id, product_id) = ANY(${matched}::uuid[]))`);
 
     return tx.$queryRaw<Found[]>`
       ${thingsCte(orgId, inside)},
