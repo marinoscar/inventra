@@ -183,6 +183,17 @@ export async function keep(w: World, token: string, bytes: Buffer, kind = 'photo
   return { ...done, duplicate: kept.duplicate };
 }
 
+/** Keeps that many different photos, a few at a time, and returns them in order. */
+export async function keepMany(w: World, token: string, count: number, width = 320, height = 240): Promise<Evidence[]> {
+  const AT_ONCE = 6;
+  const kept: Evidence[] = [];
+  while (kept.length < count) {
+    const next = Array.from({ length: Math.min(AT_ONCE, count - kept.length) }, (_, index) => width + kept.length + index);
+    kept.push(...(await Promise.all(next.map(async (wide) => keep(w, token, await picture(wide, height))))));
+  }
+  return kept;
+}
+
 export const storedOf = async (w: World, evidenceId: string) => {
   const row = await system(w).runAsSystem('migration-tooling', (tx) =>
     tx.evidence.findUniqueOrThrow({ where: { id: evidenceId }, select: { object: true, sha256: true, previews: true, focusSource: true } }),

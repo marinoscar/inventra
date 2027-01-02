@@ -10,21 +10,23 @@ import {
   FAKE_TEXT_MODEL_CAPABILITIES,
   type AiRuntimeHarness,
 } from '@marinoscar/platform-api/ai/testing';
-import { JOB_SETTLED_EVENT, JobSettledEvent, type Job } from '@marinoscar/platform-api/jobs';
+import { JOB_SETTLED_EVENT, JobSettledEvent } from '@marinoscar/platform-api/jobs';
 import { NotificationsService } from '@marinoscar/platform-api/notifications';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { CaptureResults } from '../../src/domain/capture/capture.results';
-import { captureViewSchema, toReviewViewSchema, type NewProposal } from '../../src/domain/capture/capture.schemas';
+import { toReviewViewSchema, type NewProposal } from '../../src/domain/capture/capture.schemas';
 import { CaptureIdentifyHandler } from '../../src/domain/capture/identify.job';
 import type { IdentifiedObject } from '../../src/domain/capture/identify.schema';
 import { CaptureLabelHandler } from '../../src/domain/capture/label.job';
 import { CapturePhotoReread } from '../../src/domain/capture/photo-reread';
-import { call, get, keep, made, picture, place, property, system, until, world, type Evidence } from '../evidence/harness';
+import { call, get, place, property, system, until, world } from '../evidence/harness';
 import { data } from '../places/households';
-import { hold } from './hold';
+import { batch, type Capture } from './batch';
 
 const w = world();
+const lab = batch(w, 36);
+const { photos, run, org, read, start, post, ok, bulk, accept, inventory, clear } = lab;
 /** A model the app's price list knows, so that the real price list prices it. */
 const MODEL = 'gpt-6-luna';
 const USAGE = { inputTokens: 1000, outputTokens: 500, cachedInputTokens: 200, reasoningTokens: 100 };
@@ -32,12 +34,8 @@ const USAGE = { inputTokens: 1000, outputTokens: 500, cachedInputTokens: 200, re
 const ONE_CALL = 0.000332;
 
 let ai: AiRuntimeHarness;
-let photos: Evidence[];
-let shelf: string;
 let box: string;
-let held: jest.SpyInstance;
 let notified: jest.SpyInstance;
-let run: (job: unknown) => Promise<void>;
 /** What the model answers with next: objects, or an error to throw. */
 let answers: Array<IdentifiedObject[] | Error> = [];
 let standing: IdentifiedObject[] = [];
@@ -67,35 +65,9 @@ const object = (name: string, changes: Partial<IdentifiedObject> = {}): Identifi
 });
 const drill = object('Cordless drill', { category: 'tools', attributes: [{ key: 'power_source', value: 'battery' }] });
 
-interface Proposal {
-  id: string;
-  status: string;
-  position: number;
-  name: string;
-  quantity: number;
-  categoryId: string | null;
-  placeId: string | null;
-  editedFields: string[];
-  photos: Array<{ photoId: string }>;
-  question: { kind: string } | null;
-}
-interface Capture {
-  id: string;
-  status: string;
-  failureCode: string | null;
-  costUsd: number | null;
-  photos: Array<{ id: string; evidenceId: string }>;
-  proposals: Proposal[];
-  groups: Array<{ id: string; position: number; status: string; failureCode: string | null; photoIds: string[] }>;
-  progress: { donePhotos: number; totalPhotos: number; found: number };
-  notShown: number;
-}
 type Review = ReturnType<typeof toReviewViewSchema.parse>;
 
 beforeAll(async () => {
-  const real = CaptureIdentifyHandler.prototype.process;
-  held = hold(CaptureIdentifyHandler);
-  run = (job) => real.call(w.app.get(CaptureIdentifyHandler, { strict: false }), job as Job);
   notified = jest.spyOn(w.app.get(NotificationsService, { strict: false }), 'notifyNow').mockResolvedValue(undefined as never);
   ai = createAiRuntimeHarness({
     models: [{ modelId: MODEL, capabilities: { ...FAKE_TEXT_MODEL_CAPABILITIES, inputModalities: ['text', 'image'] } }],
@@ -113,12 +85,8 @@ beforeAll(async () => {
   for (const handler of [CaptureIdentifyHandler, CaptureLabelHandler, CapturePhotoReread]) {
     Object.assign(w.app.get(handler, { strict: false }), { ai: ai.ai });
   }
-  photos = [];
-  for (let index = 0; index < 36; index += 1) photos.push(await keep(w, w.home, await picture(320 + index, 240)));
-  const home = await property(w);
-  shelf = await place(w, home);
-  box = await place(w, home);
-}, 120_000);
+  box = await place(w, await property(w));
+});
 
 beforeEach(() => {
   answers = [];
@@ -126,26 +94,10 @@ beforeEach(() => {
   notified.mockClear();
 });
 afterAll(() => {
-  held.mockRestore();
   notified.mockRestore();
 });
 
-const org = () => w.households.orgIds[0];
 const calls = () => ai.fake.callsTo('responses.create').length;
-const read = async (id: string) => {
-  const view = await get<Capture>(w, w.home, `/captures/${id}`);
-  captureViewSchema.parse(view);
-  return view;
-};
-const start = async (count: number, body: object = {}) => {
-  const view = await made<Capture>(w, w.home, '/captures', {
-    evidenceIds: photos.slice(0, count).map((photo) => photo.id),
-    placeId: shelf,
-    ...body,
-  });
-  captureViewSchema.parse(view);
-  return view;
-};
 /** The queued jobs of a capture, in the order of their groups. */
 const jobsOf = async (captureId: string) => {
   const { groups, jobs } = await system(w).runAsSystem('migration-tooling', async (tx) => ({
@@ -158,39 +110,10 @@ const jobsOf = async (captureId: string) => {
 const leave = (captureId: string) =>
   system(w).runAsSystem('migration-tooling', (tx) => tx.captureSession.update({ where: { id: captureId }, data: { watchedAt: null } }));
 
-const post = (url: string, payload?: object, token = w.home) =>
-  w.app.inject({
-    method: 'POST',
-    url: `/api${url}`,
-    headers: { authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
-    ...(payload ? { payload } : {}),
-  });
-const ok = async <T = Capture>(res: ReturnType<typeof post>): Promise<T> => {
-  const done = await res;
-  expect([done.statusCode < 300, done.statusCode < 300 ? '' : done.body]).toEqual([true, '']);
-  return data<T>(done);
-};
-const accept = (captureId: string, proposalIds: string[]) => post(`/captures/${captureId}/accept`, { proposalIds });
-const bulk = (captureId: string, proposalIds: string[], change: object, token = w.home) =>
-  post(`/captures/${captureId}/bulk`, { proposalIds, change }, token);
 const review = async (query = '', token = w.home): Promise<Review> => {
   const page = await get<Review>(w, token, `/captures/to-review${query}`);
   return toReviewViewSchema.parse(page);
 };
-const inventory = () =>
-  system(w).runAsSystem('migration-tooling', async (tx) => ({
-    products: await tx.product.count({ where: { orgId: org() } }),
-    assets: await tx.asset.count({ where: { orgId: org() } }),
-    lots: await tx.stockLot.count({ where: { orgId: org() } }),
-    movements: await tx.inventoryMovement.count({ where: { orgId: org() } }),
-  }));
-/** Rejects everything left, so that the capture leaves "To review". */
-const clear = async (captureId: string) => {
-  const view = await read(captureId);
-  const open = view.proposals.filter((each) => each.status === 'ready' || each.status === 'needs_answer');
-  if (open.length) await ok(bulk(captureId, open.map((each) => each.id), { reject: true }));
-};
-
 describe('36 photos', () => {
   it('make 8 groups; one failing keeps the others; review and accept go on while it runs; only the failed one is tried again', async () => {
     const before = await inventory();
@@ -481,74 +404,7 @@ describe('while it is still being looked at', () => {
   });
 });
 
-/** A capture of 25 photos with 200 things, handed over group by group. */
-async function full(change: (name: string, index: number) => NewProposal = (name) => ({ name })): Promise<Capture> {
-  const capture = await start(25);
-  const results = w.app.get(CaptureResults, { strict: false });
-  for (const [g, group] of capture.groups.entries()) {
-    const photoId = group.photoIds[0]!;
-    const found = Array.from({ length: 40 }, (_, i) => ({ photoId, ...change(`Thing ${capture.id.slice(0, 4)} ${1000 + g * 40 + i}`, g * 40 + i) }));
-    expect(await results.ready(org(), capture.id, found, { model: MODEL, costUsd: 0.001 }, null, group.id)).toBeTruthy();
-  }
-  return read(capture.id);
-}
-
-describe('add many', () => {
-  it('adds 200 at once within the transaction’s limit, and one undo reverses the whole press', async () => {
-    const view = await full();
-    expect([view.proposals.length, view.notShown, view.costUsd]).toEqual([200, 0, 0.005]);
-    const before = await inventory();
-    const ids = view.proposals.map((each) => each.id);
-    let started = Date.now();
-    const done = await ok<{ accept: { id: string; items: unknown[] }; capture: Capture }>(accept(view.id, ids));
-    const accepting = Date.now() - started;
-    expect(done.accept.items).toHaveLength(200);
-    expect(done.capture.status).toBe('done');
-    started = Date.now();
-    const undone = await ok(post(`/captures/${view.id}/accepts/${done.accept.id}/undo`));
-    const undoing = Date.now() - started;
-    process.stdout.write(`200 items: accepted in ${accepting} ms, undone in ${undoing} ms\n`);
-    expect([accepting < 60_000, undoing < 60_000]).toEqual([true, true]);
-    expect(undone.status).toBe('ready');
-    expect(undone.proposals.every((each) => each.status === 'ready')).toBe(true);
-    const after = await inventory();
-    const active = await system(w).runAsSystem('migration-tooling', (tx) => tx.product.count({ where: { orgId: org(), archivedAt: null, name: { startsWith: `Thing ${view.id.slice(0, 4)}` } } }));
-    expect([active, after.lots >= before.lots]).toEqual([0, true]);
-    await clear(view.id);
-  }, 180_000);
-
-  it('adds none when one cannot be added, and names it', async () => {
-    const view = await full((name, index) => (index === 120 ? { name, trackAs: 'asset', quantity: 41 } : { name }));
-    const before = await inventory();
-    const bad = view.proposals[120]!;
-    const res = await accept(view.id, view.proposals.map((each) => each.id));
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ code: 'CAPTURE_ASSET_QUANTITY', details: { proposalId: bad.id } });
-    expect(await inventory()).toEqual(before);
-    expect((await read(view.id)).proposals.every((each) => each.status === 'ready')).toBe(true);
-    // A refusal from below the context names it too.
-    const gone = await place(w, await property(w));
-    await ok(w.app.inject({ method: 'PATCH', url: `/api/proposals/${bad.id}`, headers: { authorization: `Bearer ${w.home}` }, payload: { placeId: gone, quantity: 1 } }));
-    await ok(post(`/places/${gone}/archive`));
-    const refused = await accept(view.id, [view.proposals[0]!.id, bad.id]);
-    expect(refused.statusCode).toBeGreaterThanOrEqual(400);
-    expect(refused.json()).toMatchObject({ details: { proposalId: bad.id } });
-    expect(await inventory()).toEqual(before);
-    await clear(view.id);
-  }, 180_000);
-
-  it('shows at most 200 and says how many more there were', async () => {
-    const capture = await start(36);
-    const results = w.app.get(CaptureResults, { strict: false });
-    for (const [g, group] of capture.groups.entries()) {
-      const found = Array.from({ length: 30 }, (_, i) => ({ name: `Over ${2000 + g * 30 + i}` }));
-      await results.ready(org(), capture.id, found, {}, null, group.id);
-    }
-    const view = await read(capture.id);
-    expect([view.proposals.length, view.notShown, view.status]).toEqual([200, 40, 'ready']);
-    await clear(capture.id);
-  }, 120_000);
-
+describe('change many', () => {
   it('sets a place or a category on many, or rejects them, all or nothing', async () => {
     const capture = await start(2);
     answers = [[object('Kettle'), object('Ladder'), object('Anvil')]];
@@ -577,7 +433,7 @@ describe('add many', () => {
 
 describe('to review', () => {
   it('lists the open batches by section, newest first, paged, and filtered by place', async () => {
-    const handOver = async (count: number, placeId = shelf) => {
+    const handOver = async (count: number, placeId = lab.shelf) => {
       const capture = await start(count, { placeId });
       answers = [[object('Kettle'), object('Ladder', { countIsCertain: false })]];
       standing = [];
