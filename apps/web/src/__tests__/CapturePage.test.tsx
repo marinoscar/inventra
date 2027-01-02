@@ -1,0 +1,91 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { PlatformHostProvider } from '@marinoscar/platform-web/core';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+
+import { CapturePage } from '../pages/capture/CapturePage';
+import { handOver } from '../pages/capture/handoff';
+import { capture } from './captureFixtures';
+import { responses } from './propertiesFixtures';
+import { invented, uploadHost } from './uploadFixtures';
+
+vi.mock('../uploads/uploadObject', () => ({ uploadObject: async () => ({ id: 'o1' }) }));
+vi.mock('../uploads/preparePhoto', async (original) => ({
+  ...(await original<typeof import('../uploads/preparePhoto')>()),
+  preparePhoto: async (file: File) => ({ blob: file, name: file.name, mimeType: 'image/jpeg' }),
+}));
+
+const PERMISSIONS = ['capture:use', 'inventory:write', 'places:read', 'places:write'];
+
+function Address() {
+  return <div data-testid="address">{useLocation().pathname}</div>;
+}
+
+function renderPage({ ai = true, answers = {} as Record<string, unknown> } = {}) {
+  const host = uploadHost(
+    { ...responses, 'GET /captures?pageSize=10': { items: [] }, 'POST /captures': capture({ id: 'new' }), ...answers },
+    PERMISSIONS,
+  );
+  vi.spyOn(host.viewer, 'isFeatureEnabled').mockImplementation((feature) => ai && feature === 'ai');
+  render(
+    <PlatformHostProvider host={host}>
+      <MemoryRouter initialEntries={['/capture']}>
+        <CapturePage />
+        <Address />
+      </MemoryRouter>
+    </PlatformHostProvider>,
+  );
+  const posted = (path: string) => host.requests.filter((r) => r.method === 'POST' && r.path === path).map((r) => r.body);
+  return { host, posted };
+}
+
+const choose = (...names: string[]) => fireEvent.change(screen.getByTestId('file-input'), { target: { files: names.map((name) => invented(name)) } });
+const find = () => screen.getByRole('button', { name: 'Find what is in them' });
+
+beforeEach(() => localStorage.clear());
+
+describe('CapturePage', () => {
+  it('sends the saved photos and the place said in words, then opens the capture', async () => {
+    const { posted } = renderPage();
+    await screen.findByRole('button', { name: 'Choose photos' });
+    choose('shelf.jpg');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Where does it go?' }), { target: { value: 'garage' } });
+    await screen.findByText('Hillside house, Garage');
+    await waitFor(() => expect(find()).toBeEnabled());
+    fireEvent.click(find());
+
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/capture/new'));
+    expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], placeId: 'garage' }]);
+    expect(localStorage.getItem('inventra.capture.lastPlace')).toBe('garage');
+  });
+
+  it('starts with the last place used', async () => {
+    localStorage.setItem('inventra.capture.lastPlace', 'pantry');
+    renderPage();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Where does it go?' })).toHaveValue('Hillside house, Pantry'));
+  });
+
+  it('takes at most ten photos', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Choose photos' });
+    choose(...Array.from({ length: 12 }, (_, i) => `photo-${i}.jpg`));
+    expect(await screen.findByText('Up to 10 photos at a time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+  });
+
+  it('takes the photos handed over by the camera button', async () => {
+    handOver([invented('from-camera.jpg')]);
+    renderPage();
+    expect(await screen.findByRole('listitem', { name: 'from-camera.jpg' })).toBeInTheDocument();
+  });
+
+  it('lists what still waits for the person', async () => {
+    renderPage({ answers: { 'GET /captures?pageSize=10': { items: [capture()] } } });
+    expect(await screen.findByRole('link', { name: /1 photo, Pantry/ })).toHaveTextContent('3 things to check');
+  });
+
+  it('offers adding by hand while AI is off', async () => {
+    renderPage({ ai: false });
+    expect(screen.getByRole('link', { name: 'Add by hand' })).toHaveAttribute('href', '/inventory/new');
+    expect(screen.queryByRole('button', { name: 'Find what is in them' })).not.toBeInTheDocument();
+  });
+});

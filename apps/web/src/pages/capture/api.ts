@@ -1,0 +1,121 @@
+// The capture routes (`/api/captures`, `/api/proposals`) and what they answer
+// with. The API decides every rule; this file only names the routes and shapes.
+import type { PlatformApiClient } from '@marinoscar/platform-web/core';
+import type { Attributes } from '@app/shared';
+
+import type { PictureData } from '../../pictures/api';
+import type { Rect } from '../../pictures/framing';
+import type { PlaceRef } from '../inventory/itemApi';
+
+export type CaptureStatus = 'processing' | 'ready' | 'done' | 'failed';
+export type ProposalStatus = 'ready' | 'needs_answer' | 'accepted' | 'rejected';
+export type TrackAs = 'stock' | 'asset';
+
+export interface Question {
+  text: string;
+  detail: string | null;
+  options: Array<{ id: string; label: string }>;
+}
+
+export interface Match {
+  outcome: 'match' | 'likely' | 'possible' | 'none';
+  rule: 'barcode' | 'model' | 'attributes' | 'name' | null;
+  reason: string | null;
+  candidates: Array<{ productId: string; name: string; reason: string | null }>;
+}
+
+export interface ExtraDetail {
+  label: string;
+  value: string;
+}
+
+export interface Proposal {
+  id: string;
+  sessionId: string;
+  photoId: string | null;
+  box: Rect | null;
+  position: number;
+  status: ProposalStatus;
+  name: string;
+  description: string | null;
+  looks: string | null;
+  usedFor: string | null;
+  alsoCalled: string[];
+  labelText: string | null;
+  brand: string | null;
+  model: string | null;
+  categoryId: string | null;
+  attributes: Attributes;
+  extraDetails: ExtraDetail[];
+  quantity: number;
+  countIsCertain: boolean;
+  trackAs: TrackAs;
+  placeId: string | null;
+  place: PlaceRef | null;
+  expiresOn: string | null;
+  match: Match | null;
+  productId: string | null;
+  product: { id: string; name: string; held: number; archived: boolean } | null;
+  question: Question | null;
+  editedFields: string[];
+  accepted: { acceptId: string; productId: string; assetIds: string[] } | null;
+  decidedBy: { id: string; name: string | null } | null;
+}
+
+export interface CapturePhoto {
+  id: string;
+  evidenceId: string;
+  position: number;
+  picture: PictureData | null;
+}
+
+export interface Capture {
+  id: string;
+  status: CaptureStatus;
+  failureCode: string | null;
+  placeId: string | null;
+  place: PlaceRef | null;
+  createdAt: string;
+  photos: CapturePhoto[];
+  proposals: Proposal[];
+  accepts: Array<{ id: string; proposalIds: string[]; createdAt: string; undoneAt: string | null }>;
+}
+
+/** What `PATCH /proposals/:id` takes: any value, and the answer to its question. */
+export interface ProposalPatch {
+  name?: string;
+  description?: string | null;
+  looks?: string | null;
+  usedFor?: string | null;
+  alsoCalled?: string[];
+  labelText?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  categoryId?: string | null;
+  attributes?: Attributes;
+  extraDetails?: ExtraDetail[];
+  quantity?: number;
+  trackAs?: TrackAs;
+  placeId?: string | null;
+  expiresOn?: string | null;
+  productId?: string | null;
+  answer?: { optionId: string } | { other: true };
+}
+
+const path = (id: string) => `/captures/${encodeURIComponent(id)}`;
+
+export const createCapture = (api: PlatformApiClient, input: { evidenceIds: string[]; placeId?: string }) =>
+  api.post<Capture>('/captures', input);
+export const listCaptures = (api: PlatformApiClient) => api.get<{ items: Capture[] }>('/captures?pageSize=10');
+export const getCapture = (api: PlatformApiClient, id: string) => api.get<Capture>(path(id));
+export const setCapturePlace = (api: PlatformApiClient, id: string, placeId: string | null) => api.patch<Capture>(path(id), { placeId });
+export const retryCapture = (api: PlatformApiClient, id: string) => api.post<Capture>(`${path(id)}/retry`);
+export const acceptProposals = (api: PlatformApiClient, id: string, input: { proposalIds: string[]; placeId?: string | null }, key: string) =>
+  api.post<{ accept: { id: string; items: Array<{ proposalId: string }> }; capture: Capture }>(`${path(id)}/accept`, input, {
+    headers: { 'Idempotency-Key': key },
+  });
+export const undoAccept = (api: PlatformApiClient, id: string, acceptId: string) =>
+  api.post<Capture>(`${path(id)}/accepts/${encodeURIComponent(acceptId)}/undo`);
+export const updateProposal = (api: PlatformApiClient, id: string, patch: ProposalPatch) =>
+  api.patch<Capture>(`/proposals/${encodeURIComponent(id)}`, patch);
+export const rejectProposal = (api: PlatformApiClient, id: string) => api.post<Capture>(`/proposals/${encodeURIComponent(id)}/reject`);

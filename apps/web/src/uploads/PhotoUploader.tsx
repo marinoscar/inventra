@@ -1,7 +1,7 @@
 // "Add photos": choose, take, drop or paste, then watch each one upload
 // (docs/images/mock/phone-upload.png). Pages and the Capture flow place it and
 // say what the files are linked to. The camera is the device's own.
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
 import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, LinearProgress, Link, Stack, Typography, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
@@ -18,12 +18,20 @@ import { LEAVE_QUESTION, useUploadQueue, type Evidence, type UploadItem, type Us
 
 export interface PhotoUploaderProps extends Omit<UseUploadQueueOptions, 'onStorageUnavailable'> {
   title?: string;
+  /** No heading and back arrow: the page has its own. `title` still names the section. */
+  bare?: boolean;
   /** Also accept PDF documents. */
   allowDocuments?: boolean;
   /** Shows the back arrow and Cancel. */
   onCancel?: () => void;
   /** What comes next, given what was saved. Without it there is no such button. */
-  primaryAction?: { label: string; onClick: (saved: Evidence[]) => void };
+  primaryAction?: { label: string; onClick: (saved: Evidence[]) => void; disabled?: boolean; /** Wait until every file is saved. */ waitForAll?: boolean };
+  /** No more than this many files. */
+  maxFiles?: number;
+  /** Files chosen on another screen, asked for once uploading is possible. */
+  takeFiles?: () => File[];
+  /** Between the files and the buttons. */
+  children?: ReactNode;
 }
 
 const action = { minHeight: 48, borderRadius: 2.5 } as const;
@@ -102,7 +110,7 @@ function Tile({ item, onRetry, onCancel }: { item: UploadItem; onRetry: () => vo
   );
 }
 
-export function PhotoUploader({ title = 'Add photos', allowDocuments = false, onCancel, primaryAction, ...options }: PhotoUploaderProps) {
+export function PhotoUploader({ title = 'Add photos', bare = false, allowDocuments = false, onCancel, primaryAction, maxFiles, takeFiles, children, ...options }: PhotoUploaderProps) {
   const { api, viewer } = usePlatformHost();
   const [storage, setStorage] = useState<'checking' | 'ready' | 'off'>('checking');
   const [refused, setRefused] = useState(false);
@@ -123,6 +131,9 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
   const canWrite = viewer.hasPermission('inventory:write');
   const open = canWrite && storage === 'ready';
 
+  const [full, setFull] = useState(false);
+  const chosen = useRef(0);
+  chosen.current = items.length;
   const choose = useCallback(
     (files: Iterable<File>) => {
       const all = Array.from(files);
@@ -131,10 +142,22 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
         return type.startsWith('image/') || (allowDocuments && type === 'application/pdf');
       });
       setRefused(wanted.length < all.length);
-      if (wanted.length) add(wanted);
+      const room = maxFiles === undefined ? wanted.length : Math.max(0, maxFiles - chosen.current);
+      setFull(wanted.length > room);
+      if (room && wanted.length) add(wanted.slice(0, room));
     },
-    [add, allowDocuments],
+    [add, allowDocuments, maxFiles],
   );
+
+  // After a tick, so that a screen mounted twice in development takes them once.
+  useEffect(() => {
+    if (!open || !takeFiles) return;
+    const timer = setTimeout(() => {
+      const waiting = takeFiles();
+      if (waiting.length) choose(waiting);
+    });
+    return () => clearTimeout(timer);
+  }, [open, takeFiles, choose]);
 
   useEffect(() => {
     if (!open) return;
@@ -171,16 +194,18 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
 
   return (
     <Box component="section" aria-label={title} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={dropped}>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
-        {onCancel && (
-          <IconButton aria-label="Back" onClick={back} sx={{ width: 44, height: 44 }}>
-            <ArrowBackIosNewIcon fontSize="small" />
-          </IconButton>
-        )}
-        <Typography variant="h5" component="h2">
-          {title}
-        </Typography>
-      </Stack>
+      {!bare && (
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 3 }}>
+          {onCancel && (
+            <IconButton aria-label="Back" onClick={back} sx={{ width: 44, height: 44 }}>
+              <ArrowBackIosNewIcon fontSize="small" />
+            </IconButton>
+          )}
+          <Typography variant="h5" component="h2">
+            {title}
+          </Typography>
+        </Stack>
+      )}
 
       {storage === 'checking' && <CircularProgress aria-label="Loading" />}
       {storage === 'off' && (
@@ -229,6 +254,12 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
         </Alert>
       )}
 
+      {full && (
+        <Alert severity="info" sx={{ mb: 2 }} onClose={() => setFull(false)}>
+          Up to {maxFiles} {noun} at a time.
+        </Alert>
+      )}
+
       {items.length > 0 && (
         <>
           <Box
@@ -250,8 +281,10 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
         </>
       )}
 
+      {children}
+
       {(onCancel || primaryAction || pending) && (
-        <Stack direction="row" sx={{ gap: 2, mt: 3 }}>
+        <Stack direction="row" useFlexGap sx={{ gap: 2, mt: 3, flexWrap: 'wrap' }}>
           {(onCancel || pending) && (
             <Button
               variant="outlined"
@@ -266,7 +299,7 @@ export function PhotoUploader({ title = 'Add photos', allowDocuments = false, on
             </Button>
           )}
           {primaryAction && (storage !== 'off' || saved.length > 0) && (
-            <Button variant="contained" sx={{ ...action, flex: 1 }} disabled={saved.length === 0} onClick={() => primaryAction.onClick(saved)}>
+            <Button variant="contained" sx={{ ...action, flex: 1 }} disabled={saved.length === 0 || primaryAction.disabled || (primaryAction.waitForAll && pending)} onClick={() => primaryAction.onClick(saved)}>
               {primaryAction.label}
             </Button>
           )}

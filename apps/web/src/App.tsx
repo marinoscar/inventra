@@ -48,6 +48,8 @@ import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ItemPage } from './pages/inventory/ItemPage';
+import { CapturePage } from './pages/capture/CapturePage';
+import { ReviewPage } from './pages/capture/ReviewPage';
 import { NotesPage } from './pages/NotesPage';
 import { PlannedPage } from './pages/PlannedPage';
 import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
@@ -190,6 +192,8 @@ export function AppRoutes() {
           <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
           <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
           <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />
+          <Route path="capture" element={<Gate permission="capture:use"><CapturePage /></Gate>} />
+          <Route path="capture/:id" element={<Gate permission="capture:use"><ReviewPage /></Gate>} />
           <Route path="evidence/:id" element={<Gate permission="inventory:read"><EvidencePage /></Gate>} />
           {/* One page for all three addresses: the child routes only name what is open. */}
           <Route path="properties" element={<Gate permission="places:read"><PropertiesPage /></Gate>}>

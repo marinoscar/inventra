@@ -1,0 +1,56 @@
+// How a proposal reads in the list. Display only: what it is and whether it can
+// be added come from the API.
+import { CATEGORIES } from '@app/shared';
+
+import { dateLabel } from '../inventory/itemApi';
+import type { Capture, Proposal } from './api';
+
+export const isOpen = (proposal: Proposal) => proposal.status === 'ready' || proposal.status === 'needs_answer';
+export const needsYou = (proposal: Proposal) => proposal.status === 'needs_answer';
+
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export type Tone = 'primary' | 'warning' | 'neutral';
+
+export function chipOf(proposal: Proposal): { label: string; tone: Tone } | null {
+  if (needsYou(proposal)) return { label: 'Needs you', tone: 'warning' };
+  if (proposal.productId) return { label: 'Known item', tone: 'primary' };
+  if (!proposal.countIsCertain && !proposal.editedFields.includes('quantity')) return { label: 'Check count', tone: 'primary' };
+  if (proposal.labelText) return { label: 'Label read', tone: 'primary' };
+  return null;
+}
+
+/** What it was matched to and why; else the most useful thing known about it. */
+export function lineOf(proposal: Proposal): string {
+  if (needsYou(proposal)) return proposal.question?.text ?? 'Tap to answer';
+  const { product, match } = proposal;
+  if (product) {
+    const same = product.name === proposal.name;
+    const first = same ? (product.held > 0 ? `You have ${product.held} already` : 'Matches what you have') : `Matches ${product.name}`;
+    return match?.reason ? `${first}. ${match.reason}` : first;
+  }
+  const maybe = match && match.outcome !== 'none' ? match.candidates[0] : undefined;
+  if (maybe) return `Might be ${maybe.name}`;
+  if (proposal.expiresOn) return `Best by ${dateLabel(proposal.expiresOn)}`;
+  if (!proposal.countIsCertain) return 'Count from photo';
+  const made = [proposal.brand, proposal.model].filter(Boolean).join(' ');
+  return made || CATEGORIES.find((category) => category.id === proposal.categoryId)?.label || 'No category';
+}
+
+export const countLabel = (proposal: Proposal) => (proposal.productId ? `+${proposal.quantity}` : `${proposal.quantity}`);
+
+/** Where it will go: its own place, else the capture's. */
+export const placeOf = (proposal: Proposal, capture: Capture) => proposal.place ?? capture.place;
+
+const FAILURES: Record<string, string> = {
+  AI_DISABLED: 'AI is off, so the photos were not looked at.',
+  AI_KEY_REQUIRED: 'An AI key is needed before photos can be looked at.',
+  UNREADABLE_RESULT: 'The answer could not be read.',
+  IDENTIFY_NOT_AVAILABLE: 'Looking at photos is not available yet.',
+};
+
+export function failureText(code: string | null): string {
+  if (code && FAILURES[code]) return FAILURES[code];
+  if (code && /LIMIT|BUDGET|QUOTA/.test(code)) return 'The AI limit has been reached. Try again later.';
+  return 'Something went wrong while looking at the photos.';
+}
