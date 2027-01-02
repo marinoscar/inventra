@@ -39,6 +39,7 @@ model Product {
   proposals     Proposal[]
   /// "It is different" (capture context).
   matchRejections MatchRejection[]
+  searchEntries   SearchEntry[]
 
   @@unique([orgId, id])
   @@index([orgId, name])
@@ -83,6 +84,7 @@ model Asset {
   /// The asset's history (stock context).
   lines   MovementLine[]
   evidenceLinks EvidenceLink[]
+  searchEntries SearchEntry[]
 
   @@unique([orgId, id])
   @@index([orgId, productId])

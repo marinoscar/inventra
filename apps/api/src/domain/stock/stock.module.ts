@@ -50,6 +50,6 @@ import { StockHoldings } from './stock.holdings';
   imports: [PlacesModule, CatalogModule],
   controllers: [InventoryController, ItemsController, LotsController, MovementsController],
   providers: [InventoryService, ItemsService, LotsService, MovementsService, StockHoldings],
-  exports: [ItemsService, LotsService, MovementsService],
+  exports: [InventoryService, ItemsService, LotsService, MovementsService],
 })
 export class StockModule {}

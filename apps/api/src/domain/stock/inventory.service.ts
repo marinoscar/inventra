@@ -32,7 +32,7 @@ export interface InventoryRow {
   lastConfirmedAt: Date | null;
 }
 
-interface Found {
+export interface Found {
   total: number;
   product_id: string | null;
   asset_id: string | null;
@@ -66,6 +66,51 @@ function orderBy(sort: ListInventoryQuery['sort']): Prisma.Sql {
 
 /** `%` and `_` in what a person typed are letters, not wildcards. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+/**
+ * `WITH held AS (...), things AS (...)`: a row per product's stock and per
+ * asset, also for search, which joins its index to it. `inside` are the places
+ * `in_places` answers for.
+ */
+export function thingsCte(orgId: string, inside: string[]): Prisma.Sql {
+  return Prisma.sql`
+      WITH held AS (
+        SELECT product_id,
+               sum(quantity) AS quantity,
+               min(expires_on) FILTER (WHERE quantity > 0) AS next_expiry,
+               max(last_confirmed_at) AS last_confirmed_at,
+               bool_or(place_id IS NULL AND quantity > 0) AS unplaced,
+               sum(quantity) FILTER (WHERE place_id IS NULL) AS unplaced_quantity,
+               coalesce(bool_or(place_id = ANY(${inside}::uuid[]) AND quantity > 0), false) AS in_places
+        FROM stock_lots
+        WHERE org_id = ${orgId}::uuid
+        GROUP BY product_id
+      ),
+      things AS (
+        SELECT p.id AS product_id, NULL::uuid AS asset_id, p.name, p.name AS product_name, p.category_id, 'stock' AS kind,
+               coalesce(h.quantity, 0) AS quantity, p.unit,
+               coalesce(coalesce(h.quantity, 0) < p.keep_at_least, false) AS low,
+               NULL::uuid AS asset_place_id, h.next_expiry, h.last_confirmed_at,
+               p.archived_at IS NOT NULL AS archived,
+               coalesce(h.unplaced, false) AS unplaced, coalesce(h.in_places, false) AS in_places,
+               coalesce(h.unplaced_quantity, 0) AS unplaced_quantity
+        FROM products p
+        LEFT JOIN held h ON h.product_id = p.id
+        WHERE p.org_id = ${orgId}::uuid
+          -- An emptied lot holds nothing: it does not keep a stock row beside the product's assets.
+          AND (coalesce(h.quantity, 0) > 0 OR p.keep_at_least > 0
+               OR NOT EXISTS (SELECT 1 FROM assets a WHERE a.org_id = p.org_id AND a.product_id = p.id))
+        UNION ALL
+        SELECT p.id, a.id, coalesce(a.name, p.name), p.name, p.category_id, 'asset',
+               1, p.unit, false, a.place_id, NULL::date, a.last_confirmed_at,
+               a.archived_at IS NOT NULL OR p.archived_at IS NOT NULL,
+               a.place_id IS NULL, coalesce(a.place_id = ANY(${inside}::uuid[]), false),
+               CASE WHEN a.place_id IS NULL THEN 1 ELSE 0 END
+        FROM assets a
+        JOIN products p ON p.org_id = a.org_id AND p.id = a.product_id
+        WHERE a.org_id = ${orgId}::uuid
+      )`;
+}
 
 const daysFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -112,42 +157,7 @@ export class InventoryService {
     if (q) filters.push(Prisma.sql`(name ILIKE ${contains(q)} OR product_name ILIKE ${contains(q)})`);
 
     return tx.$queryRaw<Found[]>`
-      WITH held AS (
-        SELECT product_id,
-               sum(quantity) AS quantity,
-               min(expires_on) FILTER (WHERE quantity > 0) AS next_expiry,
-               max(last_confirmed_at) AS last_confirmed_at,
-               bool_or(place_id IS NULL AND quantity > 0) AS unplaced,
-               sum(quantity) FILTER (WHERE place_id IS NULL) AS unplaced_quantity,
-               coalesce(bool_or(place_id = ANY(${inside}::uuid[]) AND quantity > 0), false) AS in_places
-        FROM stock_lots
-        WHERE org_id = ${orgId}::uuid
-        GROUP BY product_id
-      ),
-      things AS (
-        SELECT p.id AS product_id, NULL::uuid AS asset_id, p.name, p.name AS product_name, p.category_id, 'stock' AS kind,
-               coalesce(h.quantity, 0) AS quantity, p.unit,
-               coalesce(coalesce(h.quantity, 0) < p.keep_at_least, false) AS low,
-               NULL::uuid AS asset_place_id, h.next_expiry, h.last_confirmed_at,
-               p.archived_at IS NOT NULL AS archived,
-               coalesce(h.unplaced, false) AS unplaced, coalesce(h.in_places, false) AS in_places,
-               coalesce(h.unplaced_quantity, 0) AS unplaced_quantity
-        FROM products p
-        LEFT JOIN held h ON h.product_id = p.id
-        WHERE p.org_id = ${orgId}::uuid
-          -- An emptied lot holds nothing: it does not keep a stock row beside the product's assets.
-          AND (coalesce(h.quantity, 0) > 0 OR p.keep_at_least > 0
-               OR NOT EXISTS (SELECT 1 FROM assets a WHERE a.org_id = p.org_id AND a.product_id = p.id))
-        UNION ALL
-        SELECT p.id, a.id, coalesce(a.name, p.name), p.name, p.category_id, 'asset',
-               1, p.unit, false, a.place_id, NULL::date, a.last_confirmed_at,
-               a.archived_at IS NOT NULL OR p.archived_at IS NOT NULL,
-               a.place_id IS NULL, coalesce(a.place_id = ANY(${inside}::uuid[]), false),
-               CASE WHEN a.place_id IS NULL THEN 1 ELSE 0 END
-        FROM assets a
-        JOIN products p ON p.org_id = a.org_id AND p.id = a.product_id
-        WHERE a.org_id = ${orgId}::uuid
-      ),
+      ${thingsCte(orgId, inside)},
       matched AS (
         SELECT * FROM things WHERE ${Prisma.join(filters, ' AND ')}
       ),
@@ -166,7 +176,7 @@ export class InventoryService {
   }
 
   /** Adds where each row of the page is: one query for the lots, one for the places' names. */
-  private async rows(tx: Prisma.TransactionClient, found: (Found & { product_id: string })[]): Promise<InventoryRow[]> {
+  async rows(tx: Prisma.TransactionClient, found: (Found & { product_id: string })[]): Promise<InventoryRow[]> {
     const stockIds = found.filter((row) => row.kind === 'stock').map((row) => row.product_id);
     const amounts = await tx.stockLot.groupBy({
       by: ['productId', 'placeId'],

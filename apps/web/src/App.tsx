@@ -48,6 +48,7 @@ import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ItemPage } from './pages/inventory/ItemPage';
+import { SearchPage } from './pages/inventory/SearchPage';
 import { CapturePage } from './pages/capture/CapturePage';
 import { ReviewPage } from './pages/capture/ReviewPage';
 import { ReviewListPage } from './pages/review/ReviewListPage';
@@ -190,6 +191,7 @@ export function AppRoutes() {
         <Route element={shell}>
           <Route index element={<PlannedPage {...PLANNED_PAGES.ask} />} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
+          <Route path="inventory/search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
           <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
           <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
           <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />
