@@ -39,6 +39,9 @@ const object = {
   expiresOn: null,
   box: { x: 0.2, y: 0.2, w: 0.4, h: 0.4 },
   confidence: 0.95,
+  photos: [],
+  sources: [],
+  maybeSameAs: null,
 };
 
 interface Capture {
@@ -55,7 +58,7 @@ const handler = () => w.app.get(CaptureIdentifyHandler, { strict: false });
 beforeAll(async () => {
   ai = createAiRuntimeHarness({
     models: [{ modelId: HARNESS_MODEL, capabilities: { ...FAKE_TEXT_MODEL_CAPABILITIES, inputModalities: ['text', 'image'] } }],
-    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, objects: [object] }) }) },
+    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, objects: [object], strayPhotos: [] }) }) },
   });
   const me = data<{ id: string }>(await call(w, w.home, 'GET', '/auth/me'));
   ai.addUserKey(me.id, 'sk-invented', [HARNESS_MODEL]);

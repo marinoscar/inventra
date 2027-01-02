@@ -60,3 +60,56 @@ export function mergeLabel(target: LabelTarget, read: NewProposal): Omit<LabelTa
     confidence: Math.max(target.confidence ?? 0, read.confidence ?? 0),
   };
 }
+
+export interface RereadTarget extends LabelTarget {
+  description: string | null;
+  looks: string | null;
+  usedFor: string | null;
+  alsoCalled: string[];
+  quantity: number;
+  countIsCertain: boolean;
+}
+
+/**
+ * The values to write once an item was read again with other photos. Unlike a
+ * label, the reading replaces what was there, including with nothing, because
+ * what a photo that left had said may no longer be true. A value a person
+ * changed stays, always; so do the name and category when none was read.
+ */
+export function mergeReread(target: RereadTarget, read: NewProposal): Omit<RereadTarget, 'editedFields'> {
+  const edited = new Set(target.editedFields);
+  type Plain = 'name' | 'description' | 'looks' | 'usedFor' | 'alsoCalled' | 'labelText' | 'brand' | 'model' | 'expiresOn';
+  const pick = <K extends Plain>(field: K): RereadTarget[K] => (edited.has(field) ? target[field] : ((read[field] ?? (field === 'alsoCalled' ? [] : null)) as RereadTarget[K]));
+  const categoryId = edited.has('categoryId') ? target.categoryId : (read.categoryId ?? target.categoryId);
+  const category = CATEGORIES.find((candidate) => candidate.id === categoryId);
+  const merged: Attributes = { ...(read.attributes as Attributes | undefined) };
+  for (const field of edited) {
+    if (!field.startsWith('attributes.')) continue;
+    const key = field.slice('attributes.'.length);
+    if (target.attributes[key] === undefined) delete merged[key];
+    else merged[key] = target.attributes[key];
+  }
+  // Only what the category takes; if the two do not fit together, what was there.
+  const fits = (attributes: Attributes) => {
+    const known = Object.fromEntries(Object.entries(attributes).filter(([key]) => category?.attributes.some((definition) => definition.key === key)));
+    const parsed = category && attributesSchema(category).safeParse(known);
+    return parsed?.success ? parsed.data : null;
+  };
+  return {
+    name: pick('name'),
+    description: pick('description'),
+    looks: pick('looks'),
+    usedFor: pick('usedFor'),
+    alsoCalled: pick('alsoCalled'),
+    labelText: pick('labelText'),
+    brand: pick('brand'),
+    model: pick('model'),
+    expiresOn: pick('expiresOn'),
+    categoryId,
+    attributes: fits(merged) ?? fits(target.attributes) ?? {},
+    extraDetails: edited.has('extraDetails') ? target.extraDetails : (read.extraDetails ?? []),
+    quantity: edited.has('quantity') ? target.quantity : (read.quantity ?? target.quantity),
+    countIsCertain: edited.has('quantity') || (read.countIsCertain ?? true),
+    confidence: read.confidence ?? null,
+  };
+}

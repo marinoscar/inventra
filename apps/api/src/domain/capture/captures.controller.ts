@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Principal } from '@marinoscar/platform-api/core';
 import { Auth, CurrentPrincipal } from '@marinoscar/platform-api/identity';
@@ -7,9 +7,10 @@ import { idempotencyKeySchema } from '../stock/movements.schemas';
 import { stockError } from '../stock/stock.errors';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureReader } from './capture.reader';
-import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, LabelPhotoDto, ListCapturesQueryDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
+import { AcceptDto, AcceptPlaceDto, CreateCaptureDto, LabelPhotoDto, ListCapturesQueryDto, MovePhotoDto, ProposalPhotosDto, UpdateCaptureDto, UpdateProposalDto } from './capture.schemas';
 import { CapturesService } from './captures.service';
 import { PlaceAcceptService } from './place-accept.service';
+import { ProposalPhotosService } from './proposal-photos.service';
 
 const uuid = (id: string) => id.toLowerCase();
 
@@ -22,6 +23,7 @@ export class CapturesController {
     private readonly accepts: CaptureAcceptService,
     private readonly reader: CaptureReader,
     private readonly placeAccepts: PlaceAcceptService,
+    private readonly photos: ProposalPhotosService,
   ) {}
 
   @Post()
@@ -48,6 +50,18 @@ export class CapturesController {
   @ApiOperation({ summary: 'Say where the things go, or what the photos are for' })
   update(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateCaptureDto) {
     return this.captures.update(principal, uuid(id), body);
+  }
+
+  @Put(':id/photos/:photoId/items')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Say which items a photo shows, make it its own item, or remove it' })
+  movePhoto(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @Body() body: MovePhotoDto,
+  ) {
+    return this.photos.move(principal, uuid(id), uuid(photoId), body);
   }
 
   @Post(':id/retry')
@@ -103,7 +117,17 @@ export class CapturesController {
 @ApiTags('Capture')
 @Controller('proposals')
 export class ProposalsController {
-  constructor(private readonly captures: CapturesService) {}
+  constructor(
+    private readonly captures: CapturesService,
+    private readonly photos: ProposalPhotosService,
+  ) {}
+
+  @Patch(':id/photos')
+  @Auth({ permissions: ['capture:use'] })
+  @ApiOperation({ summary: 'Give the full list of the photos of one item' })
+  setPhotos(@CurrentPrincipal() principal: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() body: ProposalPhotosDto) {
+    return this.photos.set(principal, uuid(id), body);
+  }
 
   @Patch(':id')
   @Auth({ permissions: ['capture:use'] })

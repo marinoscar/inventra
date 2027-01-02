@@ -15,6 +15,8 @@ import { CapturesController, ProposalsController } from './captures.controller';
 import { CapturesService } from './captures.service';
 import { CaptureIdentifyHandler } from './identify.job';
 import { CaptureLabelHandler } from './label.job';
+import { CapturePhotoReread } from './photo-reread';
+import { ProposalPhotosService } from './proposal-photos.service';
 import { PlaceAcceptService } from './place-accept.service';
 import { CapturePlaceHandler } from './place.job';
 
@@ -34,6 +36,7 @@ function aiModules() {
  * Owns:
  * - Capture session: the photos or documents of one capture.
  * - Proposal: one thing that may have been found.
+ * - Proposal photo: which photos show a proposal, and where. `photo_id` is the main one.
  * - Label photo: a close photo of one proposal's label, kept on its capture.
  * - Accept: what one "add" made, so the same key answers again and it can be undone.
  * - Match rejection: "It is different", a product that is not offered for a thing again.
@@ -54,6 +57,15 @@ function aiModules() {
  *   accepted, so it never stops an accept.
  * - One question at a time: answering identification's asks its next doubt
  *   (category, sureness, count).
+ * - A capture says whether its photos are of `one` thing or `several`. A
+ *   proposal keeps every photo of its thing; accepting links them all as
+ *   evidence, and undo takes those links back.
+ * - Photos are moved by a person (`proposal-photos.service.ts`). An item whose
+ *   photos changed is read again by `capture.identify` (`photo-reread.ts`),
+ *   which never replaces an edited field. One left without photos goes away,
+ *   unless something was typed in it: then it asks.
+ * - Questions about photos (`same_thing`, `stray_photo`, `no_photos`) come
+ *   before doubts about values, and block only their own item.
  * - A label photo is read by `capture.label`, which corrects only what the
  *   person has not, on that proposal alone (`label.map.ts`, pure).
  * - Nothing stays `processing` or `reading` with no job coming: it is failed
@@ -67,22 +79,23 @@ function aiModules() {
  * - `POST /api/captures`, `GET /api/captures[?status=]`, `GET /api/captures/:id`,
  *   `PATCH /api/captures/:id` (the place, the purpose), `POST /api/captures/:id/retry`,
  *   `POST /api/captures/:id/accept`, `POST /api/captures/:id/accepts/:acceptId/undo`,
- *   `POST /api/captures/:id/accept-place`.
+ *   `POST /api/captures/:id/accept-place`,
+ *   `PUT /api/captures/:id/photos/:photoId/items`.
  * - `PATCH /api/proposals/:id`, `POST /api/proposals/:id/reject`,
- *   `POST /api/proposals/:id/label-photo`.
+ *   `POST /api/proposals/:id/label-photo`, `PATCH /api/proposals/:id/photos`.
  *
  * `status=open` lists what still waits: processing, failed, and ready with an
  * open proposal or a place seen.
  *
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
  * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
- * from a photo (#63) built. How good identification is, is measured by hand with
+ * from a photo (#63), and several photos of one item or of several (#119) built. How good identification is, is measured by hand with
  * `scripts/eval-capture.mjs` over `evals/capture/` (#37, ADR 0003). Documents and web lookups: E10, issue #58.
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CaptureProducts, CaptureRecovery, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults] : [],
 })
 export class CaptureModule {}

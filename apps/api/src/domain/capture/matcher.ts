@@ -210,6 +210,7 @@ export function proposedProduct(match: Match): string | null {
 export function matchQuestion(match: Match): Question | null {
   if (match.outcome !== 'likely' || match.candidates.length < 2) return null;
   return {
+    kind: 'choice',
     text: 'Which kind is it?',
     detail: 'You have more than one like it.',
     options: match.candidates.slice(0, MAX_CHOICES).map(({ productId, name }) => ({

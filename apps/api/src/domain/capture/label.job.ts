@@ -149,7 +149,7 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
       const asked = row.question as Question | null;
       let question = asked;
       let status = row.status;
-      if (asked && !isMatchQuestion(asked) && !asked.options.some((option) => option.values.quantity !== undefined)) {
+      if (asked && (asked.kind ?? 'choice') === 'choice' && !isMatchQuestion(asked) && !asked.options.some((option) => option.values.quantity !== undefined)) {
         question = questionFor({
           name: values.name,
           categoryId: values.categoryId,
@@ -159,9 +159,22 @@ export class CaptureLabelHandler implements JobHandler, OnModuleInit {
         });
         if (!question) status = transition(row, 'withdraw');
       }
+      // What the label gave says so; what identification read elsewhere keeps its photo.
+      const given = new Map((row.sources as Array<{ field: string; photoId: string }>).map((source) => [source.field, source.photoId]));
+      const plain = ['name', 'brand', 'model', 'expiresOn'] as const;
+      for (const field of plain) {
+        if (!row.editedFields.includes(field) && read[field]) given.set(field, photoId);
+      }
+      for (const key of Object.keys((read.attributes ?? {}) as Attributes)) {
+        if (!row.editedFields.includes(`attributes.${key}`) && key in values.attributes) given.set(`attr:${key}`, photoId);
+      }
+      if (!row.editedFields.includes('extraDetails')) {
+        for (const { label } of read.extraDetails ?? []) given.set(`extra:${label}`, photoId);
+      }
       await tx.proposal.update({
         where: { id: row.id },
         data: {
+          sources: [...given].map(([field, from]) => ({ field, photoId: from })),
           ...values,
           expiresOn: toDate(values.expiresOn),
           question: question ?? Prisma.DbNull,

@@ -537,6 +537,7 @@ model Organization {
   captureSessions CaptureSession[]
   capturePhotos   CapturePhoto[]
   proposals       Proposal[]
+  proposalPhotos  ProposalPhoto[]
   captureAccepts  CaptureAccept[]
 
   // composed from app:catalog.prisma
