@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlatformHostProvider } from '@marinoscar/platform-web/core';
 import { createTestApiError, createTestPlatformHost } from '@marinoscar/platform-web/testing';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
+import { clearAdded, peekAdded } from '../pages/inventory/added';
 import { AddItemPage } from '../pages/inventory/AddItemPage';
 import { responses } from './propertiesFixtures';
 
@@ -29,17 +30,28 @@ const search = (q: string) => `GET /inventory?${new URLSearchParams({ q, pageSiz
 const made = { productId: 'p1', lotId: 'l1', assetId: null };
 
 function Address() {
-  return <div data-testid="address">{useLocation().pathname}</div>;
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="address">{location.pathname}</div>
+      <button type="button" onClick={() => navigate(-1)}>
+        browser back
+      </button>
+    </>
+  );
 }
 
-function renderPage(answers: Record<string, unknown> = {}) {
+type Entry = string | { pathname: string; search: string; state: unknown };
+
+function renderPage(answers: Record<string, unknown> = {}, entries: Entry[] = ['/inventory/new']) {
   const host = createTestPlatformHost({
     permissions: WRITER,
     responses: { ...responses, [search('Invented glue')]: none, [search('LED bulb')]: here, 'POST /inventory/items': made, ...answers },
   });
   render(
     <PlatformHostProvider host={host}>
-      <MemoryRouter initialEntries={['/inventory/new']}>
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
         <AddItemPage />
         <Address />
       </MemoryRouter>
@@ -187,5 +199,81 @@ describe('AddItemPage', () => {
     expect(screen.getByText('Not a base we know')).toBeInTheDocument();
     expect(box(/Name/)).toHaveAttribute('aria-invalid', 'true');
     expect(address()).toBe('/inventory/new');
+  });
+});
+
+describe('AddItemPage from a place', () => {
+  const shelf = { id: 'gshelf', propertyId: 'h', name: 'Shelf 1', path: ['Garage', 'Shelf 1'] };
+  const garage = { id: 'garage', propertyId: 'h', name: 'Garage', path: ['Garage'] };
+  const place = '/properties/h/places/garage';
+  const fromPlace: Entry[] = [place, { pathname: '/inventory/new', search: '?place=garage', state: { from: place } }];
+  const answers = { 'GET /places/garage': garage, 'GET /places/gshelf': shelf };
+  const fill = () => {
+    type(box(/Name/), 'Invented glue');
+    choose(/Category/, 'Supplies');
+    type(number(/How many/), '2');
+  };
+  afterEach(clearAdded);
+
+  it('says that everything goes there, and returns to the place with what was added', async () => {
+    const { posted } = renderPage(answers, fromPlace);
+    expect(await screen.findByText('Everything goes in Garage')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Where' })).not.toBeInTheDocument();
+    fill();
+    addItem();
+
+    await waitFor(() => expect(address()).toBe(place));
+    expect(posted()).toEqual([{ kind: 'stock', name: 'Invented glue', categoryId: 'supplies', attributes: {}, quantity: 2, placeId: 'garage' }]);
+    expect(peekAdded('garage')).toEqual({ productId: 'p1', lotId: 'l1', assetId: null, name: 'Invented glue', placeName: 'Garage', pageId: 'garage', newItem: true });
+  });
+
+  it('lets the place be changed, and returns to where the thing went', async () => {
+    const { posted } = renderPage(answers, fromPlace);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    // The picker takes the focus and lists the places at once.
+    expect(screen.getByRole('combobox', { name: 'Where' })).toHaveFocus();
+    fireEvent.click(await screen.findByRole('option', { name: 'Hillside house › Garage › Shelf 1' }));
+    fill();
+    addItem();
+
+    await waitFor(() => expect(address()).toBe('/properties/h/places/gshelf'));
+    expect(posted()[0]).toMatchObject({ placeId: 'gshelf' });
+    expect(peekAdded('gshelf')).toMatchObject({ placeName: 'Shelf 1' });
+  });
+
+  it('opened by its address, goes to the place after adding', async () => {
+    renderPage(answers, ['/inventory/new?place=garage']);
+    await screen.findByText('Everything goes in Garage');
+    fill();
+    addItem();
+
+    await waitFor(() => expect(address()).toBe(place));
+  });
+
+  it('cancels back to the place, adding nothing', async () => {
+    const { posted } = renderPage(answers, fromPlace);
+    await screen.findByText('Everything goes in Garage');
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+
+    expect(address()).toBe(place);
+    expect(posted()).toEqual([]);
+  });
+
+  it('asks where when the place cannot be opened', async () => {
+    const { posted } = renderPage(
+      {
+        'GET /places/garage': () => {
+          throw createTestApiError(404, 'Place not found');
+        },
+      },
+      fromPlace,
+    );
+
+    expect(await screen.findByText(/That place could not be opened/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Where' })).toBeInTheDocument();
+    fill();
+    addItem();
+    await waitFor(() => expect(address()).toBe('/inventory/products/p1'));
+    expect(posted()[0]).not.toHaveProperty('placeId');
   });
 });

@@ -9,6 +9,7 @@ import { pickOrder } from '../inventory/actions/lots';
 import { useStockActions, type StockAction } from '../inventory/actions/useStockActions';
 import { listInventory, type InventoryRow } from '../inventory/api';
 import { amount, getProduct } from '../inventory/itemApi';
+import { AddedMessage } from './AddedMessage';
 import type { Place } from './api';
 import { errorMessage } from './errors';
 
@@ -131,7 +132,7 @@ export function PlaceContents({ place, archived }: PlaceContentsProps) {
       )}
       {rows?.length === 0 && (
         <Typography color="text.secondary" sx={{ pt: 1 }}>
-          Nothing is kept directly here.{canWrite && ' Move something here, or add it from Inventory.'}
+          Nothing is kept directly here.{canWrite && ' Add things, or move something here.'}
         </Typography>
       )}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -172,6 +173,7 @@ export function PlaceContents({ place, archived }: PlaceContentsProps) {
             ))}
       </Menu>
       {stock.element}
+      <AddedMessage pageId={place.id} onUndone={() => void load()} />
     </Paper>
   );
 }
