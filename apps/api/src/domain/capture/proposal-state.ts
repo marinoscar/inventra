@@ -14,6 +14,8 @@ export const PROPOSAL_TRANSITIONS = {
   answer: { needs_answer: 'ready' },
   /** Matching (#34) may raise a question about a proposal that was ready. */
   ask: { ready: 'needs_answer', needs_answer: 'needs_answer' },
+  /** And takes it back when the change leaves nothing to ask. */
+  withdraw: { needs_answer: 'ready' },
   accept: { ready: 'accepted' },
   reject: { ready: 'rejected', needs_answer: 'rejected' },
   /** Undoing an accept brings it back for review. A rejection is final. */

@@ -147,7 +147,31 @@ model CaptureAccept {
   @@map("capture_accepts")
 }
 
+// "It is different" (#34): this product is not offered again for that proposal,
+// or for a thing named like it (`thingKey` in matcher.ts).
+model MatchRejection {
+  id              String   @id @default(uuid()) @db.Uuid
+  orgId           String   @map("org_id") @db.Uuid
+  productId       String   @map("product_id") @db.Uuid
+  /// Where it was said; a plain id, so the memory outlives the capture.
+  proposalId      String   @map("proposal_id") @db.Uuid
+  thingKey        String   @map("thing_key") @db.VarChar(300)
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  product   Product      @relation(fields: [orgId, productId], references: [orgId, id], onDelete: Cascade, onUpdate: NoAction)
+  createdBy User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, productId, thingKey])
+  @@index([orgId, thingKey])
+  @@index([orgId, proposalId])
+  @@map("match_rejections")
+}
+
 extend model Organization {
+  matchRejections MatchRejection[]
   captureSessions CaptureSession[]
   capturePhotos   CapturePhoto[]
   proposals       Proposal[]
@@ -157,4 +181,5 @@ extend model Organization {
 extend model User {
   captureSessions  CaptureSession[]
   proposalsDecided Proposal[]
+  matchRejections  MatchRejection[]
 }

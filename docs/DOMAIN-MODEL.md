@@ -21,6 +21,8 @@ The words Inventra uses, in code, screens and issues. If a new concept does not 
 | Extra detail | A label and value the category does not define. Searchable, but no rule depends on it | Chuck: 1/2 in |
 | Capture | One set of photos (later also documents) looked at together. Its purpose is items or a place. It is processing, ready to review, done or failed | Three photos of the pantry shelves |
 | Proposal | Something a photo, document or web page may show, waiting for a person. It is ready, needs an answer, accepted or rejected | "Almond flour, 1 lb" |
+| Match | How sure the app is that a proposal is something the household already has: match, likely, possible or none, always with the reason | "Same base, power and color" |
+| Match rejection | "It is different": a product that is not offered for that thing again | This E12 bulb is not the E26 one |
 | Accept | Adding the chosen proposals in one go, all or nothing. It can be undone as a whole | "Add 4 ready items" |
 
 ## Asset or stock?

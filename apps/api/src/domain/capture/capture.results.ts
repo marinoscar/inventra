@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDate } from '../catalog/catalog.scope';
+import { CaptureMatching } from './capture.matching';
 import { lockSession } from './capture.scope';
 import { MAX_PROPOSALS, newProposalSchema, type NewProposal } from './capture.schemas';
 import type { PlaceResult } from './place.map';
@@ -26,7 +27,10 @@ export interface PendingCapture {
  */
 @Injectable()
 export class CaptureResults {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly matching: CaptureMatching,
+  ) {}
 
   /** The capture to look at; null when it is gone or already finished. */
   pending(orgId: string, sessionId: string): Promise<PendingCapture | null> {
@@ -46,7 +50,7 @@ export class CaptureResults {
     return session?.watchedAt ?? null;
   }
 
-  /** Saves the proposals and makes the capture `ready`. False: it was not processing. */
+  /** Saves the proposals, matched to what the household has, and makes the capture `ready`. False: it was not processing. */
   async ready(
     orgId: string,
     sessionId: string,
@@ -68,6 +72,7 @@ export class CaptureResults {
           expiresOn: toDate(expiresOn),
         })),
       });
+      await this.matching.run(tx, { sessionId });
     });
   }
 
