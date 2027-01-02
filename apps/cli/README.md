@@ -93,9 +93,11 @@ Find and record things from a terminal or a script. Log in first (`inventra logi
 
 **Naming things.** An item is a name, a path (`Drawer 2/AA batteries`) or an id (of an item, a tracked thing or a lot). A place is a name, the end of its path (`Utility room/Drawer 2`) or an id. Names ignore case. **When two fit, nothing changes:** in a terminal you choose; otherwise the command lists the ids and exits with 2. Stock of one item kept in several places needs `--place` (`use`, `count`) or `--from` (`move`), or the lot's id.
 
-`add` adds to the item of exactly that name, or makes a new item.
+`use`, `move` and `count` need the whole name: part of one ("oil" in "Aluminium foil") changes nothing and lists the close items with their ids (a terminal offers them).
 
-**Scripts.** `--key <key>` is the idempotency key of `add`, `use`, `move`, `count` and `undo`: run the same command with the same key and it happens once. Without it, each run is a new change. A script that retries should name things by id: after a partial move, a name can fit two lots.
+`add` adds to the item of exactly that name, or makes a new item. It refuses when that name is an archived item, or one whose tracked things have other names (a terminal asks).
+
+**Scripts.** `--key <key>` is the idempotency key of `add`, `use`, `move`, `count` and `undo`: run the same command with the same key and it happens once. Without it, each run is a new change. The command reads the stock again on a retry, so a name can then fit other lots than the first time. A script that retries `use`, `move` or `count` should name the lot (`lot.id` in `--json`, or the candidates of an ambiguous answer) or the tracked thing by id. With a name, give `--from` or `--place`; that is not enough after a whole lot was moved away, so retry a move by id and without `--from`.
 
 ### `--json`
 

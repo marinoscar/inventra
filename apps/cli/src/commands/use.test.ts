@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { terminal } from '../inventory/resolve.js';
-import { cli, LOT, lot, movement, OTHER, PRODUCT, refusal, twoRows } from './harness.test-support.js';
+import { cli, LOT, lot, movement, OTHER, PRODUCT, refusal, ROOM, row, twoRows } from './harness.test-support.js';
 
 const use = { 'POST /movements/use': movement() };
 
@@ -17,6 +17,30 @@ describe('use', () => {
   it('prints JSON', async () => {
     const out = await cli(['use', PRODUCT, '--json'], use);
     expect(out.json()).toMatchObject({ ok: true, command: 'use', used: 1, total: 4, lot: { id: LOT, quantity: 4 } });
+  });
+
+  const foil = { 'GET /inventory': { items: [row({ name: 'Aluminium foil' })], total: 1 } };
+
+  it('never acts on part of a name', async () => {
+    const out = await cli(['use', 'oil', '--json'], { ...use, ...foil });
+    expect(out.code).toBe(2);
+    expect(out.json().error).toMatchObject({ code: 'NOT_EXACT', candidates: [{ id: PRODUCT }] });
+    expect(out.calls.some((call) => call.route.startsWith('POST'))).toBe(false);
+  });
+
+  it('keeps the place of Place/Item', async () => {
+    const elsewhere = { ...lot, id: OTHER, placeId: ROOM };
+    const out = await cli(['use', 'Drawer 2/AA batteries'], {
+      ...use,
+      'GET /inventory?q=Drawer 2/AA batteries': { items: [], total: 0 },
+      [`GET /products/${PRODUCT}`]: { id: PRODUCT, name: 'AA batteries', unit: 'each', totalQuantity: 12, lots: [lot, elsewhere] },
+    });
+    expect(out.calls.at(-1)?.body).toEqual({ lotId: LOT, quantity: 1 });
+  });
+
+  it('says in --help how to retry', async () => {
+    const out = await cli(['use', '--help']);
+    expect(out.stdout.replace(/\s+/g, ' ')).toContain('not a name');
   });
 
   it('never picks between two items', async () => {

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { ApiError, type ApiClient } from '@marinoscar/platform-cli/api-client';
 
 import { allPages, placeName, placeTree, type Asset, type Lot, type Product, type Property, type Row } from './api.js';
-import { ambiguous, notFound, refused, type Candidate } from './errors.js';
+import { ambiguous, INVENTORY_EXIT, InventoryError, notFound, refused, type Candidate } from './errors.js';
 
 export interface Ask {
   /** Offer a choice when several fit (a terminal, without --json). */
@@ -78,6 +78,8 @@ export interface FoundItem {
   /** Set when the caller named one lot. */
   lotId: string | null;
   name: string;
+  /** Set when the caller named it as `Place/Item`. */
+  place?: FoundPlace;
 }
 
 async function orNone<T>(answer: Promise<T>): Promise<T | undefined> {
@@ -120,20 +122,44 @@ export async function rowsNamed(client: ApiClient, name: string): Promise<{ exac
   };
 }
 
-/** An item by id, name or path (`Drawer 2/AA batteries`). */
+/**
+ * A change never acts on part of a name ("oil" is in "Aluminium foil"): a
+ * terminal is offered the close ones, anything else gets them with their ids.
+ */
+async function meant(text: string, close: Row[], ask: Ask): Promise<Row> {
+  const candidates = close.map((row) => ({ id: row.assetId ?? row.productId, label: rowLabel(row) }));
+  const list = (lines: string[]) => lines.join('\n');
+  if (ask.interactive) {
+    process.stderr.write(`Nothing is called exactly "${text}". Close:\n${list(candidates.map((c, i) => `  ${i + 1}. ${c.label}`))}\n`);
+    const answer = await terminal.question('Which one (number, or Enter to stop)? ');
+    const chosen = close[Number(answer.trim()) - 1];
+    if (chosen !== undefined) return chosen;
+  }
+  throw new InventoryError(
+    'NOT_EXACT',
+    `Nothing is called exactly "${text}". Use the whole name or an id:\n${list(candidates.map((c) => `  ${c.id}  ${c.label}`))}`,
+    INVENTORY_EXIT.UNCLEAR,
+    candidates,
+  );
+}
+
+/** The item a change is about, by id, whole name or path (`Drawer 2/AA batteries`). */
 export async function resolveItem(client: ApiClient, text: string, ask: Ask): Promise<FoundItem> {
   if (ID.test(text)) return itemById(client, text.toLowerCase());
   let { exact, partial } = await rowsNamed(client, text);
-  let found = exact.length ? exact : partial;
+  let place: FoundPlace | undefined;
   const parts = segments(text);
-  if (found.length === 0 && parts.length > 1) {
-    const place = await resolvePlace(client, parts.slice(0, -1).join('/'), ask);
+  if (exact.length === 0 && partial.length === 0 && parts.length > 1) {
+    place = await resolvePlace(client, parts.slice(0, -1).join('/'), ask);
     ({ exact, partial } = await rowsNamed(client, parts.at(-1)!));
-    const there = (row: Row) => row.places.some((held) => held.id === place.id);
-    found = exact.some(there) ? exact.filter(there) : partial.filter(there);
+    const there = (row: Row) => row.places.some((held) => held.id === place!.id);
+    [exact, partial] = [exact.filter(there), partial.filter(there)];
   }
-  const row = await one(text, found, (r) => ({ id: r.assetId ?? r.productId, label: rowLabel(r) }), ask, `Nothing called "${text}".`);
-  return { productId: row.productId, assetId: row.assetId, lotId: null, name: row.name };
+  const row =
+    exact.length === 0 && partial.length > 0
+      ? await meant(text, partial, ask)
+      : await one(text, exact, (r) => ({ id: r.assetId ?? r.productId, label: rowLabel(r) }), ask, `Nothing called "${text}".`);
+  return { productId: row.productId, assetId: row.assetId, lotId: null, name: row.name, ...(place ? { place } : {}) };
 }
 
 /** The one lot of a counted item that a command is about, narrowed by a place. */
@@ -142,14 +168,15 @@ export async function resolveLot(client: ApiClient, item: FoundItem, ask: Ask, p
   const product = await client.get<Product>(`/products/${item.productId}`);
   let lots = product.lots;
   if (item.lotId) lots = lots.filter((lot) => lot.id === item.lotId);
-  if (place) lots = lots.filter((lot) => lot.placeId === place.id);
+  const within = [item.place, place].filter((each) => each !== undefined);
+  lots = lots.filter((lot) => within.every((each) => lot.placeId === each.id));
   const held = lots.filter((lot) => lot.quantity > 0);
   const lot = await one(
     item.name,
     held.length ? held : lots,
     (l) => ({ id: l.id, label: `${item.name}: ${l.quantity} ${product.unit} in ${placeName(l.place)}` }),
     ask,
-    `No ${item.name} is held${place ? ` in ${place.path}` : ''}.`,
+    `No ${item.name} is held${within.length ? ` in ${within.map((each) => each.path).join(' and ')}` : ''}.`,
   );
   return { lot, product };
 }
