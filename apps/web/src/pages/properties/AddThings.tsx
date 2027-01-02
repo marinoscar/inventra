@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -23,6 +23,8 @@ import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { MAX_PHOTOS } from '@app/shared';
+
+import { countWaiting } from '../putaway/api';
 
 export interface AddTarget {
   id: string;
@@ -103,6 +105,16 @@ export function AddThings({ targets, name }: AddThingsProps) {
   const open = state?.addThings === true;
   /** Two quick closes must not go back two entries. */
   const closing = useRef(false);
+  const { api } = usePlatformHost();
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (!open || !ways.byHand) return;
+    let current = true;
+    void countWaiting(api).then((total) => current && setWaiting(total));
+    return () => {
+      current = false;
+    };
+  }, [api, open, ways.byHand]);
 
   if (!ways.any || targets.length === 0) return null;
 
@@ -149,6 +161,14 @@ export function AddThings({ targets, name }: AddThingsProps) {
               autoFocus={chosen !== null && !ways.photos}
               to={`/inventory/new?place=${target.id}`}
               state={{ from: location.pathname }}
+            />
+          )}
+          {ways.byHand && waiting > 0 && (
+            <Way
+              icon={<PlaceOutlinedIcon />}
+              title="Put away here"
+              text={waiting === 1 ? '1 thing has no place yet' : `${waiting} things have no place yet`}
+              to={`/put-away?place=${target.id}`}
             />
           )}
         </List>

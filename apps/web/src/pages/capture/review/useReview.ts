@@ -20,7 +20,9 @@ export function useReview(capture: Capture, show: (capture: Capture) => void) {
   const undecided = proposals.filter(isOpen);
   // One with a question is asked that first: it is not yet settled what it is.
   const here = undecided.filter((each) => each.alreadyHere && !needsYou(each));
-  const open = undecided.filter((each) => !here.includes(each));
+  // Bought before and not put away: a question, so adding all never decides it.
+  const bought = undecided.filter((each) => each.boughtBefore && each.status === 'ready' && !here.includes(each));
+  const open = undecided.filter((each) => !here.includes(each) && !bought.includes(each));
   // The API takes nothing into an archived item, so those wait for the person too.
   const addable = open.filter(isAddable);
 
@@ -40,6 +42,7 @@ export function useReview(capture: Capture, show: (capture: Capture) => void) {
     proposals,
     open,
     here,
+    bought,
     addable,
     ...selection,
     ...typed,

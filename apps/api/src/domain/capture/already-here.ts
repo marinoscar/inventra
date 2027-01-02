@@ -3,6 +3,7 @@
  * there? Pure; the rule is here and nowhere else. It is worked out each time a
  * capture is read and again when something is accepted, and never stored.
  */
+import type { BoughtBefore } from './bought-before';
 import { OPEN_STATUSES } from './proposal-state';
 import type { Match } from './capture.schemas';
 
@@ -51,6 +52,8 @@ export interface Standing {
   alreadyHere: null | AlreadyHere;
   /** The same product outside this place; 0 when none, or nothing is compared. */
   heldElsewhere: number;
+  /** Some of it has no place yet, and that has not been answered. */
+  boughtBefore?: BoughtBefore | null;
 }
 
 export const NOT_COMPARED: Standing = { alreadyHere: null, heldElsewhere: 0 };

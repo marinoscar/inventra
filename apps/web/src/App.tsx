@@ -49,6 +49,7 @@ import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { ItemPage } from './pages/inventory/ItemPage';
+import { PutAwayPage } from './pages/putaway/PutAwayPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { TopSearch } from './pages/search/SearchField';
 import { CapturePage } from './pages/capture/CapturePage';
@@ -204,6 +205,7 @@ export function AppRoutes() {
           <Route path="ask/proposals/:id" element={<Gate permission="inventory:write"><ProposalPage /></Gate>} />
           <Route path="admin/settings/household" element={<Gate permission="org_settings:read"><OrgSettingsPage /></Gate>} />
           <Route path="inventory" element={<Gate permission="inventory:read"><InventoryPage /></Gate>} />
+          <Route path="put-away" element={<Gate permission="inventory:read"><PutAwayPage /></Gate>} />
           <Route path="search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
           {/* The address it had at first: kept for links already shared. */}
           <Route path="inventory/search" element={<OldSearch />} />

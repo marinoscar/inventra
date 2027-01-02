@@ -9,6 +9,7 @@ import { InvoiceReview } from './invoice/InvoiceReview';
 import { count, isLarge } from './display';
 import { PlaceReview } from './PlaceReview';
 import { GroupedItems } from './review/GroupedItems';
+import { BoughtOne } from './review/BoughtBefore';
 import { ManyItems } from './review/ManyItems';
 import { OneByOne } from './review/OneByOne';
 import { OneThing } from './review/OneThing';
@@ -89,11 +90,12 @@ function Loaded({ capture, show }: { capture: Capture; show: (capture: Capture) 
   if (capture.status === 'failed') return <Failed r={r} />;
   const wanted = params.has('review') || reviewing.current;
   reviewing.current = !processing || wanted;
-  const undecided = r.open.length + r.here.length;
+  const undecided = r.open.length + r.here.length + r.bought.length;
   if (processing && (!wanted || undecided === 0)) return <Working r={r} onReview={() => go('review', '1')} />;
   if (capture.proposals.length === 0) return <NothingFound r={r} />;
   if (undecided === 0) return <NothingLeft r={r} />;
 
+  if (r.proposals.length === 1 && r.bought.length === 1) return <BoughtOne r={r} one={r.bought[0]!} />;
   listing.current ||= isLarge(capture) || r.here.length > 0;
   if (listing.current) {
     return params.get('view') === 'one' ? <OneByOne r={r} onBack={() => go('view', null)} /> : <ManyItems r={r} onOneByOne={() => go('view', 'one')} />;

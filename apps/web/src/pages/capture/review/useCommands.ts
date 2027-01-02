@@ -9,6 +9,7 @@ import { errorMessage } from '../../properties/errors';
 import {
   acceptProposals,
   changeProposals,
+  answerBought,
   decideAlreadyHere,
   dismissFailed,
   getCapture,
@@ -56,6 +57,8 @@ const STALE = new Set([
   'ALREADY_HERE_CHANGED',
   'CAPTURE_NOT_COUNTED',
   'CAPTURE_STILL_LOOKING',
+  'BOUGHT_BEFORE',
+  'BOUGHT_BEFORE_CHANGED',
 ]);
 
 const JOINED = 'Something here was joined with another thing or removed. This is how it is now.';
@@ -357,6 +360,26 @@ export function useCommands({
     if (made) onAdded({ capture: after, acceptId: made.id, title: DECIDED[action](proposal).replace(/\.$/, ''), placeId: place.placeId });
   };
 
+  /** "Are these the ones you bought?" */
+  const sayBought = async (proposal: Proposal, answer: 'here' | 'more', purchaseId?: string | null) => {
+    const quantity = answer === 'here' ? proposal.boughtBefore!.move : proposal.quantity;
+    const of = `${proposal.id}:bought:${answer}:${quantity}:${purchaseId ?? ''}`;
+    const key = hereKeys.current.get(of) ?? newKey();
+    hereKeys.current.set(of, key);
+    const work = async () => {
+      await placeSaved();
+      try {
+        const after = await answerBought(api, proposal.id, { answer, quantity, ...(answer === 'here' ? { purchaseId } : {}) }, key);
+        hereKeys.current.delete(of);
+        return after;
+      } catch (e) {
+        if (isPlatformApiError(e) && e.status < 500) hereKeys.current.delete(of);
+        throw e;
+      }
+    };
+    if (await run(work, [proposal.id])) setNotice(answer === 'here' ? `${quantity} put here.` : `${quantity} more added.`);
+  };
+
   const undo = async (acceptId: string) => {
     if (await run(() => undoAccept(api, id, acceptId))) setNotice('Undone. Nothing of that was kept.');
   };
@@ -379,6 +402,7 @@ export function useCommands({
     bulk,
     add,
     decide,
+    sayBought,
     undo,
     retry: () => run(() => retryCapture(api, id)),
     dismissFailed: () => run(() => dismissFailed(api, id)),

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { MAX_PROPOSALS, type Attributes } from '@app/shared';
 import type { Principal } from '@marinoscar/platform-api/core';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -14,8 +14,10 @@ import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
 import { ItemsService } from '../stock/items.service';
 import { MovementsService } from '../stock/movements.service';
+import { PutAwayService } from '../stock/put-away.service';
 import { stockError } from '../stock/stock.errors';
 import { acceptNotFound, captureError, naming, proposalNotFound, transition } from './capture.errors';
+import { chooseWaiting } from './bought-before';
 import { CaptureMatching } from './capture.matching';
 import { withWeb } from './lookup.view';
 import { CapturePresence } from './capture.presence';
@@ -24,7 +26,7 @@ import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
 import type { ProposalAction } from './proposal-state';
 import { LIMITS, lockAcceptKey, lockPlacing, lockSession, settleSession } from './capture.scope';
-import type { AcceptInput, AcceptedItem, AlreadyHereAction, AlreadyHereInput } from './capture.schemas';
+import type { AcceptInput, AcceptedItem, AlreadyHereAction, AlreadyHereInput, BoughtBeforeInput } from './capture.schemas';
 import { sameThing, scopeOf } from './already-here';
 import { trackAsOf } from './capture.view';
 import { MAX_ASSETS } from './identify.map';
@@ -39,7 +41,13 @@ type Region = { x: number; y: number; w: number; h: number };
  * already there, so that undo takes back only what no standing accept relies on.
  * `action`: it was an answer to "already here", not an add.
  */
-export type Made = AcceptedItem & { purchase?: { id: string; created: boolean; lineIds: string[] }; linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction; quantity?: number };
+export type Made = AcceptedItem & {
+  purchase?: { id: string; created: boolean; lineIds: string[] };
+  linkIds?: string[];
+  usedLinkIds?: string[];
+  action?: AlreadyHereAction | 'bought_here' | 'bought_more';
+  quantity?: number;
+};
 export const answered = (items: Made[]): AcceptedItem[] =>
   items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, quantity: _quantity, purchase: _purchase, ...item }) => item);
 /** What a command that closes a proposal writes on it. */
@@ -57,6 +65,11 @@ export const closed = (principal: Principal, acceptId: string, item: Made) => ({
 });
 const linksOf = (items: Made[]) => items.flatMap((item) => [...(item.linkIds ?? []), ...(item.usedLinkIds ?? [])]);
 type Tx = Prisma.TransactionClient;
+/** The links of both, so that an undo takes all of them back. */
+const mergeLinks = (a: Made, b: { linkIds: string[]; usedLinkIds: string[] }) => ({
+  linkIds: [...(a.linkIds ?? []), ...b.linkIds],
+  usedLinkIds: [...(a.usedLinkIds ?? []), ...b.usedLinkIds],
+});
 type Target = { productId: string } | { assetId: string } | { movementId: string };
 
 /** What each answer to "already here" does to the proposal. What puts a number in needs its question answered. */
@@ -115,6 +128,7 @@ export class CaptureAcceptService {
     private readonly known: CaptureProducts,
     private readonly recovery: CaptureRecovery,
     private readonly presence: CapturePresence,
+    private readonly putAway: PutAwayService,
     private readonly purchases: PurchasesService,
   ) {}
 
@@ -168,6 +182,15 @@ export class CaptureAcceptService {
         );
         const here = found.find((proposal) => standings.get(proposal.id)?.alreadyHere);
         if (here) throw captureError('ALREADY_HERE', { proposalId: here.id });
+        // It is a question: adding never answers it.
+        const added = await tx.proposal.findMany({ where: { sessionId, status: 'accepted' } });
+        const asked = await this.presence.read(
+          tx,
+          found.map((proposal) => ({ proposal, capturePlaceId: into, added })),
+          known,
+        );
+        const bought = found.find((proposal) => asked.get(proposal.id)?.boughtBefore);
+        if (bought) throw captureError('BOUGHT_BEFORE', { proposalId: bought.id });
 
         const { id: acceptId } = await tx.captureAccept.create({
           data: { orgId, sessionId, idempotencyKey: key, requestHash },
@@ -298,6 +321,95 @@ export class CaptureAcceptService {
     return this.reader.get(principal, sessionId);
   }
 
+  /**
+   * "Are these the ones you bought?". `here`: those with no place move into the
+   * proposal's place and nothing is counted twice; what the photos show beyond
+   * them is added. `more`: all of it is added. Recorded as an accept, so the
+   * same key answers the same and `undo` takes it back.
+   */
+  async boughtBefore(principal: Principal, proposalId: string, { answer, quantity, purchaseId }: BoughtBeforeInput, key: string) {
+    const requestHash = hashOf(['bought-before', proposalId, answer, quantity, purchaseId ?? null]);
+    const sessionId = await inHousehold(
+      this.prisma,
+      principal,
+      async (tx, orgId) => {
+        const seen = await tx.proposal.findUnique({ where: { id: proposalId }, select: { sessionId: true } });
+        if (!seen) throw proposalNotFound();
+        const { sessionId } = seen;
+        await lockAcceptKey(tx, orgId, key);
+        if (await this.first(tx, orgId, key, requestHash)) return sessionId;
+        await lockSession(tx, sessionId);
+        await lockPlacing(tx, orgId);
+        const session = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { placeId: true, purpose: true } });
+        if (session.purpose !== 'items') throw captureError('CAPTURE_STATE');
+        await this.matching.rematchArchived(tx, { sessionId }, { ask: false });
+        const rows = await tx.proposal.findMany({ where: { sessionId }, include: INCLUDE, orderBy: { position: 'asc' } });
+        const proposal = rows.find((row) => row.id === proposalId);
+        if (!proposal) throw proposalNotFound();
+        transition(proposal, 'accept');
+        await this.assertRead(tx, proposal);
+        const productId = proposal.productId;
+        if (!productId) throw captureError('BOUGHT_BEFORE_CHANGED', { proposalId });
+        await lockProduct(tx, productId, 'update');
+        const placeId = proposal.placeId ?? session.placeId;
+        if (answer === 'here' && !placeId) throw captureError('CAPTURE_NEEDS_PLACE', { proposalId });
+        if (placeId) await naming(proposalId, () => this.places.lockUsable(tx, placeId));
+        const known = await this.known.read(tx, [productId]);
+        const standings = await this.presence.read(tx, [{ proposal, capturePlaceId: session.placeId, added: rows }], known);
+        const bought = standings.get(proposal.id)!.boughtBefore;
+        const total = proposal.quantity.toNumber();
+        if (!bought || quantity !== (answer === 'here' ? bought.move : total)) {
+          throw captureError('BOUGHT_BEFORE_CHANGED', { proposalId });
+        }
+
+        const { id: acceptId } = await tx.captureAccept.create({
+          data: { orgId, sessionId, idempotencyKey: key, requestHash },
+          select: { id: true },
+        });
+        const action = answer === 'here' ? 'bought_here' : 'bought_more';
+        const kind = trackAsOf(proposal, known.get(productId));
+        const items: Made[] = [];
+        if (answer === 'here') {
+          const waiting = this.presence.waitingFor(await this.putAway.waiting(tx, [productId]), productId, rows);
+          const picked = chooseWaiting(bought.move, waiting, purchaseId);
+          const targets: Target[] = [{ productId }];
+          for (const [index, { thing, amount }] of picked.entries()) {
+            const done = await naming(proposalId, () =>
+              this.movements.move(
+                principal,
+                { lotId: thing.lotId ?? undefined, assetId: thing.assetId ?? undefined, toPlaceId: placeId!, quantity: amount },
+                { key: `capbuy:${acceptId.replaceAll('-', '')}:${index}`, via: 'capture' },
+                tx,
+              ),
+            );
+            const movementId = done.movement.id;
+            if (thing.assetId) targets.push({ assetId: thing.assetId });
+            targets.push({ movementId });
+            items.push({ action, proposalId, productId, lotId: null, assetIds: [], movementId, createdProduct: false, quantity: bought.move });
+          }
+          if (bought.add > 0) {
+            const rest = { ...proposal, quantity: new Prisma.Decimal(bought.add) };
+            items.push({ action, quantity: bought.move, ...(await naming(proposalId, () => this.add(principal, tx, acceptId, rest, placeId, kind))) });
+          }
+          items[0] = { ...items[0]!, ...mergeLinks(items[0]!, await this.linkPhotos(principal, tx, proposal, targets)) };
+        } else {
+          items.push({ action, quantity: total, ...(await naming(proposalId, () => this.add(principal, tx, acceptId, proposal, placeId, kind))) });
+        }
+        await tx.captureAccept.update({ where: { id: acceptId }, data: { result: items } });
+        const last = items.at(-1)!;
+        await tx.proposal.update({
+          where: { id: proposalId },
+          data: { status: 'accepted', ...closed(principal, acceptId, { ...last, assetIds: items.flatMap((item) => item.assetIds) }) },
+        });
+        await settleSession(tx, sessionId);
+        return sessionId;
+      },
+      undefined,
+      LIMITS,
+    );
+    return this.reader.get(principal, sessionId);
+  }
+
   /** The undecided rows that are one number, as "already here" counts them. */
   private async sameRows(tx: Tx, rows: readonly Proposal[], here: { productId: string; scopePlaceId: string }, capturePlaceId: string) {
     const branches = await this.places.branches(tx, [capturePlaceId, ...rows.flatMap((row) => row.placeId ?? [])]);
@@ -384,7 +496,9 @@ export class CaptureAcceptService {
               data: { anotherOfProductId: null },
             });
           }
-          await this.items.takeBack(principal, item, { key: movementKey('cap-undo', item.proposalId, acceptId), via: 'capture' }, tx);
+          // One proposal may have moved several things: each reversal is its own.
+          const of = item.action === 'bought_here' && item.movementId ? item.movementId : item.proposalId;
+          await this.items.takeBack(principal, item, { key: movementKey('cap-undo', of, acceptId), via: 'capture' }, tx);
         }
         await tx.captureAccept.update({ where: { id: acceptId }, data: { undoneAt: new Date() } });
         const proposals = await tx.proposal.findMany({

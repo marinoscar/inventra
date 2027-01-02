@@ -147,6 +147,9 @@ function aiModules() {
  * `status=open` lists what still waits: processing, failed, and ready with an
  * open proposal, a place seen or a failed group.
  *
+ * - "Bought before" (`bought-before.ts`, pure): a product with things that have no
+ *   place is asked about before it is added (409 `BOUGHT_BEFORE`), and answered
+ *   with `POST /api/proposals/:id/bought-before`.
  * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
  * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
  * from a photo (#63), several photos of one item or of several (#119), and many photos at once,

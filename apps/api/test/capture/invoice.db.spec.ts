@@ -170,3 +170,10 @@ it('reads photos as a document when the first look says so, and as things again 
   const back = await call(w, w.home, 'PATCH', `/captures/${id}`, { purpose: 'items' });
   expect([back.statusCode, back.statusCode === 200 ? '' : back.body]).toEqual([200, '']);
 });
+
+it('leaves what a receipt adds without a place waiting to be put away, under its shop', async () => {
+  const capture = await ready(await pdf(w), read('A-9', [line('Invented sander')]));
+  expect((await accept(capture)).statusCode).toBe(201);
+  const waiting = await get<{ items: Array<{ name: string; purchase: { seller: string } | null }> }>(w, w.home, '/movements/put-away?pageSize=100');
+  expect(waiting.items).toContainEqual(expect.objectContaining({ name: 'Invented sander', purchase: expect.objectContaining({ seller: 'Northgate Hardware' }) }));
+});

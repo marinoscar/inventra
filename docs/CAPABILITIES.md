@@ -23,22 +23,23 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Use some of an item | `/inventory/products/:id` | same page | `inventra use` | `propose_changes` | `propose_changes` |
 | Move a thing | `/inventory/products/:id` | same page | `inventra move` | `move_item` | `move_item` |
 | Move everything in a place | `/properties` | same page | gap 4 | gap 5 | gap 5 |
+| Put away what has no place | `/put-away` | same page | gap 4 | gap 8 | gap 8 |
 | Correct a count | `/inventory/products/:id` | same page | `inventra count` | `propose_changes` | `propose_changes` |
 | Dispose of a thing | `/inventory/products/:id` | same page | gap 4 | `propose_changes` | `propose_changes` |
-| Undo a change | `/inventory/products/:id` | same page | `inventra undo` | gap 8 | gap 8 |
+| Undo a change | `/inventory/products/:id` | same page | `inventra undo` | gap 9 | gap 9 |
 | See properties and places | `/properties` | same page | `inventra places` | `list_places` | `list_places` |
 | See what is in a place | `/properties` | same page | `inventra find` | `list_place` | `list_place` |
 | Add a property or place | `/properties` | same page | gap 4 | `propose_place` | `propose_place` |
 | Rename, move, archive or delete a place | `/properties` | same page | gap 4 | gap 5 | gap 5 |
-| Print and open a place label | `/properties/:propertyId/labels` | same page | gap 9 | gap 5 | gap 5 |
-| See photos and documents | `/evidence/:id` | same page | gap 10 | `get_item` | `get_item` |
+| Print and open a place label | `/properties/:propertyId/labels` | same page | gap 10 | gap 5 | gap 5 |
+| See photos and documents | `/evidence/:id` | same page | gap 11 | `get_item` | `get_item` |
 | Add photos and documents | `/inventory/products/:id` | same page | gap 1 | `read_files` | `read_files` |
-| Choose the main picture and framing, detach and delete | `/inventory/products/:id` | same page | gap 10 | gap 7 | gap 7 |
-| Start a capture from photos | `/capture` | same page | gap 1 | gap 11 | gap 11 |
-| Review and correct a capture | `/capture/:id` | same page | gap 12 | gap 7 | gap 7 |
-| Accept a capture, and undo it | `/capture/:id` | same page | gap 12 | gap 7 | gap 7 |
-| Talk to the agent | `/` | same page | gap 13 | gap 14 | gap 15 |
-| Confirm or dismiss proposed changes | `/ask/proposals/:id` | same page | gap 16 | gap 17 | gap 17 |
+| Choose the main picture and framing, detach and delete | `/inventory/products/:id` | same page | gap 11 | gap 7 | gap 7 |
+| Start a capture from photos | `/capture` | same page | gap 1 | gap 12 | gap 12 |
+| Review and correct a capture | `/capture/:id` | same page | gap 13 | gap 7 | gap 7 |
+| Accept a capture, and undo it | `/capture/:id` | same page | gap 13 | gap 7 | gap 7 |
+| Talk to the agent | `/` | same page | gap 14 | gap 15 | gap 16 |
+| Confirm or dismiss proposed changes | `/ask/proposals/:id` | same page | gap 17 | gap 18 | gap 18 |
 
 ## Gaps
 
@@ -49,13 +50,14 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 5. Ask has no tool for this; do it on the screen
 6. The tools take category ids without a list
 7. A person decides this on the screen
-8. Undo is a button on the change, not a tool
-9. Printing labels is a screen task
-10. The CLI shows no pictures
-11. Ask reads files; it does not start a capture
-12. Review needs the pictures
-13. No chat in the CLI
-14. This is Ask itself
-15. An MCP client brings its own conversation
-16. Proposals come from Ask and MCP, not from the CLI
-17. Only a person confirms a proposal
+8. Ask moves one thing at a time, with move_item
+9. Undo is a button on the change, not a tool
+10. Printing labels is a screen task
+11. The CLI shows no pictures
+12. Ask reads files; it does not start a capture
+13. Review needs the pictures
+14. No chat in the CLI
+15. This is Ask itself
+16. An MCP client brings its own conversation
+17. Proposals come from Ask and MCP, not from the CLI
+18. Only a person confirms a proposal

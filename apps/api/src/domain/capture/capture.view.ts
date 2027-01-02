@@ -145,6 +145,8 @@ function proposalView(row: ProposalRow, position: number, { places, products, st
     web: open && lookup ? proposalWeb(row, lookup) : null,
     labelReading: (open ? row.labelReading : null) as 'reading' | 'failed' | null,
     question: open ? questionView(row.question as Question | null) : null,
+    // `CapturePresence` adds `boughtBefore`: it needs the purchases.
+    boughtBefore: null,
     ...(standings.get(row.id) ?? NOT_COMPARED),
     editedFields: row.editedFields,
     accepted:
@@ -199,7 +201,7 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     notShown: row.purpose !== 'place' ? row.groups.reduce((sum, group) => sum + group.dropped, 0) : 0,
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
-      action: (Array.isArray(accept.result) ? ((accept.result[0] as { action?: AlreadyHereAction } | undefined)?.action ?? null) : null),
+      action: (Array.isArray(accept.result) ? ((accept.result[0] as { action?: AlreadyHereAction | 'bought_here' | 'bought_more' } | undefined)?.action ?? null) : null),
       quantity: (Array.isArray(accept.result) ? ((accept.result[0] as { quantity?: number } | undefined)?.quantity ?? null) : null),
       proposalIds: Array.isArray(accept.result) ? (accept.result as Array<{ proposalId: string }>).map((item) => item.proposalId) : [],
       placeId: Array.isArray(accept.result) ? null : (accept.result as { placeId: string }).placeId,
