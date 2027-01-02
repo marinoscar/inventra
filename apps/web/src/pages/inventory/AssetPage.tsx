@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { Alert, Box, Container, Link, Stack } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../properties/ConfirmDialog';
 import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { useCompletion } from './CompletionCard';
 import { useEvidenceCard } from './EvidenceCard';
 import { FindCard } from './FindCard';
 import { HistoryCard } from './HistoryCard';
@@ -47,7 +48,10 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
   const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
   const pictures = useItemPictures({ subject: { type: 'asset', id: asset.id }, picture: asset.picture, title, canWrite, onChanged: reload, onOpenFile: openFile });
   const bought = usePurchases({ assetId: asset.id });
+  // The card is made below: its hook needs the dialog this one opens.
+  const filesSaved = useRef<(ids: string[]) => void>(() => undefined);
   const evidence = useEvidenceCard({
+    onFiles: (ids) => filesSaved.current(ids),
     subject: { key: 'assetId', id: asset.id },
     // A manual or receipt of the product is this thing's too, and so is its purchase's.
     also: [{ key: 'productId', id: product.id }, ...(bought.purchases ?? []).map((purchase) => ({ key: 'purchaseId' as const, id: purchase.id }))],
@@ -55,6 +59,18 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
     onChanged: reload,
     onOpen: (file) => (!isDocument(file) && file.links.some((link) => link.assetId === asset.id) ? pictures.open(file.id) : openFile(file)),
   });
+  const completion = useCompletion({
+    productId: product.id,
+    assetId: asset.id,
+    name: title,
+    canWrite: canWrite && !archivedAt,
+    onFiles: evidence.add,
+    onAdded: () => {
+      void reload();
+      void bought.reload();
+    },
+  });
+  filesSaved.current = completion.read;
   const purchase = usePurchaseCard({
     subject: { assetId: asset.id },
     counted: false,
@@ -97,7 +113,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
             ? []
             : [
                 { label: 'Move', icon: <ArrowForwardIcon />, onClick: () => stock.start({ type: 'moveThing', ...thing }) },
-                { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add },
+                { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: () => evidence.add() },
               ]
         }
         more={archivedAt ? [] : [...purchase.menu, { label: 'Get rid of', onClick: () => stock.start({ type: 'dispose', ...thing }) }]}
@@ -122,6 +138,7 @@ function AssetScreen({ asset, product, reload }: { asset: Asset; product: Produc
               Everything of this kind you have
             </Link>
           )}
+          {completion.card}
           {evidence.card}
           <HistoryCard subject={{ assetId: asset.id }} unit={product.unit} purchases={bought.purchases} refresh={asset} onChanged={() => void reload()} />
         </Stack>

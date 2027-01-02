@@ -38,6 +38,8 @@ What works on which surface. "Phone" is the web app on a phone. A gap is a decis
 | Start a capture from photos | `/capture` | same page | gap 1 | gap 12 | gap 12 |
 | Review and correct a capture | `/capture/:id` | same page | gap 13 | gap 7 | gap 7 |
 | Accept a capture, and undo it | `/capture/:id` | same page | gap 13 | gap 7 | gap 7 |
+| Add a file to a thing and fill in what is missing | `/inventory/products/:id` | same page | gap 1 | `add_to_item` | `add_to_item` |
+| See which things have the most missing | `/inventory/complete` | same page | gap 4 | gap 5 | gap 5 |
 | Talk to the agent | `/` | same page | gap 14 | gap 15 | gap 16 |
 | Confirm or dismiss proposed changes | `/ask/proposals/:id` | same page | gap 17 | gap 18 | gap 18 |
 

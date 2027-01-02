@@ -191,6 +191,9 @@ export async function fill(app: NestFastifyApplication, token: string, mark: str
     await tx.proposedChange.create({
       data: { orgId, userId: createdByUserId!, conversationId: conversation.id, messageId: message.id, changes: [], basis: {}, expiresAt: new Date() },
     });
+    await tx.itemCompletion.create({
+      data: { orgId, userId: createdByUserId!, productId: product.id, evidenceIds: [evidence.id], status: 'done', result: { shows: `${mark} drill` } },
+    });
     await tx.messageStep.create({
       data: { orgId, messageId: message.id, position: 0, tool: 'find_items', label: 'Searched your things', durationMs: 1, outcome: 'ok' },
     });

@@ -532,6 +532,9 @@ export function InventoryPage() {
                 ))}
               </Box>
               <ToReviewLink />
+              <Button component={RouterLink} to="/inventory/complete" color="inherit" sx={{ minHeight: 44 }}>
+                Complete my items
+              </Button>
               {addByHand}
               <CaptureButton />
             </Box>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode, useRef } from 'react';
 import {
   Alert,
   Box,
@@ -34,6 +34,7 @@ import { pickOrder } from './actions/lots';
 import { useStockActions } from './actions/useStockActions';
 import { Card } from './Card';
 import { EditItemDialog } from './EditItemDialog';
+import { useCompletion } from './CompletionCard';
 import { useEvidenceCard } from './EvidenceCard';
 import { WebCard } from './WebCard';
 import { FindCard } from './FindCard';
@@ -386,7 +387,10 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   const openFile = (file: Evidence) => void navigate(`/evidence/${file.id}`);
   const pictures = useItemPictures({ subject: { type: 'product', id: product.id }, picture: product.picture, title: product.name, canWrite, onChanged: reload, onOpenFile: openFile });
   const bought = usePurchases({ productId: product.id });
+  // The card is made below: its hook needs the dialog this one opens.
+  const filesSaved = useRef<(ids: string[]) => void>(() => undefined);
   const evidence = useEvidenceCard({
+    onFiles: (ids) => filesSaved.current(ids),
     subject: { key: 'productId', id: product.id },
     also: [
       ...heldLots(product).map((lot) => ({ key: 'lotId' as const, id: lot.id })),
@@ -399,6 +403,17 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
   });
 
   const ordered = pickOrder(product.lots);
+  const completion = useCompletion({
+    productId: product.id,
+    name: product.name,
+    canWrite: canWrite && !product.archivedAt,
+    onFiles: evidence.add,
+    onAdded: () => {
+      void reload();
+      void bought.reload();
+    },
+  });
+  filesSaved.current = completion.read;
   const purchase = usePurchaseCard({
     subject: { productId: product.id },
     counted: product.assets.length === 0,
@@ -430,7 +445,7 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
       : product.assets.length === 0
         ? [add]
         : [];
-  const addFile = { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: evidence.add, phoneMenu: ordered.length > 0 };
+  const addFile = { label: 'Add photo or document', icon: <AddPhotoAlternateOutlinedIcon />, onClick: () => evidence.add(), phoneMenu: ordered.length > 0 };
   const actions: HeaderAction[] = product.archivedAt ? [] : [...stockActions, addFile];
 
   const restore = async () => {
@@ -496,7 +511,8 @@ function ProductScreen({ product, reload }: { product: ProductDetail; reload: ()
               </Box>
             </Card>
           )}
-          {!product.archivedAt && <WebCard productId={product.id} onAdded={() => void reload()} />}
+          {!product.archivedAt && <WebCard key={product.updatedAt} productId={product.id} onAdded={() => void reload()} />}
+          {completion.card}
           {evidence.card}
           <HistoryCard subject={{ productId: product.id }} unit={product.unit} purchases={bought.purchases} refresh={product} onChanged={() => void reload()} />
         </Stack>

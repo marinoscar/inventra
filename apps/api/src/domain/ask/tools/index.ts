@@ -1,3 +1,4 @@
+import { addToItemTool } from './add-to-item.tool';
 import type { ToolDeps } from './deps';
 import { findItemsTool } from './find-items.tool';
 import { getItemTool } from './get-item.tool';
@@ -33,6 +34,7 @@ export function buildTools(deps: ToolDeps): AskTool[] {
     itemHistoryTool,
     readFilesTool,
     lookUpItemTool,
+    addToItemTool,
     proposeItemTool,
     proposePlaceTool,
     proposeEditTool,

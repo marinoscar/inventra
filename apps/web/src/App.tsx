@@ -45,6 +45,7 @@ import { NAVIGATION } from './config/navigation';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
 import { AskPage } from './pages/ask/AskPage';
 import { AddItemPage } from './pages/inventory/AddItemPage';
+import { CompletePage } from './pages/inventory/CompletePage';
 import { AssetPage } from './pages/inventory/AssetPage';
 import { EvidencePage } from './pages/inventory/EvidencePage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
@@ -209,6 +210,7 @@ export function AppRoutes() {
           <Route path="search" element={<Gate permission="inventory:read"><SearchPage /></Gate>} />
           {/* The address it had at first: kept for links already shared. */}
           <Route path="inventory/search" element={<OldSearch />} />
+          <Route path="inventory/complete" element={<Gate permission="inventory:read"><CompletePage /></Gate>} />
           <Route path="inventory/new" element={<Gate permission="inventory:write"><AddItemPage /></Gate>} />
           <Route path="inventory/products/:id" element={<Gate permission="inventory:read"><ItemPage /></Gate>} />
           <Route path="inventory/assets/:id" element={<Gate permission="inventory:read"><AssetPage /></Gate>} />

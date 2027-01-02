@@ -129,6 +129,7 @@ model User {
   proposedChanges ProposedChange[]
 
   // composed from app:capture.prisma
+  itemCompletions  ItemCompletion[]
   itemLookups      ItemLookup[]
   captureSessions  CaptureSession[]
   proposalsDecided Proposal[]
@@ -541,6 +542,7 @@ model Organization {
   messageSteps  MessageStep[]
 
   // composed from app:capture.prisma
+  itemCompletions ItemCompletion[]
   itemLookups     ItemLookup[]
   matchRejections MatchRejection[]
   captureSessions CaptureSession[]

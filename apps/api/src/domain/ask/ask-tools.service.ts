@@ -4,6 +4,7 @@ import type { Principal } from '@marinoscar/platform-api/core';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { CapturesService } from '../capture/captures.service';
+import { CompletionService } from '../capture/completion.service';
 import { ItemLookupService } from '../capture/lookup.service';
 import { AssetsService } from '../catalog/assets.service';
 import { ProductsService } from '../catalog/products.service';
@@ -38,6 +39,7 @@ export class AskToolsService {
     @Optional() evidence?: EvidenceService,
     @Optional() captures?: CapturesService,
     @Optional() lookups?: ItemLookupService,
+    @Optional() completions?: CompletionService,
   ) {
     const deps = { prisma, places, properties, products, assets, inventory, lots, movements, purchases, searches, photos, evidence, captures, lookups };
     this.tools = buildTools(deps).filter((tool) => (tool.name !== 'read_files' || (evidence && captures)) && (tool.name !== 'look_up_item' || lookups));

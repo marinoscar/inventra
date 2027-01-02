@@ -21,6 +21,9 @@ import { CapturesController, ProposalsController } from './captures.controller';
 import { CapturesService } from './captures.service';
 import { CaptureIdentifyHandler } from './identify.job';
 import { CaptureLabelHandler } from './label.job';
+import { CompletionController } from './completion.controller';
+import { CaptureCompleteHandler } from './completion.job';
+import { CompletionService } from './completion.service';
 import { ProductLookupController } from './lookup.controller';
 import { CaptureLookupHandler } from './lookup.job';
 import { ItemLookupService } from './lookup.service';
@@ -127,6 +130,10 @@ function aiModules() {
  *   its box become evidence of what was made.
  * - Every change to a capture locks its row first (`capture.scope.ts`).
  *
+ * - A file added to an item (`completion.*.ts`, `capture.complete`) is kept with it at once; what it says
+ *   is only offered: empty fields to fill, and a question where it disagrees. A guess never questions what
+ *   was stated, read or seen. The same files are read once.
+ *
  * - A web lookup (`lookup.*.ts`, `capture.lookup`) sends only the product's names and codes (and a
  *   receipt's line and shop), with the provider's web search; the app opens no address. Each value
  *   has the page it was cited from, is shown apart, and is stored only when accepted, as inferred,
@@ -150,7 +157,7 @@ function aiModules() {
  * - "Bought before" (`bought-before.ts`, pure): a product with things that have no
  *   place is asked about before it is added (409 `BOUGHT_BEFORE`), and answered
  *   with `POST /api/proposals/:id/bought-before`.
- * Status: sessions, proposals, accepting and undoing (E05, issue #32) and
+ * Status: files added to an item later and completeness (E10.4, issue #62); sessions, proposals, accepting and undoing (E05, issue #32) and
  * identification from photos (#33), matching to known products (#34), the screens (#35) and a place
  * from a photo (#63), several photos of one item or of several (#119), and many photos at once,
  * reviewed in one place (#120) built. How good identification is, is measured by hand with
@@ -158,8 +165,8 @@ function aiModules() {
  */
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
-  controllers: enabled ? [CapturesController, ProposalsController, ProductLookupController] : [],
-  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler, InvoiceAcceptService, InvoicePages, CaptureInvoiceHandler, ItemLookupService, CaptureLookupHandler] : [],
-  exports: enabled ? [CaptureReader, CaptureResults, CapturesService, ItemLookupService] : [],
+  controllers: enabled ? [CapturesController, ProposalsController, ProductLookupController, CompletionController] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler, InvoiceAcceptService, InvoicePages, CaptureInvoiceHandler, ItemLookupService, CaptureLookupHandler, CompletionService, CaptureCompleteHandler] : [],
+  exports: enabled ? [CaptureReader, CaptureResults, CapturesService, ItemLookupService, CompletionService] : [],
 })
 export class CaptureModule {}

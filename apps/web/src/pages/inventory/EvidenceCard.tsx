@@ -1,6 +1,6 @@
 // "Photos and documents" on a product, thing or place screen
 // (docs/images/mock/item-story.png), with its Add dialog.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -130,7 +130,28 @@ function Stored({ subject, onAdded }: { subject: Target; onAdded: () => void }) 
   );
 }
 
-function AddDialog({ subject, onChanged, onClose }: { subject: Target; onChanged: () => void; onClose: () => void }) {
+function AddDialog({
+  subject,
+  files,
+  onChanged,
+  onClose: close,
+  onFiles,
+}: {
+  subject: Target;
+  /** Chosen before the dialog opened. */
+  files: File[];
+  onChanged: () => void;
+  onClose: () => void;
+  onFiles?: (evidenceIds: string[]) => void;
+}) {
+  const waiting = useRef(files);
+  const saved = useRef(new Set<string>());
+  const takeFiles = useCallback(() => waiting.current.splice(0), []);
+  // However the dialog is left, what was saved is read.
+  const onClose = () => {
+    if (saved.current.size) onFiles?.([...saved.current]);
+    close();
+  };
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const [mode, setMode] = useState<'new' | 'stored'>('new');
@@ -161,7 +182,11 @@ function AddDialog({ subject, onChanged, onClose }: { subject: Target; onChanged
               allowDocuments
               documentKind={documentKind}
               linkTo={{ [subject.key]: subject.id } as { productId: string }}
-              onSaved={onChanged}
+              takeFiles={takeFiles}
+              onSaved={(evidence) => {
+                saved.current.add(evidence.id);
+                onChanged();
+              }}
               onCancel={onClose}
               primaryAction={{ label: 'Done', onClick: onClose }}
             />
@@ -189,21 +214,23 @@ export interface EvidenceCardOptions {
   onChanged: () => void | Promise<unknown>;
   /** A press on a tile. */
   onOpen: (file: Evidence) => void;
+  /** New files were saved with the record and the dialog was left. */
+  onFiles?: (evidenceIds: string[]) => void;
 }
 
 /**
  * The files of a record: `files` for the source badges, `card` to place, `add`
  * to open the Add dialog from elsewhere, and `element` to render once.
  */
-export function useEvidenceCard({ subject, also = [], canWrite, onChanged, onOpen }: EvidenceCardOptions): {
+export function useEvidenceCard({ subject, also = [], canWrite, onChanged, onOpen, onFiles }: EvidenceCardOptions): {
   files: Evidence[];
   card: ReactNode;
-  add: () => void;
+  add: (files?: File[]) => void;
   element: ReactNode;
 } {
   const { api } = usePlatformHost();
   const [state, setState] = useState<{ files?: Evidence[]; error?: string; off?: boolean }>({});
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<File[] | null>(null);
   const targets = JSON.stringify([subject, ...also].map(({ key, id }) => [key, id]));
 
   const reload = useCallback(async () => {
@@ -226,7 +253,8 @@ export function useEvidenceCard({ subject, also = [], canWrite, onChanged, onOpe
     void onChanged();
   };
   const files = state.files ?? [];
-  const add = () => setAdding(true);
+  // A button's click event is not a list of files.
+  const add = (chosen?: File[]) => setAdding(Array.isArray(chosen) ? chosen : []);
 
   const card = state.off ? null : (
     <Paper variant="outlined" component="section" aria-label="Photos and documents" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
@@ -272,7 +300,7 @@ export function useEvidenceCard({ subject, also = [], canWrite, onChanged, onOpe
               <ButtonBase
                 aria-label="Add a photo or document"
                 focusRipple
-                onClick={add}
+                onClick={() => add()}
                 sx={{ width: TILE, height: TILE, borderRadius: '12px', border: '1px dashed', borderColor: 'text.disabled' }}
               >
                 <AddIcon />
@@ -284,6 +312,6 @@ export function useEvidenceCard({ subject, also = [], canWrite, onChanged, onOpe
     </Paper>
   );
 
-  const element = adding ? <AddDialog subject={subject} onChanged={changed} onClose={() => setAdding(false)} /> : null;
+  const element = adding ? <AddDialog subject={subject} files={adding} onChanged={changed} onClose={() => setAdding(null)} onFiles={onFiles} /> : null;
   return { files, card, add, element };
 }

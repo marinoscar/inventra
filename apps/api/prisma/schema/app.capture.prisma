@@ -299,3 +299,33 @@ model ItemLookup {
   @@index([orgId, productId])
   @@map("item_lookups")
 }
+
+// A file added to an item that is there, and what it was read to say (#62).
+// Nothing is applied without a person (completion.*.ts).
+model ItemCompletion {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  /// Who added the files; the model is called as them.
+  userId      String?   @map("user_id") @db.Uuid
+  /// Plain ids: the item.
+  productId   String    @map("product_id") @db.Uuid
+  assetId     String?   @map("asset_id") @db.Uuid
+  evidenceIds String[]  @map("evidence_ids") @db.Uuid
+  /// `waiting`, `done`, `failed` or `closed`.
+  status      String    @default("waiting") @db.VarChar(7)
+  code        String?   @db.VarChar(40)
+  /// As read (`completion.schema.ts`).
+  result      Json?     @db.JsonB
+  /// The details a person answered "keep what is there" to; `other` once a different thing was kept.
+  kept        String[]  @default([])
+  model       String?   @db.VarChar(120)
+  costUsd     Decimal?  @map("cost_usd") @db.Decimal(12, 6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, productId, createdAt])
+  @@map("item_completions")
+}
