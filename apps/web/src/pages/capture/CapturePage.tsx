@@ -1,31 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Container, IconButton, Link, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { useEffect, useState } from 'react';
+import { Alert, Box, Button, Container, IconButton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
+import { MAX_MODEL_PHOTOS, MAX_PHOTOS } from '@app/shared';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { PhotoUploader } from '../../uploads/PhotoUploader';
 import type { Evidence } from '../../uploads/useUploadQueue';
 import { errorMessage } from '../properties/errors';
-import { createCapture, listOpenCaptures, type Capture, type CapturePurpose, type CaptureSubject } from './api';
-import { count, isOpen } from './display';
+import { ToReviewLink } from '../review/ToReviewLink';
+import { createCapture, type CapturePurpose, type CaptureSubject } from './api';
 import { takeHandedOver } from './handoff';
 import { SubjectChoice } from './SubjectChoice';
 import { lastPlaceId, rememberPlace, usePlaces } from './usePlaces';
 import { WhereField, type WhereValue } from './WhereField';
 
-/** The most photos one capture takes. */
-export const MAX_PHOTOS = 10;
-
 const action = { minHeight: 44 } as const;
-
-const waitingLine = (capture: Capture) => {
-  if (capture.purpose === 'place' && capture.status === 'ready') return 'A place to name';
-  if (capture.status === 'processing') return 'Being looked at';
-  if (capture.status === 'failed') return 'Could not be looked at';
-  const open = capture.proposals.filter(isOpen).length;
-  return open ? `${count(open, 'thing', 'things')} to check` : 'Nothing found';
-};
 
 /** `/capture`: photos and where they go. Nothing is saved to inventory from here. */
 export function CapturePage() {
@@ -46,7 +36,6 @@ export function CapturePage() {
   const where = isPlace ? container : things;
   const setWhere = isPlace ? setContainer : setThings;
   const [files] = useState(() => ({ take: takeHandedOver }));
-  const [waiting, setWaiting] = useState<Capture[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [subject, setSubject] = useState<CaptureSubject>('several');
@@ -58,15 +47,6 @@ export function CapturePage() {
   useEffect(() => {
     if (places.loaded && where.placeId && !known) setWhere({ placeId: null, unresolved: false });
   }, [places.loaded, where.placeId, known, setWhere]);
-
-  const load = useCallback(() => {
-    // A help to come back: without it, capturing still works.
-    listOpenCaptures(api).then(
-      ({ items }) => setWaiting(items),
-      () => undefined,
-    );
-  }, [api]);
-  useEffect(load, [load]);
 
   const find = async (saved: Evidence[]) => {
     setSending(true);
@@ -108,6 +88,11 @@ export function CapturePage() {
           if ((next === 'place') !== isPlace) setParams(next === 'place' ? { purpose: 'place' } : {}, { replace: true, state: location.state });
         }}
       />
+      {(choice === 'one' || choice === 'place') && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Inventra reads the first {MAX_MODEL_PHOTOS} photos. The others are kept with {choice === 'one' ? 'the item' : 'the place'}.
+        </Typography>
+      )}
       {failure && (
         <Alert severity="error" sx={{ mt: 2 }}>
           {failure}
@@ -146,34 +131,7 @@ export function CapturePage() {
         </>
       )}
 
-      {waiting.length > 0 && (
-        <Box component="section" aria-labelledby="waiting" sx={{ mt: 4 }}>
-          <Typography id="waiting" variant="h6" component="h2" sx={{ mb: 1 }}>
-            Waiting for you
-          </Typography>
-          <Stack component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {waiting.map((capture) => (
-              <Box component="li" key={capture.id} sx={{ borderTop: 1, borderColor: 'divider' }}>
-                <Link
-                  component={RouterLink}
-                  to={`/capture/${capture.id}`}
-                  color="inherit"
-                  underline="hover"
-                  sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 56, py: 1 }}
-                >
-                  <Typography component="span" sx={{ fontWeight: 700 }}>
-                    {count(capture.photos.length, 'photo', 'photos')}
-                    {capture.place ? `, ${capture.place.path.join(', ')}` : ''}
-                  </Typography>
-                  <Typography component="span" variant="body2" color="text.secondary">
-                    {waitingLine(capture)}
-                  </Typography>
-                </Link>
-              </Box>
-            ))}
-          </Stack>
-        </Box>
-      )}
+      <ToReviewLink fullWidth sx={{ mt: 3, mb: 2, minHeight: 52, borderRadius: '14px' }} />
     </Container>
   );
 }

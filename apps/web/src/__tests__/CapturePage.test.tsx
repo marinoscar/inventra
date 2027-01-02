@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { CapturePage } from '../pages/capture/CapturePage';
 import { handOver } from '../pages/capture/handoff';
 import { capture } from './captureFixtures';
+import { toReview } from './reviewFixtures';
 import { responses } from './propertiesFixtures';
 import { invented, uploadHost } from './uploadFixtures';
 
@@ -22,7 +23,7 @@ function Address() {
 
 function renderPage({ ai = true, answers = {} as Record<string, unknown>, path = '/capture' } = {}) {
   const host = uploadHost(
-    { ...responses, 'GET /captures?status=open&pageSize=50': { items: [] }, 'POST /captures': capture({ id: 'new' }), ...answers },
+    { ...responses, 'GET /captures/to-review?page=1&pageSize=1': toReview(), 'POST /captures': capture({ id: 'new' }), ...answers },
     PERMISSIONS,
   );
   vi.spyOn(host.viewer, 'isFeatureEnabled').mockImplementation((feature) => ai && feature === 'ai');
@@ -65,7 +66,8 @@ describe('CapturePage', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'One thing' }));
     choose('front.jpg');
     expect(await screen.findByRole('heading', { name: '1 photo' })).toBeInTheDocument();
-    expect(screen.getByText('Up to 10')).toBeInTheDocument();
+    expect(screen.getByText('Up to 40')).toBeInTheDocument();
+    expect(screen.getByText('Inventra reads the first 10 photos. The others are kept with the item.')).toBeInTheDocument();
     await waitFor(() => expect(find()).toBeEnabled());
     fireEvent.click(find());
     await waitFor(() => expect(posted('/captures')).toEqual([{ evidenceIds: ['e1'], subject: 'one' }]));
@@ -77,12 +79,24 @@ describe('CapturePage', () => {
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Where do they go? (optional)' })).toHaveValue('Hillside house, Pantry'));
   });
 
-  it('takes at most ten photos', async () => {
+  it('takes at most forty photos', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'Choose photos' });
-    choose(...Array.from({ length: 12 }, (_, i) => `photo-${i}.jpg`));
-    expect(await screen.findByText('Up to 10 photos at a time.')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    choose(...Array.from({ length: 42 }, (_, i) => `photo-${i}.jpg`));
+    expect(await screen.findByText('Up to 40 photos at a time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+  });
+
+  it('asks to keep the app open while photos upload', async () => {
+    let record!: (value: object) => void;
+    renderPage({ answers: { 'POST /evidence': () => new Promise((resolve) => (record = resolve)) } });
+    await screen.findByRole('button', { name: 'Choose photos' });
+    choose('shelf.jpg');
+    expect(await screen.findByText(/Keep Inventra open while photos upload/)).toBeInTheDocument();
+    await waitFor(() => expect(record).toBeDefined());
+    record({ id: 'e1', kind: 'photo', mimeType: 'image/jpeg', duplicate: false });
+    await waitFor(() => expect(find()).toBeEnabled());
+    expect(screen.queryByText(/Keep Inventra open/)).not.toBeInTheDocument();
   });
 
   it('takes the photos handed over by the camera button', async () => {
@@ -91,16 +105,15 @@ describe('CapturePage', () => {
     expect(await screen.findByRole('listitem', { name: 'from-camera.jpg' })).toBeInTheDocument();
   });
 
-  it('lists what still waits for the person', async () => {
-    renderPage({ answers: { 'GET /captures?status=open&pageSize=50': { items: [capture()] } } });
-    expect(await screen.findByRole('link', { name: /1 photo, Pantry/ })).toHaveTextContent('3 things to check');
+  it('leads to To review, with how many batches are ready', async () => {
+    renderPage({ answers: { 'GET /captures/to-review?page=1&pageSize=1': toReview([], { total: 3, readyCount: 2 }) } });
+    expect(await screen.findByRole('link', { name: /To review.*2 ready/ })).toHaveAttribute('href', '/review');
   });
 
-  it('asks the API for what is open, and shows all it answers', async () => {
-    const old = capture({ id: 'old', status: 'failed', proposals: [] });
-    const { host } = renderPage({ answers: { 'GET /captures?status=open&pageSize=50': { items: [capture(), old] } } });
-    expect(await screen.findByText('Could not be looked at')).toBeInTheDocument();
-    expect(host.requests.some((r) => r.path === '/captures?status=open&pageSize=50')).toBe(true);
+  it('says nothing of To review when nothing waits', async () => {
+    const { host } = renderPage();
+    await waitFor(() => expect(host.requests.some((r) => r.path.startsWith('/captures/to-review'))).toBe(true));
+    expect(screen.queryByRole('link', { name: /To review/ })).not.toBeInTheDocument();
   });
 
   it('offers adding by hand while AI is off', async () => {
