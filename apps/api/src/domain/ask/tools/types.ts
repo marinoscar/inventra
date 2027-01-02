@@ -11,7 +11,8 @@ export interface ToolRequest {
   via: 'ask' | 'mcp';
   /**
    * What the person typed in this turn, and nothing else: no text of a file,
-   * record or web page. Absent where no person's message exists (MCP).
+   * record or web page. Over MCP it is what the assistant says the person
+   * typed (`said`), and absent when it gives nothing.
    */
   message?: { id: string; text: string };
   /** The uploads the person attached to this message, in order. */

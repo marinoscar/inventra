@@ -51,6 +51,7 @@ export function proposalView(row: Row) {
     id: row.id,
     conversationId: row.conversationId,
     messageId: row.messageId,
+    via: row.via,
     status: expired ? 'expired' : row.status,
     changes: changesOf(row).map((change, index) => ({ index, ...change })),
     movementIds: row.movementIds,
@@ -80,8 +81,8 @@ export class ProposedChangesService {
     @Optional() private readonly evidence?: EvidenceService,
   ) {}
 
-  /** Keeps what a turn proposed, at most 10 changes to one. */
-  async keep(principal: Principal, of: { conversationId: string; messageId: string }, proposed: readonly Change[]) {
+  /** Keeps what a turn (or a connected assistant) proposed, at most 10 changes to one. */
+  async keep(principal: Principal, of: { conversationId: string; messageId: string } | { via: 'mcp' }, proposed: readonly Change[]) {
     const kept = [];
     for (let start = 0; start < proposed.length; start += MAX_CHANGES) {
       const changes = await workOut(this.deps(), principal, proposed.slice(start, start + MAX_CHANGES));
@@ -159,7 +160,8 @@ export class ProposedChangesService {
           if (ordered(await this.basis(tx, changes, true)) !== ordered(row.basis as unknown as Basis)) throw new Stale();
           const movementIds: string[] = [];
           for (const [index, change] of changes.entries()) {
-            const movementId = await this.apply(principal, change.command, `proposal:${id}:${index}`, registered.get(index), tx);
+            const via = row.via === 'mcp' ? 'mcp' : 'ask';
+            const movementId = await this.apply(principal, change.command, { key: `proposal:${id}:${index}`, via }, registered.get(index), tx);
             if (movementId) movementIds.push(movementId);
           }
           return tx.proposedChange.update({ where: { id }, data: { movementIds } });
@@ -241,11 +243,10 @@ export class ProposedChangesService {
   private async apply(
     principal: Principal,
     command: ProposedCommand,
-    key: string,
+    options: { key: string; via: 'ask' | 'mcp' },
     evidenceId: string | undefined,
     tx: Prisma.TransactionClient,
   ): Promise<string | null> {
-    const options = { key, via: 'ask' as const };
     switch (command.type) {
       case 'item.create':
         return (await this.items.create(principal, command.input, tx)).movementId;

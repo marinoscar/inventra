@@ -136,7 +136,7 @@ runPlatformConformance({
       grants: catalogGrants(buildPermissionCatalog()),
       minRoutes: 4,
     },
-    // The OAuth server (the example scopes and resource of src/platform/oauth-example.ts): registrations,
+    // The OAuth server (the scopes and resource of src/domain/ask/mcp/mcp.oauth.ts): registrations,
     // confinement, narrowing, session-only and roles-only routes, the 401 challenge and the metadata documents.
     // Its secret-egress check needs a database flow; an app that turns the server on runs it there.
     oauthServer: {
