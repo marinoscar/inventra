@@ -26,6 +26,7 @@ export function captureError(code: CaptureErrorCode, details?: Record<string, un
 
 /** Another household's record answers the same as a missing one. */
 export const captureNotFound = () => new NotFoundException('Capture not found');
+export const photoNotFound = () => new NotFoundException('Photo not found');
 export const proposalNotFound = () => new NotFoundException('Proposal not found');
 export const acceptNotFound = () => new NotFoundException('Accept not found');
 

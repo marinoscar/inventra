@@ -9,7 +9,7 @@ import { attributesSchema, getCategory, productAttributes } from '../catalog/cat
 import { inHousehold, lockActiveProduct, toDate } from '../catalog/catalog.scope';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
-import { captureError, captureNotFound, proposalNotFound, transition } from './capture.errors';
+import { captureError, captureNotFound, photoNotFound, proposalNotFound, transition } from './capture.errors';
 import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
@@ -53,7 +53,7 @@ export class CapturesService {
     for (const id of evidenceIds) {
       const file = files.get(id);
       // Another household's file answers the same as a missing one.
-      if (!file) throw captureNotFound();
+      if (!file) throw photoNotFound();
       if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId: id });
     }
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
@@ -246,7 +246,7 @@ export class CapturesService {
    */
   async readLabel(principal: Principal, proposalId: string, { evidenceId }: LabelPhotoInput): Promise<CaptureView> {
     const file = (await this.evidence.describe(principal, [evidenceId])).get(evidenceId);
-    if (!file) throw captureNotFound();
+    if (!file) throw photoNotFound();
     if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId });
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
       const row = await this.lockProposal(tx, proposalId);

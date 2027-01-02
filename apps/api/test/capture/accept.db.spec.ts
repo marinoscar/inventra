@@ -388,3 +388,13 @@ describe('another household, and a viewer', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('a photo that is not there', () => {
+  it('is what a new capture says is missing, whether unknown or another household’s', async () => {
+    const theirs = await keep(w, w.households.other, await picture(640, 480));
+    for (const id of [randomUUID(), theirs.id]) {
+      const res = await call(w, w.home, 'POST', '/captures', { evidenceIds: [id] });
+      expect([res.statusCode, res.json().message]).toEqual([404, 'Photo not found']);
+    }
+  });
+});
