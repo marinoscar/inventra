@@ -43,8 +43,8 @@ You write and maintain tests in `apps/api/test`, `apps/web/src/__tests__` and `a
 
 ## Tiers
 
-- **API unit and mocked integration**: Jest, `apps/api/test/*.spec.ts` (examples: `notes.service.spec.ts`, `notes.schemas.spec.ts`, `settings-namespaces.spec.ts`).
-- **API real database**: `*.db.spec.ts` (`notes.db.spec.ts`, `documents.db.spec.ts`), run with `npm run test:db --workspace=api`; needs the `POSTGRES_*` variables of a database it may migrate. Use it where a mocked Prisma cannot prove the behaviour.
+- **API unit and mocked integration**: Jest, `apps/api/test/*.spec.ts` (examples: `places/place-tree.spec.ts`, `capture/matcher.spec.ts`, `settings-namespaces.spec.ts`).
+- **API real database**: `*.db.spec.ts` (`places/places.db.spec.ts`, `host.db.spec.ts`), run with `npm run test:db --workspace=api`; needs the `POSTGRES_*` variables of a database it may migrate. Use it where a mocked Prisma cannot prove the behaviour.
 - **Conformance**: `apps/api/test/conformance.spec.ts` runs `runPlatformConformance()` against this app; `ai-conformance.spec.ts` covers the AI suites. They discover routes, jobs and models automatically. Fix the code or register the app's data; an opt-out needs a written reason.
 - **Web**: Vitest and React Testing Library in `apps/web/src/__tests__/` (`registries.test.ts` pins the settings cards and permissions, `slices.test.ts` the slice manifest). Setup: `setup.ts`.
 - **CLI**: Vitest, `apps/cli/src/cli.test.ts`.

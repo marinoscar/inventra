@@ -19,7 +19,7 @@ import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { usePlatformHost } from '@marinoscar/platform-web/core';
-import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { ADD_THINGS_ROOM, AddThings, useAddWays, useBottomBar } from './AddThings';
 import * as client from './api';
@@ -142,6 +142,17 @@ export function PropertiesPage() {
 
   const property = properties?.find((item) => item.id === propertyId);
   const openId = property?.id;
+
+  // `?add=property` and `?add=place` open that dialog, once: the first steps lead here.
+  const [query] = useSearchParams();
+  const asked = useRef(query.get('add'));
+  useEffect(() => {
+    if (!asked.current || !properties || !canWrite) return;
+    const id = openId ?? properties.find((item) => item.archivedAt === null)?.id;
+    if (asked.current === 'property') setDialog({ type: 'addProperty' });
+    else if (asked.current === 'place' && id) setDialog({ type: 'addPlace', propertyId: id, parent: null });
+    asked.current = null;
+  }, [properties, openId, canWrite]);
 
   useEffect(() => {
     openRef.current = openId;

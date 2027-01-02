@@ -4,19 +4,6 @@
 // trailing `/`, and must not overlap another registered prefix.
 import type { StorageKeyPrefixDef } from '@marinoscar/platform-api/storage';
 
-/**
- * The minimal example: where files attached to a note would live,
- * `note-attachments/<userId>/...`. Build a key with `buildObjectKey`, never by
- * hand. Delete it with the sample feature.
- */
-export const NOTE_ATTACHMENTS_KEY_PREFIX: StorageKeyPrefixDef = {
-  id: 'note-attachments',
-  prefix: 'note-attachments/',
-  owner: 'notes',
-  scope: 'user',
-  description: 'Files attached to a note, under note-attachments/<userId>/',
-};
-
 /** The small versions of the household's photos, `evidence-previews/<orgId>/<evidenceId>/<size>.webp`. */
 export const EVIDENCE_PREVIEWS_KEY_PREFIX: StorageKeyPrefixDef = {
   id: 'evidence-previews',
@@ -27,4 +14,4 @@ export const EVIDENCE_PREVIEWS_KEY_PREFIX: StorageKeyPrefixDef = {
 };
 
 /** Every prefix this app adds. Append here. */
-export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [NOTE_ATTACHMENTS_KEY_PREFIX, EVIDENCE_PREVIEWS_KEY_PREFIX];
+export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [EVIDENCE_PREVIEWS_KEY_PREFIX];

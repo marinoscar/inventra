@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FirstSearchRecorder } from '../../platform/onboarding/first-search';
 import { isSliceEnabled } from '../../platform/slices/manifest';
 
 import { EvidenceModule } from '../evidence/evidence.module';
@@ -58,6 +59,7 @@ function aiModules() {
   imports: [PlacesModule, StockModule, ...(isSliceEnabled('storage') ? [EvidenceModule] : []), ...aiModules()],
   controllers: [SearchController],
   providers: [
+    FirstSearchRecorder,
     SearchIndex,
     SearchService,
     SearchVectors,

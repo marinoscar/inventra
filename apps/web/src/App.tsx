@@ -53,7 +53,6 @@ import { TopSearch } from './pages/search/SearchField';
 import { CapturePage } from './pages/capture/CapturePage';
 import { ReviewPage } from './pages/capture/ReviewPage';
 import { ReviewListPage } from './pages/review/ReviewListPage';
-import { NotesPage } from './pages/NotesPage';
 import { ProposalPage } from './pages/ask/ProposalPage';
 import { ConnectedAssistantsPage } from './pages/assistants/ConnectedAssistantsPage';
 import { LabelRedirectPage } from './pages/properties/LabelRedirectPage';
@@ -221,8 +220,6 @@ export function AppRoutes() {
           <Route path="properties/:propertyId/labels" element={<Gate permission="places:read"><LabelsPage /></Gate>} />
           {/* What a printed place label holds. Signed out, RequireAuth and the login page bring the person back here. */}
           <Route path="l/:code" element={<Gate permission="places:read"><LabelRedirectPage /></Gate>} />
-          {/* The starter's sample feature, kept as the pattern to copy until E02 replaces it. */}
-          <Route path="notes" element={<Gate permission="notes:read"><NotesPage /></Gate>} />
           <Route path="settings" element={<Hub sections={USER_SETTINGS_SECTIONS} hubKey="user-settings-hub" title="Settings" subtitle="Manage your account preferences." />} />
           <Route path="settings/tokens" element={<UserTokensPage />} />
           <Route path="settings/connected-apps" element={<ConnectedAppsPage />} />

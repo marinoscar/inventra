@@ -4,8 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FRAGMENTS = join(__dirname, '..', '..', 'prisma', 'fragments');
-/** The platform's sample features: user-owned and shared records, not household ones. */
-const SAMPLES = ['notes.prisma', 'documents.prisma'];
 
 export interface DomainModel {
   name: string;
@@ -21,6 +19,6 @@ export function modelsIn(schema: string): DomainModel[] {
 
 export function domainModels(): DomainModel[] {
   return readdirSync(FRAGMENTS)
-    .filter((file) => file.endsWith('.prisma') && !SAMPLES.includes(file))
+    .filter((file) => file.endsWith('.prisma'))
     .flatMap((file) => modelsIn(readFileSync(join(FRAGMENTS, file), 'utf8')));
 }

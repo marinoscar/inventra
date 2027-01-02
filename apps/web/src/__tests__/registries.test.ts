@@ -32,14 +32,6 @@ describe('settings registries', () => {
     expect(dangerZoneLastViolations(ADMIN_SECTIONS, '/admin/settings/factory-reset')).toEqual([]);
     expect(dangerZoneLastViolations(USER_SETTINGS_SECTIONS, '/settings/danger-zone')).toEqual([]);
   });
-
-  it('gate the notes card with the permission GET /api/notes enforces', () => {
-    const controller = read('../../../api/src/notes/notes.controller.ts');
-    const listRoute = /@Get\(\)\s*\n\s*@Auth\(\{ permissions: \['([^']+)'\] \}\)/.exec(controller);
-    const card = cards.find((c) => c.path === '/notes');
-    expect(listRoute?.[1]).toBe('notes:read');
-    expect(card?.permission).toBe(listRoute?.[1]);
-  });
 });
 
 // The shell's navigation (the rail, the bottom bar, the user menu) reaches the
