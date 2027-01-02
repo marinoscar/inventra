@@ -16,6 +16,8 @@ import { verifyTenancyModeAtStartup } from '@marinoscar/platform-api/identity';
 import { STORAGE_OPTIONS, simpleUploadFileSizeLimit, type ResolvedStorageModuleOptions } from '@marinoscar/platform-api/storage';
 
 import { AppModule } from './app.module';
+import { MCP_BODY_LIMIT_BYTES } from './domain/ask/mcp/mcp.files';
+import { MCP_PATH } from './domain/ask/mcp/mcp.oauth';
 import { isSliceEnabled } from './platform/slices/manifest';
 import { PrismaService } from './prisma/prisma.service';
 
@@ -47,6 +49,10 @@ export async function createApp(): Promise<NestFastifyApplication> {
       limits: { fileSize: simpleUploadFileSizeLimit(maxFileSize, storageOptions.maxSimpleUploadBytes), files: 1 },
     });
   }
+  // A photo or PDF sent to `/api/mcp` is bigger than a body may otherwise be.
+  app.getHttpAdapter().getInstance().addHook('onRoute', (route) => {
+    if (route.url === MCP_PATH) route.bodyLimit = MCP_BODY_LIMIT_BYTES;
+  });
   app.setGlobalPrefix('api');
   registerPlatformDocs(app, APP_OPENAPI);
   return app;

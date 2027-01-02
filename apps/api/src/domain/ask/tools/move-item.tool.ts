@@ -89,12 +89,12 @@ export const moveItemTool = (deps: ToolDeps) => {
       const [thing] = matches.list as [Thing];
       const [place] = targets as [(typeof targets)[number]];
       const subject = thing.assetId ? { assetId: thing.assetId } : { lotId: thing.lotId };
-      const asked = request.via === 'ask' ? request.message : undefined;
+      const asked = request.message;
       if (!asked || !mayMoveAtOnce({ message: asked.text, item, to, items: matches.list, places: targets })) {
         return proposal(await stockChange(deps, principal, 'move', { ...subject, toPlaceId: place.placeId }));
       }
       // One key per message: asking again in the same turn moves nothing twice.
-      const done = await deps.movements.move(principal, { ...subject, toPlaceId: place.placeId }, { key: `ask:${asked.id}`.slice(0, 80), via: request.via });
+      const done = await deps.movements.move(principal, { ...subject, toPlaceId: place.placeId }, { key: `${request.via}:${asked.id}`.slice(0, 80), via: request.via });
       return { moved: { name: thing.name, quantity: thing.quantity, from: thing.at, to: place.path, movementId: done.movement.id, undoable: done.movement.undoable } };
     },
   });

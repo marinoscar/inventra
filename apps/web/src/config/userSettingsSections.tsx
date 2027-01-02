@@ -1,3 +1,4 @@
+import PowerOutlinedIcon from '@mui/icons-material/PowerOutlined';
 import StickyNote2OutlinedIcon from '@mui/icons-material/StickyNote2Outlined';
 import { identityUserSettingsSections } from '@marinoscar/platform-web/identity/ui';
 import type { SettingsSectionDef } from '@marinoscar/platform-web/settings/ui';
@@ -16,7 +17,22 @@ import { composeSections } from '../slices/sections';
 const CORE_USER_SECTIONS: SettingsSectionDef[] = [
   { label: 'Account', cards: [] },
   // `Connected apps` (the OAuth server's grants) shows only while the server is on (`feature: 'oauthServer'`).
-  { label: 'Security', cards: [...identityUserSettingsSections.security, ...identityUserSettingsSections.connectedApps] },
+  {
+    label: 'Security',
+    cards: [
+      ...identityUserSettingsSections.security,
+      ...identityUserSettingsSections.connectedApps,
+      // `inventory:read` is what `/api/mcp` enforces; hidden while the OAuth server is off.
+      {
+        title: 'Connected assistants',
+        description: 'Use your inventory from Claude, ChatGPT or another assistant.',
+        Icon: PowerOutlinedIcon,
+        path: '/settings/assistants',
+        permission: 'inventory:read',
+        feature: 'oauthServer',
+      },
+    ],
+  },
   {
     label: 'Notes',
     cards: [
