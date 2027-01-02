@@ -4,7 +4,8 @@ import type { Prisma } from '@prisma/client';
 import type { PlaceRef } from '../catalog/holdings';
 import type { Picture, Region } from '../picture-source';
 import { NOT_COMPARED, type PlaceHolding, type Standing } from './already-here';
-import type { AlreadyHereAction, CaptureSubject, Match, Question } from './capture.schemas';
+import { invoiceView, type LineData, type OwnedThing, type PartPlan, type Recorded } from './invoice.map';
+import type { AlreadyHereAction, CapturePurpose, CaptureSubject, Match, Question } from './capture.schemas';
 import { placeSuggestion, type Directory, type PlaceResult } from './place.map';
 import { progressOf, type GroupStatus } from './group-state';
 import type { ProposalStatus } from './proposal-state';
@@ -35,6 +36,10 @@ export interface Lookups {
   standings: ReadonlyMap<string, Standing>;
   /** Read only when a capture is of a place. */
   directory: Directory;
+  /** Of a document: the purchase it is already recorded as, by capture id. */
+  recorded?: ReadonlyMap<string, Recorded>;
+  /** Of a document: the one thing the household has of a product kept one by one. */
+  owned?: ReadonlyMap<string, OwnedThing>;
 }
 
 /** A product a proposal may add to. */
@@ -88,13 +93,13 @@ function questionView(question: Question | null) {
 
 /** The groups of an items capture, with the photos of each. */
 function groupViews(row: SessionRow) {
-  if (row.purpose !== 'items') return [];
-  return row.groups.map(({ id, position, status, failureCode }) => ({
+  if (row.purpose === 'place') return [];
+  return row.groups.map(({ id, position, status, failureCode, part }) => ({
     id,
     position,
     status: status as GroupStatus,
     failureCode,
-    photoIds: row.photos.filter((photo) => photo.groupId === id).map((photo) => photo.id),
+    photoIds: (part as PartPlan | null)?.photoIds ?? row.photos.filter((photo) => photo.groupId === id).map((photo) => photo.id),
   }));
 }
 
@@ -146,6 +151,7 @@ function proposalView(row: ProposalRow, position: number, { places, products, st
             movementId: row.acceptedMovementId,
           }
         : null,
+    line: (row.line as LineData | null) ?? null,
     decidedBy: person(row.decidedBy),
     decidedAt: row.decidedAt,
   };
@@ -155,9 +161,9 @@ export function captureView(row: SessionRow, lookups: Lookups) {
   const groups = groupViews(row);
   return {
     id: row.id,
-    purpose: row.purpose as 'items' | 'place',
+    purpose: row.purpose as CapturePurpose,
     subject: row.subject as CaptureSubject,
-    suggestedPurpose: row.suggestedPurpose as 'items' | 'place' | null,
+    suggestedPurpose: row.suggestedPurpose as CapturePurpose | null,
     placeSuggestion:
       row.purpose === 'place' && row.status === 'ready' && row.placeResult
         ? placeSuggestion(row.placeResult as unknown as PlaceResult, row.placeId, lookups.directory)
@@ -182,7 +188,8 @@ export function captureView(row: SessionRow, lookups: Lookups) {
     proposals: row.proposals.map((proposal, index) => proposalView(proposal, index + 1, lookups)),
     groups,
     progress: progressOf(groups.map(({ status, photoIds }) => ({ status, photos: photoIds.length })), row.proposals.length),
-    notShown: row.purpose === 'items' ? row.groups.reduce((sum, group) => sum + group.dropped, 0) : 0,
+    invoice: row.purpose === 'invoice' ? invoiceView(row, lookups.recorded?.get(row.id) ?? null, lookups.owned) : null,
+    notShown: row.purpose !== 'place' ? row.groups.reduce((sum, group) => sum + group.dropped, 0) : 0,
     accepts: row.accepts.map((accept) => ({
       id: accept.id,
       action: (Array.isArray(accept.result) ? ((accept.result[0] as { action?: AlreadyHereAction } | undefined)?.action ?? null) : null),

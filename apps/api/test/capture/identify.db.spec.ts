@@ -58,7 +58,7 @@ const handler = () => w.app.get(CaptureIdentifyHandler, { strict: false });
 beforeAll(async () => {
   ai = createAiRuntimeHarness({
     models: [{ modelId: HARNESS_MODEL, capabilities: { ...FAKE_TEXT_MODEL_CAPABILITIES, inputModalities: ['text', 'image'] } }],
-    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, objects: [object], strayPhotos: [] }) }) },
+    fake: { responses: () => ({ outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects: [object], strayPhotos: [] }) }) },
   });
   const me = data<{ id: string }>(await call(w, w.home, 'GET', '/auth/me'));
   ai.addUserKey(me.id, 'sk-invented', [HARNESS_MODEL]);

@@ -11,6 +11,8 @@ import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
 import { captureError, captureNotFound, naming, photoNotFound, proposalNotFound, transition } from './capture.errors';
 import { dropFailedGroups, queueGroups, startLooking } from './capture.groups';
+import { InvoicePages } from './invoice.pages';
+import type { PartPlan } from './invoice.map';
 import { CaptureMatching } from './capture.matching';
 import { CaptureReader } from './capture.reader';
 import { CaptureRecovery } from './capture.recovery';
@@ -54,26 +56,42 @@ export class CapturesService {
     private readonly matching: CaptureMatching,
     private readonly recovery: CaptureRecovery,
     private readonly photos: ProposalPhotosService,
+    private readonly pages: InvoicePages,
   ) {}
 
-  async create(principal: Principal, { evidenceIds, placeId, purpose, subject }: CreateCaptureInput): Promise<CaptureView> {
+  /** A PDF is a document; photos are things unless the person, or the first look, says otherwise. */
+  async create(principal: Principal, { evidenceIds, placeId, purpose: asked, subject, placeFromHere }: CreateCaptureInput): Promise<CaptureView> {
     const files = await this.evidence.describe(principal, evidenceIds);
+    let pdf = false;
     for (const id of evidenceIds) {
       const file = files.get(id);
       // Another household's file answers the same as a missing one.
       if (!file) throw photoNotFound();
-      if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId: id });
+      if (file.mimeType === 'application/pdf' && asked !== 'place') pdf = true;
+      else if (!file.mimeType.startsWith('image/')) throw captureError('CAPTURE_NOT_A_PHOTO', { evidenceId: id });
     }
+    const purpose = pdf ? 'invoice' : asked;
+    // Before the transaction: counting pages reads the files.
+    const parts = purpose === 'invoice' ? await this.pages.plan(principal.activeOrgId!, evidenceIds.map((id) => ({ evidenceId: id, mimeType: files.get(id)!.mimeType }))) : [];
+    // A receipt starts without a place, never with the last one used.
+    const startAt = purpose === 'invoice' && !placeFromHere ? null : placeId;
     const sessionId = await inHousehold(this.prisma, principal, async (tx, orgId) => {
-      if (placeId) await this.places.lockUsable(tx, placeId);
+      if (startAt) await this.places.lockUsable(tx, startAt);
       const { id } = await tx.captureSession.create({
-        data: { orgId, userId: principal.userId, placeId, purpose, subject: purpose === 'items' ? subject : undefined },
+        data: {
+          orgId,
+          userId: principal.userId,
+          placeId: startAt,
+          purpose,
+          subject: purpose === 'items' ? subject : undefined,
+          invoice: placeFromHere ? { keepPlace: true } : undefined,
+        },
         select: { id: true },
       });
       await tx.capturePhoto.createMany({
         data: evidenceIds.map((evidenceId, index) => ({ orgId, sessionId: id, evidenceId, position: index + 1 })),
       });
-      await startLooking(this.jobs, tx, orgId, id, purpose, subject);
+      await startLooking(this.jobs, tx, orgId, id, purpose, subject, await this.pages.withPhotos(tx, id, parts));
       return id;
     });
     return this.reader.get(principal, sessionId);
@@ -92,13 +110,14 @@ export class CapturesService {
 
   /** Where the things go before they are added, and what the photos are for. */
   async update(principal: Principal, sessionId: string, { placeId, purpose }: UpdateCaptureInput): Promise<CaptureView> {
+    const parts = purpose === 'invoice' ? await this.pages.planFor(principal, sessionId) : [];
     await inHousehold(this.prisma, principal, async (tx, orgId) => {
       // The capture first, then the place: the order accepting takes them in.
       await lockSession(tx, sessionId);
       await this.recovery.failAbandonedCapture(tx, sessionId);
       if (placeId) await this.places.lockUsable(tx, placeId);
       if (placeId !== undefined) await tx.captureSession.update({ where: { id: sessionId }, data: { placeId } });
-      if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose, placeId === undefined);
+      if (purpose) await this.changePurpose(principal, tx, orgId, sessionId, purpose, placeId === undefined, parts);
     }, undefined, LIMITS);
     return this.reader.get(principal, sessionId);
   }
@@ -114,14 +133,27 @@ export class CapturesService {
     sessionId: string,
     purpose: CapturePurpose,
     noPlaceNamed: boolean,
+    parts: PartPlan[],
   ): Promise<void> {
     const session = await tx.captureSession.findUniqueOrThrow({
       where: { id: sessionId },
-      select: { purpose: true, subject: true, status: true, placeResult: true, _count: { select: { proposals: true } } },
+      select: { purpose: true, subject: true, status: true, placeResult: true, invoice: true, _count: { select: { proposals: true } } },
     });
     if (session.purpose === purpose) return;
     const saved = await tx.captureAccept.count({ where: { sessionId, undoneAt: null } });
     if (session.status === 'processing' || saved > 0) throw captureError('CAPTURE_STATE');
+    // Lines of a document and things in a photo never mix: what was found is read afresh.
+    if (purpose === 'invoice' || session.purpose === 'invoice') {
+      const keepPlace = (session.invoice as { keepPlace?: boolean } | null)?.keepPlace;
+      await tx.proposal.deleteMany({ where: { sessionId } });
+      await tx.captureGroup.deleteMany({ where: { sessionId } });
+      await tx.captureSession.update({
+        where: { id: sessionId },
+        data: { purpose, status: 'processing', failureCode: null, finishedAt: null, watchedAt: null, userId: principal.userId, ...(purpose === 'invoice' && !keepPlace ? { placeId: null } : {}) },
+      });
+      await startLooking(this.jobs, tx, orgId, sessionId, purpose, session.subject as CaptureSubject, await this.pages.withPhotos(tx, sessionId, parts));
+      return;
+    }
     const found = purpose === 'place' ? session.placeResult !== null : session._count.proposals > 0;
     // Where things were going is not what the photographed place is in (it may be
     // that very place). A capture already read as a place keeps its parent.
@@ -147,7 +179,7 @@ export class CapturesService {
       await lockSession(tx, sessionId);
       await this.recovery.failAbandonedCapture(tx, sessionId);
       const { purpose, status } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true, status: true } });
-      if (purpose === 'items') {
+      if (purpose !== 'place') {
         if (!(await queueGroups(this.jobs, tx, orgId, sessionId, { status: 'failed' }))) throw captureError('CAPTURE_STATE');
       } else {
         if (status !== 'failed') throw captureError('CAPTURE_STATE');
@@ -167,7 +199,7 @@ export class CapturesService {
       await lockSession(tx, sessionId);
       await this.recovery.failAbandonedCapture(tx, sessionId);
       const { purpose } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { purpose: true } });
-      if (purpose === 'items') {
+      if (purpose !== 'place') {
         if (!(await dropFailedGroups(tx, sessionId))) throw captureError('CAPTURE_STATE');
         await settleSession(tx, sessionId);
         return;

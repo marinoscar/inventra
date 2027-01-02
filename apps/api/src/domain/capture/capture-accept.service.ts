@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { MAX_PROPOSALS, type Attributes } from '@app/shared';
 import type { Principal } from '@marinoscar/platform-api/core';
 import type { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 import { PrismaService } from '../../prisma/prisma.service';
+import { PurchasesService } from '../stock/purchases.service';
+import { storedInvoice, type LineData } from './invoice.map';
 import { AssetsService } from '../catalog/assets.service';
 import { inHousehold, lockActiveProduct, lockProduct } from '../catalog/catalog.scope';
 import { ProductsService } from '../catalog/products.service';
@@ -36,11 +38,11 @@ type Region = { x: number; y: number; w: number; h: number };
  * already there, so that undo takes back only what no standing accept relies on.
  * `action`: it was an answer to "already here", not an add.
  */
-type Made = AcceptedItem & { linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction; quantity?: number };
-const answered = (items: Made[]): AcceptedItem[] =>
-  items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, quantity: _quantity, ...item }) => item);
+export type Made = AcceptedItem & { purchase?: { id: string; created: boolean; lineIds: string[] }; linkIds?: string[]; usedLinkIds?: string[]; action?: AlreadyHereAction; quantity?: number };
+export const answered = (items: Made[]): AcceptedItem[] =>
+  items.map(({ linkIds: _linkIds, usedLinkIds: _usedLinkIds, action: _action, quantity: _quantity, purchase: _purchase, ...item }) => item);
 /** What a command that closes a proposal writes on it. */
-const closed = (principal: Principal, acceptId: string, item: Made) => ({
+export const closed = (principal: Principal, acceptId: string, item: Made) => ({
   labelReading: null,
   photoReading: null,
   acceptId,
@@ -112,6 +114,7 @@ export class CaptureAcceptService {
     private readonly known: CaptureProducts,
     private readonly recovery: CaptureRecovery,
     private readonly presence: CapturePresence,
+    private readonly purchases: PurchasesService,
   ) {}
 
   async accept(principal: Principal, sessionId: string, input: AcceptInput, key: string) {
@@ -372,6 +375,7 @@ export class CaptureAcceptService {
         if (accept.undoneAt) return;
         const items = (accept.result as unknown as Made[]).slice(0, MAX_PROPOSALS);
         await this.evidence.removeLinks(principal, await this.ownLinks(tx, sessionId, acceptId, items), tx);
+        await this.unrecord(principal, tx, sessionId, items);
         for (const item of [...items].reverse()) {
           if (item.action === 'another') {
             await tx.proposal.updateMany({
@@ -412,8 +416,25 @@ export class CaptureAcceptService {
     return this.reader.get(principal, sessionId);
   }
 
+  /** What an accept of a document put on a purchase goes too: the whole of it when that accept made it. */
+  private async unrecord(principal: Principal, tx: Tx, sessionId: string, items: Made[]): Promise<void> {
+    const purchase = items.find((item) => item.purchase)?.purchase;
+    if (!purchase) return;
+    if (!purchase.created) {
+      await this.purchases.removeLines(principal, purchase.id, items.flatMap((item) => item.purchase?.lineIds ?? []), tx);
+      return;
+    }
+    // Gone already (deleted on its own screen): what was asked is done.
+    await this.purchases.remove(principal, purchase.id, tx).catch((error) => {
+      if (!(error instanceof NotFoundException)) throw error;
+    });
+    const { invoice } = await tx.captureSession.findUniqueOrThrow({ where: { id: sessionId }, select: { invoice: true } });
+    const { purchaseId: _, ...kept } = storedInvoice(invoice);
+    await tx.captureSession.update({ where: { id: sessionId }, data: { invoice: kept } });
+  }
+
   /** One proposal into one product (new or known) with its stock or assets, and the photo as evidence. */
-  private async add(
+  async add(
     principal: Principal,
     tx: Tx,
     acceptId: string,
@@ -447,7 +468,8 @@ export class CaptureAcceptService {
           extraDetails: proposal.extraDetails as Array<{ label: string; value: string }>,
         },
         tx,
-        { suggested },
+        // A line of a document: what is only likely is a suggestion, the rest was read.
+        proposal.line ? { suggested: new Set((proposal.line as unknown as LineData).likely), source: 'read' } : { suggested },
       );
       productId = created.id;
     }
@@ -482,6 +504,7 @@ export class CaptureAcceptService {
   /** Every photo of it, the main one first, then the photo of its label, as proof of each target. */
   private async linkPhotos(principal: Principal, tx: Tx, proposal: Proposal, targets: readonly Target[]) {
     const main = (photo: { photoId: string }) => Number(photo.photoId === proposal.photoId);
+    const page = (proposal.line as unknown as LineData | null)?.page ?? undefined;
     const proofs: Array<{ evidenceId: string; region: Region | undefined }> = [...proposal.photos]
       .sort((a, b) => main(b) - main(a))
       .map((each) => ({ evidenceId: each.photo.evidenceId, region: (each.box as Region | null) ?? undefined }));
@@ -495,7 +518,7 @@ export class CaptureAcceptService {
     const usedLinkIds: string[] = [];
     for (const proof of proofs) {
       for (const target of targets) {
-        const made = await this.evidence.linkOnce(principal, proof.evidenceId, { ...target, region: proof.region }, tx);
+        const made = await this.evidence.linkOnce(principal, proof.evidenceId, { ...target, region: proof.region, page }, tx);
         (made.created ? linkIds : usedLinkIds).push(made.link.id);
       }
     }

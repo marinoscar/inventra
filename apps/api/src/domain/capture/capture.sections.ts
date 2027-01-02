@@ -9,7 +9,8 @@ import { Prisma } from '@prisma/client';
 import type { ReviewSection } from './capture.schemas';
 import { OPEN_STATUSES } from './proposal-state';
 
-const HAS_FAILED_GROUP = { purpose: 'items', groups: { some: { status: 'failed' } } } satisfies Prisma.CaptureSessionWhereInput;
+const GROUPED = { in: ['items', 'invoice'] } satisfies Prisma.StringFilter;
+const HAS_FAILED_GROUP = { purpose: GROUPED, groups: { some: { status: 'failed' } } } satisfies Prisma.CaptureSessionWhereInput;
 
 const section = (where: Prisma.CaptureSessionWhereInput): Prisma.CaptureSessionWhereInput => ({ photos: { some: {} }, ...where });
 
@@ -19,7 +20,7 @@ export const SECTIONS: Record<ReviewSection, Prisma.CaptureSessionWhereInput> = 
     status: 'ready',
     NOT: HAS_FAILED_GROUP,
     OR: [
-      { purpose: 'items', proposals: { some: { status: { in: [...OPEN_STATUSES] } } } },
+      { purpose: GROUPED, proposals: { some: { status: { in: [...OPEN_STATUSES] } } } },
       { purpose: 'place', placeResult: { not: Prisma.DbNull } },
     ],
   }),

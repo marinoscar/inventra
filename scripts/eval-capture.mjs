@@ -141,7 +141,7 @@ export function fakeMessage(testCase, model, body) {
   return {
     id: 'fake',
     model,
-    content: [{ type: 'text', text: JSON.stringify({ showsPlace: false, objects, strayPhotos: strays(testCase) }) }],
+    content: [{ type: 'text', text: JSON.stringify({ showsPlace: false, showsDocument: false, objects, strayPhotos: strays(testCase) }) }],
     stop_reason: 'end_turn',
     usage: { input_tokens: 2000, output_tokens: 100 + 100 * objects.length },
   };

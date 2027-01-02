@@ -4,6 +4,8 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { inHousehold } from '../catalog/catalog.scope';
+import { AssetsService } from '../catalog/assets.service';
+import { PurchasesService } from '../stock/purchases.service';
 import { EvidenceService } from '../evidence/evidence.service';
 import { PlacesService } from '../places/places.service';
 import { captureNotFound } from './capture.errors';
@@ -13,6 +15,7 @@ import { CaptureRepair } from './capture.repair';
 import type { ListCapturesQuery } from './capture.schemas';
 import { LIMITS } from './capture.scope';
 import { OPEN } from './capture.sections';
+import { candidateOf, headerOf, storedInvoice, type OwnedThing, type Recorded } from './invoice.map';
 import { SESSION_INCLUDE, captureView, type CaptureView, type SessionRow } from './capture.view';
 
 /** Captures as the screens read them: place and product names, stock held, and pictures. */
@@ -25,6 +28,8 @@ export class CaptureReader {
     private readonly repairs: CaptureRepair,
     private readonly evidence: EvidenceService,
     private readonly presence: CapturePresence,
+    private readonly assets: AssetsService,
+    private readonly purchases: PurchasesService,
   ) {}
 
   async get(principal: Principal, sessionId: string): Promise<CaptureView> {
@@ -53,7 +58,7 @@ export class CaptureReader {
   }
 
   private async views(principal: Principal, read: (tx: Prisma.TransactionClient) => Promise<SessionRow[]>): Promise<CaptureView[]> {
-    const { rows, places, products, standings, directory } = await inHousehold(
+    const { rows, places, products, standings, directory, recorded, owned } = await inHousehold(
       this.prisma,
       principal,
       async (tx) => {
@@ -65,6 +70,7 @@ export class CaptureReader {
           [...rows.map((row) => row.placeId), ...proposals.map((proposal) => proposal.placeId)].flatMap((id) => id ?? []),
         );
         const products = await this.known.read(tx, proposals.flatMap((proposal) => proposal.productId ?? []));
+        const { recorded, owned } = await this.documents(tx, rows);
         const standings = await this.presence.read(
           tx,
           rows.flatMap((row) => {
@@ -74,7 +80,7 @@ export class CaptureReader {
           products,
         );
         const directory = rows.some((row) => row.purpose === 'place') ? await this.places.directory(tx) : [];
-        return { rows, places, products, standings, directory };
+        return { rows, places, products, standings, directory, recorded, owned };
       },
       undefined,
       LIMITS,
@@ -84,6 +90,27 @@ export class CaptureReader {
       principal,
       rows.flatMap((row) => row.photos.map((photo) => photo.evidenceId)),
     );
-    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory }));
+    return rows.map((row) => captureView(row, { places, products, standings, pictures, directory, recorded, owned }));
+  }
+
+  /** For documents only: what is already recorded, and what "Is this the one you have?" asks about. */
+  private async documents(tx: Prisma.TransactionClient, rows: readonly SessionRow[]) {
+    const recorded = new Map<string, Recorded>();
+    const owned = new Map<string, OwnedThing>();
+    for (const row of rows.filter((each) => each.purpose === 'invoice')) {
+      const header = headerOf(row);
+      // What this capture recorded itself is not "shared twice".
+      const own = storedInvoice(row.invoice).purchaseId;
+      const found = await this.purchases.findRecorded(tx, { ...header, evidenceIds: row.photos.map((photo) => photo.evidenceId) });
+      if (found && found.purchaseId !== own) recorded.set(row.id, found);
+      const productIds = [...new Set(row.proposals.flatMap((proposal) => candidateOf(proposal) ?? []))];
+      for (const productId of productIds) {
+        const asset = (await this.assets.ofProduct(tx, productId)).find((each) => !each.archivedAt);
+        if (!asset) continue;
+        const place = asset.placeId ? (await this.places.locate(tx, [asset.placeId])).get(asset.placeId) : undefined;
+        owned.set(productId, { assetId: asset.id, place: place?.path.at(-1) ?? null });
+      }
+    }
+    return { recorded, owned };
   }
 }

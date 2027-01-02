@@ -8,13 +8,15 @@ model CaptureSession {
   orgId       String    @map("org_id") @db.Uuid
   /// Who started it; identification runs as this person.
   userId      String?   @map("user_id") @db.Uuid
-  /// `items` or `place` (a place from a photo, #63).
-  purpose     String    @default("items") @db.VarChar(5)
+  /// `items`, `place` (a place from a photo, #63) or `invoice` (a receipt or order, #60).
+  purpose     String    @default("items") @db.VarChar(7)
   /// What the photos of an items capture are of: `one` thing or `several`.
   subject     String    @default("several") @db.VarChar(7)
   placeId     String?   @map("place_id") @db.Uuid
   /// What the photos looked like they are for (`items` or `place`), when AI looked.
-  suggestedPurpose String? @map("suggested_purpose") @db.VarChar(5)
+  suggestedPurpose String? @map("suggested_purpose") @db.VarChar(7)
+  /// Of a document: the person's changes to what was read, and its purchase (`invoice.map.ts`).
+  invoice     Json?     @db.JsonB
   /// What was seen of a place (`place.schema.ts`); null: none, or not a place.
   placeResult Json?     @map("place_result") @db.JsonB
   /// `processing`, `ready`, `done` or `failed`.
@@ -56,6 +58,9 @@ model CaptureGroup {
   costUsd     Decimal? @map("cost_usd") @db.Decimal(12, 6)
   /// Things found in it that are not shown, over the capture's limit.
   dropped     Int      @default(0)
+  /// Of a document: the pages read together, and what was read about the purchase.
+  part        Json?    @db.JsonB
+  result      Json?    @db.JsonB
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -162,6 +167,8 @@ model Proposal {
   createdProduct    Boolean   @default(false) @map("created_product")
   decidedByUserId   String?   @map("decided_by_user_id") @db.Uuid
   decidedAt         DateTime? @map("decided_at") @db.Timestamptz
+  /// Of a line of a document: the printed text, prices and how many was worked out.
+  line Json? @db.JsonB
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 

@@ -218,7 +218,7 @@ describe('the identify job of one group', () => {
   }
 
   it('sends the model ten photos of it and keeps them all with the item', async () => {
-    const { harness, results, evidence, run } = setup(() => ({ outputText: JSON.stringify({ showsPlace: false, objects: [object], strayPhotos: [] }) }));
+    const { harness, results, evidence, run } = setup(() => ({ outputText: JSON.stringify({ showsPlace: false, showsDocument: false, objects: [object], strayPhotos: [] }) }));
     await run();
     expect(evidence.forModel.mock.calls[0]![1]).toHaveLength(MAX_MODEL_PHOTOS);
     const sent = JSON.stringify(harness.fake.callsTo('responses.create')[0]!.request!.input);

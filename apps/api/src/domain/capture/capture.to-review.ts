@@ -57,11 +57,11 @@ export class CaptureToReview {
 
     const items: ToReviewItem[] = read.sessions.map((session) => {
       const photos = read.photos.get(session.id) ?? [];
-      const groups = session.purpose === 'items' ? (read.groups.get(session.id) ?? []) : [];
+      const groups = session.purpose !== 'place' ? (read.groups.get(session.id) ?? []) : [];
       const counts = read.counts.get(session.id) ?? {};
       const count = (status: string) => counts[status] ?? 0;
       const total = Object.values(counts).reduce((sum, each) => sum + each, 0);
-      const photosIn = (groupId: string) => photos.filter((photo) => photo.groupId === groupId).length;
+      const photosIn = (groupId: string) => photos.filter((photo) => photo.groupId === groupId).length || (session.purpose === 'invoice' ? 1 : 0);
       const failedGroups = groups.filter((group) => group.status === 'failed');
       const failed =
         session.section !== 'needs_hand'

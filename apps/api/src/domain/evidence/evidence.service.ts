@@ -333,6 +333,29 @@ export class EvidenceService {
     return tx.evidence.findMany({ where: { id: { in: [...ids] } }, select: { id: true, storageObjectId: true, mimeType: true } });
   }
 
+  /** For another context, in its transaction: a purchase one of these files supports. */
+  async purchaseShownBy(tx: Prisma.TransactionClient, evidenceIds: readonly string[]): Promise<string | null> {
+    const link = await tx.evidenceLink.findFirst({
+      where: { evidenceId: { in: [...evidenceIds] }, purchaseId: { not: null } },
+      select: { purchaseId: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return link?.purchaseId ?? null;
+  }
+
+  /** For another context, in its transaction: these files are a shop's documents, never an item's picture. */
+  async markInvoices(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<void> {
+    await tx.evidence.updateMany({ where: { id: { in: [...ids] } }, data: { kind: 'invoice' } });
+  }
+
+  /** For a job or command of another context that reads a PDF: the file as stored. */
+  async pdfBytes(orgId: string, id: string): Promise<Buffer | null> {
+    const row = await this.prisma.runInOrg(orgId, (tx) =>
+      tx.evidence.findFirst({ where: { id, mimeType: 'application/pdf' }, select: { object: { select: { storageKey: true, storageProvider: true, bucket: true, mimeType: true } } } }),
+    );
+    return row ? this.files.read(row.object as StoredFile) : null;
+  }
+
   /** For another context, in its transaction: the files that support these purchases. */
   async filesForPurchases(tx: Prisma.TransactionClient, purchaseIds: readonly string[]) {
     const links = await tx.evidenceLink.findMany({

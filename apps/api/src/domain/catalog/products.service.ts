@@ -124,7 +124,7 @@ export class ProductsService {
     principal: Principal,
     input: CreateProductInput,
     tx?: Prisma.TransactionClient,
-    { suggested }: { suggested?: ReadonlySet<string> } = {},
+    { suggested, source = 'stated' }: { suggested?: ReadonlySet<string>; source?: 'stated' | 'read' } = {},
   ): Promise<ProductView> {
     return this.coded(() =>
       inHousehold(
@@ -144,7 +144,7 @@ export class ProductsService {
             ...given(input, FACT_FIELDS),
             ...given(attributeFields(attributes), Object.keys(attributeFields(attributes))),
           ];
-          await this.facts.record(own, { orgId, userId: principal.userId }, { productId: id }, suggesting(writes, suggested), 'stated');
+          await this.facts.record(own, { orgId, userId: principal.userId }, { productId: id }, suggesting(writes, suggested), source);
           return this.find(own, id);
         },
         tx,

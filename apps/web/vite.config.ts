@@ -91,6 +91,13 @@ export function renderManifest(identity: WebIdentity): string {
     theme_color: identity.themeColor,
     background_color: identity.backgroundColor,
     icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    // Android: the installed app is offered in the share menu for pictures and PDFs (src/sw.ts).
+    share_target: {
+      action: '/share-target',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: { files: [{ name: 'files', accept: ['image/*', 'application/pdf'] }] },
+    },
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }

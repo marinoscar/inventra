@@ -5,6 +5,9 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { EvidenceModule } from '../evidence/evidence.module';
 import { PlacesModule } from '../places/places.module';
 import { StockModule } from '../stock/stock.module';
+import { InvoiceAcceptService } from './invoice-accept.service';
+import { CaptureInvoiceHandler } from './invoice.job';
+import { InvoicePages } from './invoice.pages';
 import { CaptureAcceptService } from './capture-accept.service';
 import { CaptureMatching } from './capture.matching';
 import { CapturePresence } from './capture.presence';
@@ -47,6 +50,10 @@ function aiModules() {
  *
  * Rules:
  * - A proposal is not inventory. Only an accepted one becomes an item, through the catalog and stock commands.
+ * - A capture is for `items`, a `place` or an `invoice` (a receipt or order,
+ *   `invoice.*.ts`): its proposals are the lines, read a few pages at a time, and
+ *   accepting records the purchase through the stock context. How many is worked
+ *   out in code (`invoice.pack.ts`), never by the model alone.
  * - A capture is for `items` or a `place`. A place from a photo (`place.*.ts`)
  *   is only a suggestion until a person saves it, through the places context:
  *   the place and the ticked spots in one transaction, the photos as its evidence.
@@ -139,7 +146,7 @@ function aiModules() {
 @Module({
   imports: enabled ? [PlacesModule, CatalogModule, StockModule, EvidenceModule, ...aiModules()] : [],
   controllers: enabled ? [CapturesController, ProposalsController] : [],
-  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler] : [],
+  providers: enabled ? [CaptureReader, CaptureToReview, CapturePresence, CaptureProducts, CaptureRecovery, CaptureRepair, CaptureLabelHandler, CapturesService, CaptureAcceptService, CaptureMatching, CaptureResults, CaptureIdentifyHandler, CapturePhotoReread, ProposalPhotosService, PlaceAcceptService, CapturePlaceHandler, InvoiceAcceptService, InvoicePages, CaptureInvoiceHandler] : [],
   exports: enabled ? [CaptureReader, CaptureResults, CapturesService] : [],
 })
 export class CaptureModule {}
